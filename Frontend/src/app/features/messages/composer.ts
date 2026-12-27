@@ -48,8 +48,6 @@ import { MatInput } from '@angular/material/input';
       gap: 0.5rem;
     }
     button {
-      height: 48px;
-      width: 48px;
       background: var(--app-action);
       color: var(--app-on-action);
     }

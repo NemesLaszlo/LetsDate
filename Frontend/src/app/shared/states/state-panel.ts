@@ -1,6 +1,5 @@
 import { Component, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { IconName } from '../icons';
 
 /** A page or a part of it that has nothing to show: empty, an error, no connection. Actions go between the tags. */
 @Component({
@@ -47,5 +46,5 @@ import { IconName } from '../icons';
 export class StatePanel {
   readonly heading = input.required<string>();
   readonly text = input<string>();
-  readonly icon = input<IconName>();
+  readonly icon = input<string>();
 }

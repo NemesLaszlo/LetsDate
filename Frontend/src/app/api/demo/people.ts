@@ -1,8 +1,14 @@
-import { Gender, Member, Photo, Role } from '../models';
+import { AppError } from '../../core/http/app-error';
+import type { Gender } from '../../dating/dating-details';
+import { Role } from '../account-api';
+import { Member, Photo } from '../members-api';
 import { drawPlace, drawPortrait, Portrait } from './portraits';
 
 export interface Person extends Member {
+  userName: string;
   roles: Role[];
+  /** Likes the signed-in user. */
+  likesMe: boolean;
 }
 
 type Row = [
@@ -267,6 +273,7 @@ function toPerson(
     lookingFor: lookingFor[index % lookingFor.length],
     interests: interests[index % interests.length],
     liked: ['mark', 'samuel', 'nora'].includes(userName),
+    likesMe: ['mark', 'adam', 'gabriel', 'nora'].includes(userName),
     roles:
       userName === 'anna'
         ? ['Member', 'Moderator', 'Admin']
@@ -290,4 +297,18 @@ export const blockedByMe = new Set(['thomas']);
 
 export function isVisible({ userName }: Person): boolean {
   return !blockedMe.has(userName) && !blockedByMe.has(userName);
+}
+
+export function anyPerson(id: string): Person {
+  const found = people.find((one) => one.id === id);
+  if (!found) {
+    throw new AppError('notFound', 'This member does not exist, or is not here any more.');
+  }
+  return found;
+}
+
+/** Somebody who blocked the user, or was blocked, looks as if they did not exist. */
+export function visiblePerson(id: string): Person {
+  const found = anyPerson(id);
+  return isVisible(found) ? found : anyPerson('');
 }

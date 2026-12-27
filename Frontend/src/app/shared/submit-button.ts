@@ -11,7 +11,6 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
       matButton="filled"
       type="submit"
       [class.danger]="danger()"
-      [attr.form]="form()"
       [disabled]="busy() || disabled()"
       [disabledInteractive]="busy()"
       [showProgress]="busy()"
@@ -39,6 +38,4 @@ export class SubmitButton {
   readonly disabled = input(false, { transform: booleanAttribute });
   /** For something that cannot be undone. */
   readonly danger = input(false, { transform: booleanAttribute });
-  /** The id of the form, for a button that is not inside it. */
-  readonly form = input<string>();
 }

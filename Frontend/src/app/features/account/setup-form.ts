@@ -1,6 +1,6 @@
 import { Component, inject, output, signal } from '@angular/core';
 import { apply, form, FormRoot, required, validate } from '@angular/forms/signals';
-import { Setup } from '../../api/models';
+import { NewAccount } from '../../api/account-api';
 import { Session } from '../../core/session';
 import { FormError } from '../../shared/form/form-error';
 import { submission } from '../../shared/form/submission';
@@ -33,13 +33,13 @@ import { newAccountRules } from './account-rules';
       <app-submit-button [busy]="form().submitting()">Create administrator</app-submit-button>
     </form>
   `,
-  styleUrl: './account-page.scss',
+  styleUrl: '../../layout/account-page.scss',
 })
 export class SetupForm {
   private readonly session = inject(Session);
   readonly done = output();
 
-  private readonly model = signal<Setup & { repeated: string }>({
+  private readonly model = signal<NewAccount & { repeated: string }>({
     userName: '',
     email: '',
     password: '',
@@ -58,7 +58,7 @@ export class SetupForm {
     },
     {
       submission: submission(
-        async ({ userName, email, password }: Setup & { repeated: string }) => {
+        async ({ userName, email, password }: NewAccount & { repeated: string }) => {
           await this.session.setUp({ userName, email, password });
           this.done.emit();
         },

@@ -1,15 +1,18 @@
+import { MemberOrder, MemberQuery } from '../../api/members-api';
 import { numberIn } from '../../core/number-in';
-import { MemberOrder, MemberQuery } from '../../api/models';
-import { minimumAge } from '../account/account-rules';
+import { minimumAge } from '../../dating/dating-details';
 
 export const maximumAge = 99;
+
+/** Without a gender: the server then lists the other one than that of the signed-in user. */
 export const defaultQuery: MemberQuery = {
-  gender: 'all',
   minAge: minimumAge,
   maxAge: maximumAge,
   orderBy: 'lastActive',
   page: 1,
 };
+
+const genders: readonly MemberQuery['gender'][] = ['female', 'male', 'all'];
 
 /** What the address says, as text. */
 export type QueryTexts = Partial<Record<keyof MemberQuery, string>>;
@@ -18,7 +21,7 @@ export type QueryTexts = Partial<Record<keyof MemberQuery, string>>;
 export function readQuery(texts: QueryTexts): MemberQuery {
   const minAge = numberIn(texts.minAge, minimumAge, maximumAge, defaultQuery.minAge);
   return {
-    gender: texts.gender === 'female' || texts.gender === 'male' ? texts.gender : 'all',
+    gender: genders.find((one) => one === texts.gender),
     minAge,
     maxAge: numberIn(texts.maxAge, minAge, maximumAge, defaultQuery.maxAge),
     orderBy: (texts.orderBy === 'created' ? 'created' : 'lastActive') satisfies MemberOrder,
@@ -41,5 +44,5 @@ export function writeQuery(query: MemberQuery): Record<keyof MemberQuery, string
 
 export function countFilters(query: MemberQuery): number {
   const age = query.minAge !== defaultQuery.minAge || query.maxAge !== defaultQuery.maxAge;
-  return Number(query.gender !== 'all') + Number(age);
+  return Number(query.gender !== undefined) + Number(age);
 }

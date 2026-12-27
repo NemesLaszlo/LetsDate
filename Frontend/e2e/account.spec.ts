@@ -1,5 +1,49 @@
 import { expect, Page, test } from '@playwright/test';
-import { collectErrors, useScenario } from './app';
+import { collectErrors, userMenu, useScenario } from './app';
+import { testPages } from './pages';
+
+testPages([
+  { name: 'sign-in', path: '/sign-in', heading: 'Sign in', scenario: {} },
+  { name: 'register', path: '/register', heading: 'Create an account', scenario: {} },
+  {
+    name: 'setup',
+    path: '/sign-in',
+    heading: 'Set up LetsDate',
+    scenario: { options: { setupNeeded: true } },
+  },
+  {
+    name: 'complete-profile',
+    path: '/complete-profile',
+    heading: 'Complete your profile',
+    scenario: { user: 'anna', incomplete: true, roles: ['Member'] },
+  },
+  { name: 'account', path: '/account', heading: 'Your account' },
+  {
+    name: 'part-form-errors',
+    path: '/register',
+    heading: 'Create an account',
+    scenario: {},
+    open: (page) => page.getByRole('button', { name: 'Create account' }).click(),
+  },
+  {
+    name: 'part-date-picker',
+    path: '/register',
+    heading: 'Create an account',
+    scenario: {},
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Open calendar' }).click();
+      await expect(page.locator('mat-calendar')).toBeVisible();
+    },
+    fixed: true,
+  },
+  {
+    name: 'part-delete-account',
+    path: '/account',
+    heading: 'Your account',
+    open: (page) => page.getByRole('button', { name: 'Delete account' }).click(),
+    fixed: true,
+  },
+]);
 
 async function fillDetails(page: Page): Promise<void> {
   await page.getByLabel('Name others see').fill('Vera');
@@ -18,28 +62,35 @@ test('signs in and returns to the page that was asked for', async ({ page }) => 
 
   await page.getByLabel('User name').fill('anna');
   await page.getByLabel('Password', { exact: true }).fill('wrong');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('The user name or the password is wrong.');
 
   await page.getByLabel('Password', { exact: true }).fill('something else');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/messages/c2');
   expect(errors).toEqual([]);
+});
+
+test('a prepared link does not lead to another site', async ({ page }) => {
+  await useScenario(page, {});
+  await page.goto('/server-error?returnUrl=/.//evil.example');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page).toHaveURL('/sign-in');
 });
 
 test('shows only the sign-in methods that the server offers', async ({ page }) => {
   await useScenario(page, { options: { methods: ['local', 'google'], registrationOpen: false } });
   await page.goto('/sign-in');
-  await expect(page.getByRole('button', { name: 'Google' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
   await expect(page.getByLabel('User name')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Microsoft' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sign in with Microsoft' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Create an account' })).toHaveCount(0);
 });
 
 test('a login with a provider leads to the missing profile fields', async ({ page }) => {
   await useScenario(page, {});
   await page.goto('/sign-in');
-  await page.getByRole('button', { name: 'Google' }).click();
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
   await expect(page).toHaveURL('/complete-profile');
   await fillDetails(page);
   await page.getByRole('button', { name: 'Save and continue' }).click();
@@ -68,7 +119,7 @@ test('registers, after the errors are corrected', async ({ page }) => {
   await expect(page).toHaveURL('/members');
 });
 
-test('a new installation asks for the first administrator instead of a login', async ({ page }) => {
+test('the first administrator gets to the administration, without a profile', async ({ page }) => {
   await useScenario(page, { options: { setupNeeded: true } });
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Set up LetsDate' })).toBeVisible();
@@ -85,8 +136,13 @@ test('a new installation asks for the first administrator instead of a login', a
 
   await page.getByLabel('Repeat password').fill('long enough');
   await page.getByRole('button', { name: 'Create administrator' }).click();
+  await expect(page).toHaveURL('/admin/users');
+  await expect(userMenu(page)).toBeVisible();
+  await page.getByRole('link', { name: 'Complete your profile' }).click();
+  await expect(page).toHaveURL('/complete-profile');
+  await fillDetails(page);
+  await page.getByRole('button', { name: 'Save and continue' }).click();
   await expect(page).toHaveURL('/members');
-  await expect(page.getByRole('button', { name: 'Menu of Anna' })).toBeVisible();
 });
 
 test('registration is closed while there is no administrator', async ({ page }) => {
@@ -109,6 +165,8 @@ test('deletes the own account after the password', async ({ page }) => {
   await expect(dialog.getByText('This password is wrong.')).toBeVisible();
   await dialog.getByLabel('Password', { exact: true }).fill('the right one');
   await confirm.click();
+  // Escape does not close the question any more, so nobody stays behind in the application.
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/sign-in');
   await expect(page.getByText('Your account was deleted')).toBeVisible();
   await page.goto('/members');

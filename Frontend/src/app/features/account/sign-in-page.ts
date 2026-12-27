@@ -1,10 +1,9 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, FormRoot, required } from '@angular/forms/signals';
-import { MatButton } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
-import { AccountApi } from '../../api/account-api';
-import { Credentials, Provider, SignInMethod } from '../../api/models';
+import { AccountApi, Credentials, SignInMethod, SignInProvider } from '../../api/account-api';
+import { AppInfo } from '../../core/app-info';
 import { safeReturnUrl } from '../../core/return-url';
 import { Session } from '../../core/session';
 import { FormError } from '../../shared/form/form-error';
@@ -12,17 +11,14 @@ import { submission } from '../../shared/form/submission';
 import { TextField } from '../../shared/form/text-field';
 import { LoadState } from '../../shared/states/load-state';
 import { SubmitButton } from '../../shared/submit-button';
-import { Toasts } from '../../shared/toasts';
+import { ProviderButton } from './provider-button';
 import { SetupForm } from './setup-form';
 
-const providerLabels: Record<Provider, string> = {
-  microsoft: 'Microsoft',
-  google: 'Google',
-};
+const allProviders: readonly SignInProvider[] = ['microsoft', 'google'];
 
 /**
- * Shows the password form and the providers, as far as the server offers them. In a new installation, it asks for the first administrator
- * instead.
+ * Shows the password form and the providers, as far as the server offers them. In a new installation, it asks for the first
+ * administrator instead.
  */
 @Component({
   selector: 'app-sign-in-page',
@@ -30,20 +26,22 @@ const providerLabels: Record<Provider, string> = {
     FormError,
     FormRoot,
     LoadState,
-    MatButton,
+    ProviderButton,
     RouterLink,
     SetupForm,
     SubmitButton,
     TextField,
   ],
   templateUrl: './sign-in-page.html',
-  styleUrls: ['./account-page.scss', './sign-in-page.scss'],
+  styleUrls: ['../../layout/account-page.scss', './sign-in-page.scss'],
+  // "Back" from the page of the provider can bring this page back as it was left.
+  host: { '(window:pageshow)': 'leaving.set(false)' },
 })
 export class SignInPage {
   private readonly api = inject(AccountApi);
   private readonly session = inject(Session);
   private readonly router = inject(Router);
-  private readonly toasts = inject(Toasts);
+  protected readonly info = inject(AppInfo);
 
   readonly returnUrl = input<string>();
 
@@ -53,9 +51,7 @@ export class SignInPage {
   );
   protected readonly hasLocal = computed(() => this.methods().includes('local'));
   protected readonly providers = computed(() =>
-    (Object.keys(providerLabels) as Provider[])
-      .filter((id) => this.methods().includes(id))
-      .map((id) => ({ id, label: providerLabels[id] })),
+    allProviders.filter((one) => this.methods().includes(one)),
   );
 
   protected readonly canRegister = computed(() => {
@@ -64,6 +60,7 @@ export class SignInPage {
     return registrationOpen && !setupNeeded && this.hasLocal();
   });
 
+  /** The browser is on its way to the provider. */
   protected readonly leaving = signal(false);
 
   private readonly model = signal<Credentials>({ userName: '', password: '' });
@@ -81,15 +78,9 @@ export class SignInPage {
     },
   );
 
-  protected signInWith(provider: Provider): void {
+  protected signInWith(provider: SignInProvider): void {
     this.leaving.set(true);
-    this.session
-      .signInWith(provider, safeReturnUrl(this.returnUrl()))
-      .then(() => this.go())
-      .catch((error: unknown) => {
-        this.leaving.set(false);
-        this.toasts.failed(error);
-      });
+    this.api.startSignIn(provider, safeReturnUrl(this.returnUrl()));
   }
 
   protected go(): Promise<boolean> {

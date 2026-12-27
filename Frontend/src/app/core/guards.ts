@@ -8,9 +8,9 @@ import {
   UrlTree,
 } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { AccountApi } from '../api/account-api';
-import { SignedInUser } from '../api/models';
-import { canModerate, Session } from './session';
+import { AccountApi, SignedInUser } from '../api/account-api';
+import { homePath } from './app-info';
+import { canModerate, isAdministrator, Session } from './session';
 
 /** The error page, without changing the address, so that a reload tries the same page again. */
 function serverErrorPage(router: Router, url: string): RedirectCommand {
@@ -32,7 +32,7 @@ type Decision = (
 ) => boolean | UrlTree | RedirectCommand;
 
 /** Waits for the user. When the server does not answer, the error page is shown and the address stays. */
-function withUser(decide: Decision): CanActivateFn {
+export function withUser(decide: Decision): CanActivateFn {
   return async (_route, state) => {
     const router = inject(Router);
     try {
@@ -43,22 +43,15 @@ function withUser(decide: Decision): CanActivateFn {
   };
 }
 
-/** For members with a complete profile. */
-export const memberGuard: CanActivateFn = withUser((user, router, url) => {
-  if (!user) return router.createUrlTree(['/sign-in'], { queryParams: queryFor(url) });
-  return user.profileComplete || router.createUrlTree(['/complete-profile']);
-});
+export const signedInGuard: CanActivateFn = withUser(
+  (user, router, url) =>
+    !!user || router.createUrlTree(['/sign-in'], { queryParams: queryFor(url) }),
+);
 
 /** For the sign-in and the registration page. */
 export const signedOutGuard: CanActivateFn = withUser(
-  (user, router) => !user || router.createUrlTree(['/members']),
+  (user, router) => !user || router.createUrlTree([homePath]),
 );
-
-/** For somebody who signed in with a provider and has no profile yet. */
-export const incompleteProfileGuard: CanActivateFn = withUser((user, router) => {
-  if (!user) return router.createUrlTree(['/sign-in']);
-  return !user.profileComplete || router.createUrlTree(['/members']);
-});
 
 /** Registration can be closed, and it is while there is no administrator yet. */
 export const registrationGuard: CanActivateFn = async () => {
@@ -73,12 +66,16 @@ export const registrationGuard: CanActivateFn = async () => {
   }
 };
 
-/** For the admin page. Everybody else gets the same answer as for an address that does not exist. */
-export const moderatorGuard: CanActivateFn = withUser(
-  (user, router) =>
-    canModerate(user) ||
-    new RedirectCommand(router.createUrlTree(['/not-found']), { skipLocationChange: true }),
-);
+/** Everybody without the role gets the same answer as for an address that does not exist. */
+const onlyFor = (allowed: (user: SignedInUser | null) => boolean) =>
+  withUser(
+    (user, router) =>
+      allowed(user) ||
+      new RedirectCommand(router.createUrlTree(['/not-found']), { skipLocationChange: true }),
+  );
+
+export const moderatorGuard: CanActivateFn = onlyFor(canModerate);
+export const administratorGuard: CanActivateFn = onlyFor(isAdministrator);
 
 /** A page that may ask before it is left, for example because of unsaved changes. */
 export interface CanLeave {
@@ -88,5 +85,5 @@ export interface CanLeave {
 export const canLeaveGuard: CanDeactivateFn<CanLeave> = (page) => page.canLeave();
 
 function queryFor(url: string) {
-  return url === '/' || url === '/members' ? {} : { returnUrl: url };
+  return url === '/' || url === homePath ? {} : { returnUrl: url };
 }

@@ -1,4 +1,7 @@
+import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { registerIcons } from './icons';
 import { pagesToShow, Paginator } from './paginator';
 
@@ -14,33 +17,53 @@ describe('pagesToShow', () => {
   );
 });
 
+@Component({
+  imports: [Paginator],
+  template: `<app-paginator [page]="+page()" [pageSize]="10" [total]="+total()" />`,
+})
+class Page {
+  readonly page = input('1');
+  readonly total = input('0');
+}
+
 describe('Paginator', () => {
-  function show(page: number, total: number) {
+  async function open(url: string) {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: '**', component: Page }], withComponentInputBinding())],
+    });
     TestBed.runInInjectionContext(registerIcons);
-    const fixture = TestBed.createComponent(Paginator);
-    fixture.componentRef.setInput('page', page);
-    fixture.componentRef.setInput('pageSize', 10);
-    fixture.componentRef.setInput('total', total);
-    const changes: number[] = [];
-    fixture.componentInstance.pageChange.subscribe((value) => changes.push(value));
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-    const press = (label: string) =>
+    const harness = await RouterTestingHarness.create(url);
+    await harness.fixture.whenStable();
+    const element = harness.routeNativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const press = async (label: string) => {
       element.querySelector<HTMLElement>(`[aria-label="${label}"]`)?.click();
-    return { element, changes, press };
+      await harness.fixture.whenStable();
+      return router.url;
+    };
+    return { element, router, press };
   }
 
-  it('is not there when everything fits on one page', () => {
-    expect(show(1, 10).element.querySelector('nav')).toBeNull();
+  it('is not there when everything fits on one page', async () => {
+    const { element } = await open('/?total=10');
+    expect(element.querySelector('nav')).toBeNull();
   });
 
-  it('goes to a page, but not to the current one or past the ends', () => {
-    const { element, changes, press } = show(3, 30);
-    press('Page 1');
-    press('Previous page');
-    press('Page 3');
-    press('Next page');
-    expect(changes).toEqual([1, 2]);
+  it('changes the page in the address and keeps the rest of it', async () => {
+    const { element, press } = await open('/?total=30&page=3&minAge=30');
     expect(element.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('3');
+    expect(await press('Next page')).toBe('/?total=30&page=3&minAge=30');
+    expect(await press('Previous page')).toBe('/?total=30&page=2&minAge=30');
+    expect(await press('Page 1')).toBe('/?total=30&minAge=30');
+  });
+
+  it('leads from a page past the end to the last one', async () => {
+    const { router } = await open('/?total=30&page=9');
+    expect(router.url).toBe('/?total=30&page=3');
+  });
+
+  it('stays where it is while the list is empty', async () => {
+    const { router } = await open('/?total=0&page=9');
+    expect(router.url).toBe('/?total=0&page=9');
   });
 });

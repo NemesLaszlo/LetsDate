@@ -15,6 +15,12 @@ describe('member query', () => {
     expect(readQuery({ minAge: '40', maxAge: '30' })).toMatchObject({ minAge: 40, maxAge: 99 });
   });
 
+  it('knows "Everyone" and leaves the start to the server', () => {
+    expect(readQuery({ gender: 'all' }).gender).toBe('all');
+    expect(readQuery({}).gender).toBeUndefined();
+    expect(writeQuery({ ...defaultQuery, gender: 'all' }).gender).toBe('all');
+  });
+
   it('writes only what differs from the defaults', () => {
     expect(writeQuery({ ...defaultQuery, minAge: 30, page: 2 })).toEqual({
       gender: null,

@@ -7,28 +7,36 @@ The Angular application of LetsDate: Angular 22, Angular Material, TypeScript 6 
 
 Node `^24.15` or `>=26`. Run them in this folder.
 
-| Command                                | What                                                                                                            |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `npm ci`                               | installs the packages of the lock file                                                                          |
-| `npm start`                            | development server on http://localhost:4210; `/api` and `/hubs` go to http://localhost:5100 (`proxy.conf.json`) |
-| `npm run build`                        | production build in `dist/`; it must not print a warning                                                        |
-| `npm test`                             | unit tests (Vitest, `src/**/*.spec.ts`)                                                                         |
-| `npm run lint`, `npm run format:check` | ESLint without a single warning, Prettier (`npm run format` writes)                                             |
-| `npm run e2e`                          | Playwright on 360, 768 and 1440 pixels against `dist/`, so **build first**                                      |
-| `npm run screenshots`                  | every page in light and dark; the folder is in `SCREENSHOTS`, default `test-results/screenshots`                |
+| Command                                | What                                                                                                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci`                               | installs the packages of the lock file                                                                                                                    |
+| `npm start`                            | development server on http://localhost:4210; `/api` and `/hubs` go to http://localhost:5100 (`proxy.conf.json`). Another port: `npm start -- --port 4230` |
+| `npm run build`                        | production build in `dist/`; it must not print a warning                                                                                                  |
+| `npm test`                             | unit tests (Vitest, `src/**/*.spec.ts`)                                                                                                                   |
+| `npm run lint`, `npm run format:check` | ESLint without a single warning, Prettier (`npm run format` writes)                                                                                       |
+| `npm run e2e`                          | Playwright against `dist/`, so **build first**. It uses port 4211; the variable `PORT` changes it for a second run at the same time                       |
+| `npm run screenshots`                  | every page in light and dark; the folder is in `SCREENSHOTS`, default `test-results/screenshots`                                                          |
 
 Playwright needs its browser once: `npx playwright install chromium`.
 
 ## Where things are
 
-| Folder in `src/app/` | What                                                                                                      |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| `api/`               | the data: models, one abstract class for each area, and `providers.ts`, which says who implements it      |
-| `api/demo/`          | demo data in the memory of the page, until the server has the endpoints                                   |
-| `core/`              | one of each: session, guards, errors, connection, unread count, theme, title and focus after a navigation |
-| `layout/`            | the frame with the navigation, and the frame of the account pages                                         |
-| `shared/`            | parts that more than one feature uses                                                                     |
-| `features/`          | the pages. A feature does not import from another one; what two of them need goes to `shared/`            |
+| Folder in `src/app/` | What                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `api/`               | the data: for each area one file with its abstract class and its types, and `providers.ts`, which says who implements it |
+| `api/demo/`          | demo data in the memory of the page, one file for each area, until the server has the endpoints                          |
+| `core/`              | one of each: name of the application, session, guards, errors, connection, counts, theme, title, focus, visible area     |
+| `layout/`            | the frame with the main navigation, the frame of a section with pages of its own, the frame of the account pages         |
+| `dating/`            | what makes this a dating application: gender, date of birth, the complete profile and whom the list shows first          |
+| `shared/`            | parts that more than one feature uses                                                                                    |
+| `features/`          | the pages, one folder for each feature, with its `routes.ts`                                                             |
+
+ESLint keeps the borders: a feature does not import from another one, and nothing outside imports from a feature except `app.routes.ts`.
+What two features need goes to `shared/`, or to `dating/` when it is about dating.
+
+`core/session.ts`, `core/guards.ts`, `api/account-api.ts` and `features/account/` know nothing about dating, so that another application can
+copy them. The one exception is marked in `register-page.ts`, where the registration includes the fields of `dating/`. The name, the logo
+and the start page are in `core/app-info.ts` and nowhere else, except the `<title>` in `index.html`.
 
 `src/theme/_tokens.scss` has the colors, `src/styles.scss` the Material theme and the few global classes.
 
@@ -37,32 +45,60 @@ Playwright needs its browser once: `npx playwright install chromium`.
 - Standalone components with `inject()`, `input()`, `output()` and signals. There is no zone.js: a value that the page shows is a signal.
 - Data for a page comes from `rxResource`. A `hasValue()` check comes before every `value()`, which throws after an error.
   `lastValue(resource)` keeps the old list on the page while the next one loads.
-- Every page is loaded lazily in `app.routes.ts` and has a `title` there and one `<h1>`. Filters, page numbers and tabs live in the
-  address, so that a reload and the back button work.
+- Every page has a `title` in its route and one `<h1>`, which is there from the start, because the focus goes to it. A route without a
+  title belongs to a page that calls `PageTitle.set`, such as the one of a member. Filters, page numbers and tabs live in the address, so
+  that a reload and the back button work.
 - Forms are Signal Forms: `form(model, rules, { submission: submission(send) })` with `[formRoot]`. `submission` puts the errors of
   the server at their fields and the others into `<app-form-error>`.
 - Pages see one kind of error, `AppError` (`core/http/app-error.ts`). The interceptor makes it out of every failed request and ends the
   session after a 401. Show it with `<app-load-state>` or `toasts.failed(error)`; do not write `catch` blocks that show their own text.
 - Addresses have ids, not names: `/members/:id`, `/messages/:conversationId`.
 - Ids that the browser makes come from `newId()`. `crypto.randomUUID` is missing without HTTPS.
+- A day, such as a date of birth, is a `Date` at midnight **local** time. `parseDay` reads it and `isoDay` writes "1990-04-23" for the
+  server (`core/local-day.ts`). Never use `Date.parse` or `toISOString` for a day: they use UTC and move it by one in half of the world.
+- A click that changes something runs through `OneAtATime.run(id, …)`, which ignores further clicks for the same item until the answer is
+  there. Forms do not need it.
+- Only `Session` leads to the sign-in page: after signing out, after deleting the account, and when the server ends the session.
 - Return addresses go through `safeReturnUrl`, so that a link cannot lead to another site.
+
+## Add a page
+
+1. Write the component in `features/<name>/`, with one `<h1>`.
+2. Add its route with a `title` to `features/<name>/routes.ts`. For a new feature, create this file and add one line with `loadChildren`
+   and its guard to `app.routes.ts`.
+3. A page of the moderation or the administration needs no more: the navigation of the section lists every route with a title. For the main
+   navigation, change `layout/navigation.ts`; it has room for the four entries that it has.
+4. An icon that only this feature uses goes to `provideIcons({ … })` in its `routes.ts`, one for everybody to `shared/icons.ts`.
+5. Add the page to the list in `e2e/<name>.spec.ts`. It is then checked and photographed at all sizes.
+6. Run `npm run build`, `npm run e2e` and `npm run screenshots`, and look at the pictures.
+
+## Add an area of data
+
+1. Write `api/<name>-api.ts`: the types, and an abstract class whose methods return an `Observable`.
+2. Write `api/demo/<name>.ts` with a class that extends it and answers with `answerData(…)`, so that a test can let it fail.
+3. Name both in `api/providers.ts`.
+4. Inject the abstract class in the page. When the server has the endpoints, only step 3 changes.
 
 ## Shared parts
 
-| Part                                                                                                         | Use                                                                                                                      |
-| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `matButton="filled"`                                                                                         | the one main action of a view. Others are `outlined` or plain. Add the class `danger` when something is deleted          |
-| `<app-submit-button [busy]="form().submitting()">`                                                           | sends a form; it cannot be pressed twice and keeps the focus. `danger` for deleting                                      |
-| `<app-text-field>`, `<app-number-field>`, `<app-select-field>`, `<app-date-field>`, `<app-date-range-field>` | a labeled field with its error text: `label`, `[field]`, and `hint`, `[rows]`, `type`, `[choices]` where they make sense |
-| `ConfirmService.ask({ title, text, confirm, danger })`                                                       | asks before something is lost; resolves to `true` or `false`                                                             |
-| `Toasts.done(text)`, `Toasts.failed(error)`                                                                  | a short message. A success disappears, an error stays until it is closed                                                 |
-| `<app-load-state [of]="resource">`                                                                           | loading, offline, not found, no permission and error with "Try again". It shows nothing when there is data               |
-| `<app-state-panel heading text icon>`                                                                        | an empty state, with a button inside when there is something to do                                                       |
-| `<app-avatar [name] [photoUrl] [online] [size]>`                                                             | photo or first letter, with the online mark                                                                              |
-| `<app-member-grid [members]>`, `<app-member-card>`, `<app-photo-grid>`                                       | members with the like button, photos                                                                                     |
-| `<app-paginator [page] [pageSize] [total] (pageChange)>`                                                     | hidden when everything fits on one page                                                                                  |
-| `<app-tab-bar label [tabs] [selected]>`                                                                      | tabs in the query parameter `tab`; `tabOrFirst` reads it                                                                 |
-| `<mat-icon svgIcon="name">`                                                                                  | an icon from the list in `shared/icons.ts`; add a new one there                                                          |
+| Part                                                                                                         | Use                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `matButton="filled"`                                                                                         | the one main action of a view. Others are `outlined` or plain. Add the class `danger` when something is deleted                                       |
+| `<app-submit-button [busy]="form().submitting()">`                                                           | sends a form; it cannot be pressed twice and keeps the focus. `danger` for deleting                                                                   |
+| `<app-text-field>`, `<app-number-field>`, `<app-select-field>`, `<app-date-field>`, `<app-date-range-field>` | a labeled field with its error text: `label`, `[field]`, and `hint`, `[rows]`, `type`, `[choices]` where they make sense                              |
+| `ConfirmService.ask({ title, text, confirm, danger })`                                                       | asks before something is lost; resolves to `true` or `false`                                                                                          |
+| `Toasts.done(text)`, `Toasts.failed(error)`                                                                  | a short message. A success disappears, an error stays until it is closed                                                                              |
+| `<app-load-state [of]="resource">`                                                                           | loading, offline, not found, no permission and error with "Try again". It shows nothing when there is data                                            |
+| `<app-state-panel heading text icon>`                                                                        | an empty state, with a button inside when there is something to do                                                                                    |
+| `<app-picture [url] [name] [alt]>`                                                                           | the square photo of a person, or the first letter of the name                                                                                         |
+| `<app-badge [count]>`                                                                                        | a number that wants attention; with the class `corner` at the corner of an icon or a picture                                                          |
+| `<button mat-menu-item appChoice [chosen]>`                                                                  | one of several choices in a menu, with a check mark                                                                                                   |
+| `SignOut.run()`, `Likes.set(id, liked, show)`, `OpenConversation.with(id)`                                   | the same action behind every button that offers it                                                                                                    |
+| `<app-avatar [name] [photoUrl] [online] [size]>`                                                             | photo or first letter, with the online mark                                                                                                           |
+| `<app-member-grid [members]>`, `<app-member-card>`, `<app-photo-grid>`                                       | members with the like button, photos                                                                                                                  |
+| `<app-paginator [page] [pageSize] [total]>`                                                                  | changes `?page=` by itself, leads from a page past the end to the last one, and is hidden when everything fits on one page. Show it while `total > 0` |
+| `<app-tab-bar label [tabs] [selected]>`                                                                      | tabs in the query parameter `tab`; `tabOrFirst` reads it                                                                                              |
+| `<mat-icon svgIcon="name">`                                                                                  | an icon from the list in `shared/icons.ts`; or from the `routes.ts` of the feature                                                                    |
 
 ## Look
 
@@ -71,6 +107,12 @@ Playwright needs its browser once: `npx playwright install chromium`.
 - `--app-brand` (#e95420) does not have enough contrast under white text (3.7:1). It is for marks without text; buttons and links use
   the primary color of the theme, which is darker in light mode.
 - Layouts start at 360 pixels and grow with `min-width`. Nothing scrolls sideways.
+- Everything that can be pressed is at least 44 x 44 pixels, and nothing needs a mouse over it. The theme does this for the Material parts,
+  and the browser tests measure it. Links inside a sentence are the exception.
+- A page with something at the bottom edge takes its height from `--app-visible-height`, not from `100dvh`: the on-screen keyboard of a
+  phone does not change the latter.
+- The provider buttons on the sign-in page follow the rules of Microsoft and Google: their logo (`public/sign-in/`), text and colors.
+- An optional field says "(optional)" in its label. Required ones have no mark.
 - Pictures of members are square, as the member cropped them: `aspect-ratio: 1`, no `object-fit: cover`.
 - No controls of the browser: use the shared fields.
 - American spelling. Say what happened and what to do next. Pictures of people are drawn, never photos.
@@ -90,12 +132,19 @@ Rules the real implementation has to keep:
 - `Thread.writing` is `blocked-by-me` only for the person who blocked. Everybody else gets `closed`, whatever the reason is, without
   photo and online state. The page shows no more than that, and the server must not send more either.
 - `MessagesApi.open(memberId)` gives the id of the conversation and creates it when there is none. Use `OpenConversation` for a button.
-- A message is sent again with the same `id`, so the server can recognize it.
+- A message keeps the `id` that the browser gave it for its whole life. It is sent again with the same one, and the server must not store it
+  twice. `order` comes from the server and gives the place in the conversation; the clock of the browser does not count.
+- Members never get the user name of somebody else, because people sign in with it.
+- `MemberQuery.gender` is missing when the address does not name one. The server then lists the other gender than that of the user.
+
+Messages that are not stored yet are in `features/messages/outbox.ts`, not in the page, so that they survive a change of the page. It sends
+one at a time in each conversation. A message leaves it when the loaded conversation contains its `id`.
 
 ## Tests
 
 - A shared part has a unit test, and so has logic with cases. Material parts are used through their harnesses.
-- A new page goes into the list in `e2e/app.ts`. It is then checked for its heading, errors in the console, sideways scrolling and
-  accessibility (axe), and gets its screenshots, in both themes and at all three widths.
+- The browser tests are in `e2e/<feature>.spec.ts`. `testPages([...])` checks each page of its list for the heading, errors in the console,
+  sideways scrolling, texts that are cut off, accessibility (axe) and the size of everything that can be pressed, in both themes and at the four sizes: 360x740,
+  768x1024 and 1024x768 with touch, 1440x900 with a mouse. `open` shows a menu or a dialog first.
 - One rule is switched off for one check: `region` while a menu is open, because Material puts menus at the end of the document.
 - Look at the screenshots after a visual change. The tests do not see that something is ugly.

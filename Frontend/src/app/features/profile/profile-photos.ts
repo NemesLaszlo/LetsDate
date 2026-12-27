@@ -2,8 +2,10 @@ import { Component, inject, input, output } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { Observable } from 'rxjs';
-import { Photo } from '../../api/models';
+import { Photo } from '../../api/members-api';
 import { ProfileApi } from '../../api/profile-api';
+import { OneAtATime } from '../../core/one-at-a-time';
+import { Session } from '../../core/session';
 import { ConfirmService } from '../../shared/dialog/confirm.service';
 import { StatePanel } from '../../shared/states/state-panel';
 import { Toasts } from '../../shared/toasts';
@@ -81,12 +83,14 @@ export class ProfilePhotos {
   private readonly api = inject(ProfileApi);
   private readonly confirm = inject(ConfirmService);
   private readonly toasts = inject(Toasts);
+  private readonly session = inject(Session);
+  private readonly once = new OneAtATime();
 
   readonly photos = input.required<Photo[]>();
   readonly changed = output();
 
   protected makeMain(photo: Photo): void {
-    this.run(this.api.setMainPhoto(photo.id), 'This is your main photo now');
+    this.run(photo, () => this.api.setMainPhoto(photo.id), 'This is your main photo now');
   }
 
   protected async delete(photo: Photo): Promise<void> {
@@ -96,12 +100,14 @@ export class ProfilePhotos {
       confirm: 'Delete photo',
       danger: true,
     });
-    if (confirmed) this.run(this.api.deletePhoto(photo.id), 'Photo deleted');
+    if (confirmed) this.run(photo, () => this.api.deletePhoto(photo.id), 'Photo deleted');
   }
 
-  private run(request: Observable<void>, done: string): void {
-    request.subscribe({
+  private run({ id }: Photo, start: () => Observable<void>, done: string): void {
+    this.once.run(id, start).subscribe({
       next: () => {
+        // The bar at the top shows the main photo too.
+        void this.session.refresh();
         this.changed.emit();
         this.toasts.done(done);
       },

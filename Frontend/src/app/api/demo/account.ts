@@ -1,0 +1,97 @@
+import { DOCUMENT, inject, Injectable } from '@angular/core';
+import { Observable, throwError } from 'rxjs';
+import { AppError } from '../../core/http/app-error';
+import {
+  AccountApi,
+  Credentials,
+  NewAccount,
+  SignedInUser,
+  SignInOptions,
+  SignInProvider,
+} from '../account-api';
+import { me, person } from './people';
+import { answer, answerData, changeScenario, scenario } from './scenario';
+
+function signedIn(userName: string): SignedInUser {
+  const { id, knownAs, photoUrl, roles } = person(userName) ?? me;
+  const { incomplete, roles: otherRoles } = scenario();
+  return {
+    id,
+    userName,
+    email: `${userName}@example.com`,
+    displayName: knownAs,
+    photoUrl: incomplete ? null : photoUrl,
+    roles: otherRoles ?? roles,
+    profileComplete: !incomplete,
+  };
+}
+
+@Injectable()
+export class DemoAccountApi extends AccountApi {
+  private readonly document = inject(DOCUMENT);
+
+  options(): Observable<SignInOptions> {
+    return answerData(() => ({
+      methods: ['local', 'microsoft', 'google'],
+      registrationOpen: true,
+      setupNeeded: false,
+      ...scenario().options,
+    }));
+  }
+
+  me(): Observable<SignedInUser | null> {
+    return answer(() => {
+      const { user } = scenario();
+      return user ? signedIn(user) : null;
+    });
+  }
+
+  signIn({ password }: Credentials): Observable<SignedInUser> {
+    if (password === 'wrong') {
+      return throwError(() => new AppError('invalid', 'The user name or the password is wrong.'));
+    }
+    return this.enter({});
+  }
+
+  startSignIn(_provider: SignInProvider, returnUrl: string): void {
+    changeScenario({ user: me.userName, incomplete: true, roles: ['Member'] });
+    this.document.location.assign(returnUrl);
+  }
+
+  register({ userName }: NewAccount): Observable<SignedInUser> {
+    if (person(userName.toLowerCase())) {
+      return throwError(
+        () => new AppError('invalid', null, { fields: { userName: 'This user name is taken.' } }),
+      );
+    }
+    return this.enter({ roles: ['Member'] });
+  }
+
+  setUp(): Observable<SignedInUser> {
+    return this.enter({ incomplete: true, options: { setupNeeded: false } });
+  }
+
+  completeProfile(): Observable<SignedInUser> {
+    return this.enter({ incomplete: false });
+  }
+
+  signOut(): Observable<void> {
+    return answer(() => changeScenario({ user: undefined, incomplete: false, roles: undefined }));
+  }
+
+  deleteAccount(password: string): Observable<void> {
+    if (password === 'wrong') {
+      return throwError(
+        () => new AppError('invalid', null, { fields: { password: 'This password is wrong.' } }),
+      );
+    }
+    return this.signOut();
+  }
+
+  private enter(change: Parameters<typeof changeScenario>[0]): Observable<SignedInUser> {
+    return answer(() => {
+      changeScenario({ user: me.userName, ...change });
+      return signedIn(me.userName);
+    });
+  }
+}

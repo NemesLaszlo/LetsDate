@@ -6,24 +6,13 @@
 app-load-state {
   grid-column: 1 / -1;
 }
-.photo {
-  overflow: hidden;
-  aspect-ratio: 1;
+app-picture {
   max-width: 24rem;
   width: 100%;
   border-radius: 12px;
-  background: var(--mat-sys-surface-variant);
-
-  img {
-    width: 100%;
-  }
 }
-.letter {
-  display: grid;
-  height: 100%;
-  place-items: center;
-  font-size: 5rem;
-  color: var(--mat-sys-on-surface-variant);
+h1 + .place {
+  margin-top: -1rem;
 }
 .place {
   display: flex;
@@ -63,7 +52,7 @@ dl {
     grid-template-rows: auto 1fr;
     column-gap: 2rem;
   }
-  .photo {
+  app-picture {
     grid-row: 1 / 3;
   }
 }

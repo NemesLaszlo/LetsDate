@@ -1,11 +1,12 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { Router } from '@angular/router';
-import { MembersApi } from '../../api/members-api';
-import { MemberOrder, MemberQuery } from '../../api/models';
+import { MemberOrder, MemberQuery, MembersApi } from '../../api/members-api';
+import { PreferredGender } from '../../dating/preferred-gender';
+import { ChoiceItem } from '../../shared/choice';
 import { lastValue } from '../../shared/last-value';
 import { MemberGrid } from '../../shared/member/member-grid';
 import { Paginator } from '../../shared/paginator';
@@ -17,6 +18,7 @@ import { countFilters, defaultQuery, readQuery, writeQuery } from './member-quer
 @Component({
   selector: 'app-members-page',
   imports: [
+    ChoiceItem,
     LoadState,
     MatButton,
     MatIcon,
@@ -34,6 +36,7 @@ import { countFilters, defaultQuery, readQuery, writeQuery } from './member-quer
 export class MembersPage {
   private readonly api = inject(MembersApi);
   private readonly router = inject(Router);
+  protected readonly preferred = inject(PreferredGender);
 
   // The filter is in the address, so that the back button and a link keep it.
   readonly gender = input<string>();
@@ -59,7 +62,7 @@ export class MembersPage {
 
   protected readonly orders: { value: MemberOrder; label: string }[] = [
     { value: 'lastActive', label: 'Last active' },
-    { value: 'created', label: 'Newest members' },
+    { value: 'created', label: 'Newest' },
   ];
   protected readonly orderLabel = computed(
     () => this.orders.find((order) => order.value === this.query().orderBy)?.label,
@@ -67,9 +70,18 @@ export class MembersPage {
   protected readonly filterCount = computed(() => countFilters(this.query()));
   /** Only for phones, where the filter is closed at first. */
   protected readonly filterOpen = signal(false);
+  private readonly toggle = viewChild.required('toggle', { read: ElementRef<HTMLElement> });
+
+  protected apply(query: MemberQuery): void {
+    if (this.filterOpen()) {
+      // The button that was pressed disappears with the filter, so the keyboard goes on where the filter was opened.
+      this.toggle().nativeElement.focus();
+      this.filterOpen.set(false);
+    }
+    this.change(query);
+  }
 
   protected change(query: MemberQuery): void {
-    this.filterOpen.set(false);
     void this.router.navigate([], { queryParams: writeQuery(query) });
   }
 

@@ -23,7 +23,7 @@ const texts: Record<ErrorKind, string> = {
   unexpected: 'Something went wrong. Try again.',
 };
 
-/** The only kind of error that pages see. `message` can be shown as it is. */
+/** The only kind of error that pages see. They show its `text`. */
 export class AppError extends Error {
   readonly kind: ErrorKind;
   /** Texts for single fields, by the name of the field in the request. */
@@ -42,7 +42,16 @@ export class AppError extends Error {
     this.fields = more.fields ?? {};
     this.requestId = more.requestId ?? null;
   }
+
+  /** What the page shows: the message, and the number of the request where somebody may have to look it up. */
+  get text(): string {
+    if (!this.requestId || ownMistakes.includes(this.kind)) return this.message;
+    return `${this.message} Request: ${this.requestId}`;
+  }
 }
+
+/** Errors that the person can put right. Nobody has to look for them in the log. */
+const ownMistakes: ErrorKind[] = ['invalid', 'unauthorized', 'tooMany'];
 
 /** Turns anything that was thrown into an `AppError`. */
 export function toAppError(error: unknown): AppError {

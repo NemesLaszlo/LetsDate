@@ -77,4 +77,9 @@ describe('submission', () => {
     expect(errors).toEqual([]);
     expect(formError).toBe('No.');
   });
+
+  it('names the request when the server failed', async () => {
+    send.mockRejectedValue(new AppError('server', 'It broke.', { requestId: 'abc' }));
+    expect((await submit()).formError).toContain('Request: abc');
+  });
 });

@@ -1,5 +1,5 @@
 import { formatDate } from '@angular/common';
-import { Message } from '../../api/models';
+import { Message } from '../../api/messages-api';
 
 export interface MessageDay {
   label: string;

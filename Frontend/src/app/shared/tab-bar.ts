@@ -29,6 +29,13 @@ export interface Tab {
       display: block;
       min-width: 0;
     }
+    // The first label begins where the heading above it begins.
+    button {
+      justify-content: start;
+      min-width: 44px;
+      padding: 0;
+      margin-right: 1.5rem;
+    }
     mat-tab-nav-panel {
       display: block;
       padding-top: 1.25rem;
@@ -41,7 +48,6 @@ export class TabBar {
 
   readonly tabs = input.required<readonly Tab[]>();
   readonly selected = input<string>();
-  readonly param = input('tab');
   readonly label = input.required<string>();
   /** An unknown name in the address means the first tab. */
   protected readonly current = computed(() => tabOrFirst(this.tabs(), this.selected()));
@@ -49,7 +55,7 @@ export class TabBar {
   protected choose(id: string): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { [this.param()]: id === this.tabs()[0].id ? null : id, page: null },
+      queryParams: { tab: id === this.tabs()[0].id ? null : id, page: null },
       queryParamsHandling: 'merge',
       // The tabs stay where they are on the screen.
       scroll: 'manual',

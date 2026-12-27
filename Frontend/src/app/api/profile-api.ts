@@ -1,5 +1,14 @@
 import { Observable } from 'rxjs';
-import { Member, ProfileTexts } from './models';
+import { Member } from './members-api';
+
+/** What the signed-in user writes about themselves. */
+export interface ProfileTexts {
+  introduction: string;
+  lookingFor: string;
+  interests: string;
+  city: string;
+  country: string;
+}
 
 /** The profile of the signed-in user. */
 export abstract class ProfileApi {

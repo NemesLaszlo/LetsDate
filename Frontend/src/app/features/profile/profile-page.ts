@@ -1,11 +1,10 @@
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, FormRoot, maxLength, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ProfileTexts } from '../../api/models';
-import { ProfileApi } from '../../api/profile-api';
+import { ProfileApi, ProfileTexts } from '../../api/profile-api';
 import { CanLeave } from '../../core/guards';
 import { Session } from '../../core/session';
 import { ConfirmService } from '../../shared/dialog/confirm.service';
@@ -59,12 +58,9 @@ export class ProfilePage implements CanLeave {
   protected readonly current = computed(() => tabOrFirst(this.tabs, this.tab()));
 
   protected readonly profile = rxResource({ stream: () => this.api.get() });
-  private readonly saved = linkedSignal<ProfileTexts>(() => {
-    if (!this.profile.hasValue()) return empty;
-    const { introduction, lookingFor, interests, city, country } = this.profile.value();
-    return { introduction, lookingFor, interests, city, country };
-  });
-  private readonly model = linkedSignal<ProfileTexts>(() => this.saved());
+  /** The texts as the server has them, to see what was changed since. Null until the form is filled. */
+  private readonly saved = signal<ProfileTexts | null>(null);
+  private readonly model = signal(empty);
 
   protected readonly form = form(
     this.model,
@@ -78,6 +74,7 @@ export class ProfilePage implements CanLeave {
     {
       submission: submission(async (value: ProfileTexts) => {
         await firstValueFrom(this.api.save(value), { defaultValue: undefined });
+        // Only what was sent is saved now. Whatever was typed meanwhile stays in the form as a change.
         this.saved.set(value);
         this.toasts.done('Profile saved');
       }),
@@ -85,8 +82,20 @@ export class ProfilePage implements CanLeave {
   );
   protected readonly changed = computed(() => {
     const [now, before] = [this.model(), this.saved()];
+    if (!before) return false;
     return (Object.keys(before) as (keyof ProfileTexts)[]).some((key) => now[key] !== before[key]);
   });
+
+  constructor() {
+    // Fills the form once. The profile is loaded again when a photo changes, and that must not replace what was typed.
+    effect(() => {
+      if (!this.profile.hasValue() || untracked(this.saved)) return;
+      const { introduction, lookingFor, interests, city, country } = this.profile.value();
+      const texts = { introduction, lookingFor, interests, city, country };
+      this.saved.set(texts);
+      this.model.set(texts);
+    });
+  }
 
   canLeave(): boolean | Promise<boolean> {
     if (!this.changed() || !this.session.user()) return true;
@@ -100,7 +109,7 @@ export class ProfilePage implements CanLeave {
   }
 
   protected discard(): void {
-    this.form().reset({ ...this.saved() });
+    this.form().reset({ ...(this.saved() ?? empty) });
   }
 
   protected warn(event: Event): void {

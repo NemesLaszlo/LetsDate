@@ -12,4 +12,10 @@ describe('Toasts', () => {
     toasts.failed(new AppError('conflict', 'Too late.'));
     expect(open).toHaveBeenLastCalledWith('Too late.', 'Close', { politeness: 'assertive' });
   });
+
+  it('names the request, so that somebody can find it in the log', () => {
+    const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    TestBed.inject(Toasts).failed(new AppError('server', 'It broke.', { requestId: 'abc' }));
+    expect(open.mock.lastCall?.[0]).toContain('Request: abc');
+  });
 });

@@ -1,17 +1,13 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { MessagesApi } from '../api/messages-api';
+import { ServerCount } from './server-count';
 
 /** The number of unread messages in the navigation. The chat connection will call `refresh` when a message arrives. */
 @Injectable({ providedIn: 'root' })
-export class Unread {
+export class Unread extends ServerCount {
   private readonly api = inject(MessagesApi);
-  private readonly value = signal(0);
-  readonly count = this.value.asReadonly();
 
-  refresh(): void {
-    // Without an answer the last number stays; the page itself shows what is wrong.
-    this.api
-      .unreadCount()
-      .subscribe({ next: (count) => this.value.set(count), error: () => undefined });
+  protected override ask() {
+    return this.api.unreadCount();
   }
 }

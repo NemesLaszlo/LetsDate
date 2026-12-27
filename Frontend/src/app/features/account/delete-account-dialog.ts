@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { form, FormRoot, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import {
@@ -42,7 +42,9 @@ import { SubmitButton } from '../../shared/submit-button';
         />
       </mat-dialog-content>
       <mat-dialog-actions align="end">
-        <button matButton type="button" mat-dialog-close>Cancel</button>
+        <button matButton type="button" mat-dialog-close [disabled]="form().submitting()">
+          Cancel
+        </button>
         <app-submit-button danger [busy]="form().submitting()">Delete account</app-submit-button>
       </mat-dialog-actions>
     </form>
@@ -69,4 +71,11 @@ export class DeleteAccountDialog {
       }),
     },
   );
+
+  constructor() {
+    // Closing it now would leave the person on a page of an account that is about to be gone.
+    effect(() => {
+      this.dialog.disableClose = this.form().submitting();
+    });
+  }
 }

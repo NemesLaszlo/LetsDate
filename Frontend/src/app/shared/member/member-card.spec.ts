@@ -1,12 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { MemberSummary } from '../../api/models';
+import { MemberSummary } from '../../api/members-api';
 import { registerIcons } from '../icons';
 import { MemberCard } from './member-card';
 
 const mark: MemberSummary = {
   id: 'm2',
-  userName: 'mark',
   knownAs: 'Mark',
   age: 34,
   city: 'Budapest',

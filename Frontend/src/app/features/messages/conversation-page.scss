@@ -2,8 +2,17 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
-  height: calc(100dvh - var(--app-bar));
   background: var(--mat-sys-surface);
+}
+// On a phone it is the whole screen, except what the on-screen keyboard covers.
+@media (max-width: 719.98px) {
+  :host {
+    position: fixed;
+    top: var(--app-visible-top);
+    left: 0;
+    right: 0;
+    height: var(--app-visible-height);
+  }
 }
 header {
   display: flex;
@@ -25,10 +34,23 @@ header {
 .back {
   margin-left: -0.75rem;
 }
+.who {
+  position: relative;
+  display: grid;
+  align-content: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+}
+// The link takes the place of both lines, which is large enough for a finger.
+.who a::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.25rem;
+}
 .who h1 {
   font-size: 1rem;
   line-height: 1.375rem;
-  letter-spacing: normal;
 }
 .scroller {
   overflow-y: auto;
@@ -50,65 +72,41 @@ ol {
 }
 li {
   display: grid;
-  grid-template-columns: minmax(0, auto) 40px;
-  justify-content: start;
-  align-items: center;
-  padding-right: 10%;
+  justify-items: start;
+  padding-right: 12%;
 
   &.mine {
-    grid-template-columns: 40px minmax(0, auto);
-    justify-content: end;
-    padding: 0 0 0 10%;
+    justify-items: end;
+    padding: 0 0 0 12%;
 
     .bubble {
-      grid-column: 2;
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-    }
-    .delete {
-      grid-column: 1;
-      grid-row: 1;
-    }
-    .state {
-      text-align: right;
+      background: var(--app-own-message);
     }
   }
 }
+// Pressing a message opens its menu, by finger, mouse and keyboard.
 .bubble {
   max-width: 34rem;
-  padding: 0.5rem 0.75rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.625rem 0.75rem;
+  border: 0;
   border-radius: 10px;
   background: var(--mat-sys-surface-variant);
+  color: inherit;
+  font: inherit;
+  text-align: start;
   white-space: pre-line;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 .state {
-  grid-column: 1 / -1;
   font-size: 0.75rem;
   line-height: 1rem;
   padding: 0.125rem 0.25rem 0;
 
   &.failed {
     color: var(--mat-sys-error);
-  }
-}
-.delete {
-  color: var(--mat-sys-on-surface-variant);
-
-  mat-icon {
-    margin: 3px;
-    width: 18px;
-    height: 18px;
-  }
-}
-// With a mouse, the button appears when it is needed; on a touch screen it is always there.
-@media (hover: hover) {
-  .delete {
-    opacity: 0;
-  }
-  li:hover .delete,
-  .delete:focus-visible {
-    opacity: 1;
   }
 }
 .closed {
@@ -131,6 +129,8 @@ li {
     height: auto;
     min-height: 0;
   }
+  // The bar of the application shows it.
+  app-connection-status,
   .back {
     display: none;
   }

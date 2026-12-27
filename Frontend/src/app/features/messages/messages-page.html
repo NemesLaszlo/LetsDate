@@ -33,25 +33,29 @@
               />
               <span class="who">{{ one.knownAs }}</span>
               <span class="when small muted">{{ one.lastAt | relativeTime }}</span>
-              <span class="last small">{{ one.lastIsMine ? 'You: ' : '' }}{{ one.lastText }}</span>
+              <span class="last small" [class.failed]="one.failed"
+                >{{ one.failed ? 'Not sent: ' : one.lastIsMine ? 'You: ' : ''
+                }}{{ one.lastText }}</span
+              >
               @if (one.unread > 0) {
-                <span class="count">
-                  {{ one.unread }}<span class="visually-hidden"> unread</span>
-                </span>
+                <app-badge [count]="one.unread" />
+                <span class="visually-hidden">{{ one.unread }} unread</span>
               }
             </a>
           </li>
         }
       </ul>
     } @else {
-      <app-state-panel [heading]="emptyText()" />
+      <app-state-panel [heading]="emptyText()">
+        <a matButton="outlined" routerLink="/members">Look at members</a>
+      </app-state-panel>
     }
   }
 </section>
 
 <section class="conversation" aria-label="Conversation">
   <router-outlet />
-  @if (!open()) {
+  @if (!open() && !empty()) {
     <app-state-panel icon="chat" heading="Choose a conversation" />
   }
 </section>

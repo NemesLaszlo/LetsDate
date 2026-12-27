@@ -1,19 +1,15 @@
 <app-load-state [of]="member" />
 @if (member.hasValue()) {
   @let one = member.value();
-  <div class="photo">
-    @if (one.photoUrl) {
-      <img [src]="one.photoUrl" [alt]="'Photo of ' + one.knownAs" />
-    } @else {
-      <span class="letter" aria-hidden="true">{{ one.knownAs.charAt(0) }}</span>
-    }
-  </div>
+  <app-picture [url]="one.photoUrl" [name]="one.knownAs" [alt]="'Photo of ' + one.knownAs" />
+}
 
-  <header class="stack">
-    <div>
-      <h1>{{ one.knownAs }}, {{ one.age }}</h1>
-      <p class="muted place"><mat-icon svgIcon="place" />{{ one.city }}, {{ one.country }}</p>
-    </div>
+<!-- The heading stays the same element while the data arrives, because the focus is on it. -->
+<header class="stack" [class.visually-hidden]="!member.hasValue()">
+  <h1>{{ heading() }}</h1>
+  @if (member.hasValue()) {
+    @let one = member.value();
+    <p class="muted place"><mat-icon svgIcon="place" />{{ one.city }}, {{ one.country }}</p>
     <dl class="small">
       <div>
         <dt class="muted">Last active</dt>
@@ -43,8 +39,11 @@
         </button>
       }
     </div>
-  </header>
+  }
+</header>
 
+@if (member.hasValue()) {
+  @let one = member.value();
   <app-tab-bar class="tabs" label="Profile" [tabs]="tabs" [selected]="tab()">
     @switch (current()) {
       @case ('about') {

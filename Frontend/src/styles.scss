@@ -3,6 +3,8 @@
 
 $font: (system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
 $control-corner: 8px;
+$control-height: 44px;
+$gray-ripple: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
 
 html {
   color-scheme: light dark;
@@ -20,28 +22,52 @@ html {
     $overrides: tokens.$system
   );
 
+  // Everything that can be pressed is 44 pixels high, enough for a finger. Material would make it 40 and add an invisible
+  // edge, which overlaps with the next button.
   @include mat.button-overrides(
     (
       filled-container-color: var(--app-action),
-      filled-label-text-color: var(--app-on-action),
+      filled-container-height: $control-height,
       filled-container-shape: $control-corner,
+      filled-label-text-color: var(--app-on-action),
+      filled-touch-target-display: none,
+      outlined-container-height: $control-height,
       outlined-container-shape: $control-corner,
       outlined-label-text-color: var(--mat-sys-on-surface),
       outlined-outline-color: var(--mat-sys-outline),
+      outlined-ripple-color: $gray-ripple,
+      outlined-state-layer-color: var(--mat-sys-on-surface),
+      outlined-touch-target-display: none,
+      text-container-height: $control-height,
       text-container-shape: $control-corner,
       text-label-text-color: var(--mat-sys-on-surface),
-      tonal-container-shape: $control-corner,
+      text-ripple-color: $gray-ripple,
+      text-state-layer-color: var(--mat-sys-on-surface),
+      text-touch-target-display: none,
     )
   );
   @include mat.icon-button-overrides(
     (
       container-shape: $control-corner,
+      state-layer-size: $control-height,
+      touch-target-display: none,
+    )
+  );
+  @include mat.checkbox-overrides(
+    (
+      state-layer-size: $control-height,
+    )
+  );
+  @include mat.button-toggle-overrides(
+    (
+      height: $control-height,
+      label-text-size: 0.8125rem,
     )
   );
   @include mat.form-field-overrides(
     (
-      container-height: 48px,
-      container-vertical-padding: 12px,
+      container-height: $control-height,
+      container-vertical-padding: 10px,
       outlined-container-shape: $control-corner,
       outlined-outline-color: var(--mat-sys-outline),
     )
@@ -57,6 +83,7 @@ html {
   @include mat.tabs-overrides(
     (
       active-label-text-color: var(--mat-sys-on-surface),
+      inactive-label-text-color: var(--mat-sys-on-surface-variant),
       active-hover-label-text-color: var(--mat-sys-on-surface),
       active-focus-label-text-color: var(--mat-sys-on-surface),
       active-indicator-color: var(--app-brand),
@@ -96,7 +123,21 @@ html {
   --app-online: light-dark(#2f7d3b, #74c480);
   --app-page: 1200px;
   --app-bar: 56px;
-  --app-bottom-nav: 0px;
+  // The messages of the signed-in user, next to the lighter gray of those of the other one
+  --app-own-message: light-dark(#d8d5d1, #4c4a47);
+  // The buttons of the sign-in providers, in the colors that they ask for
+  --app-microsoft: light-dark(#ffffff, #2f2f2f);
+  --app-microsoft-edge: light-dark(#8c8c8c, #2f2f2f);
+  --app-microsoft-text: light-dark(#5e5e5e, #ffffff);
+  --app-google: light-dark(#ffffff, #131314);
+  --app-google-edge: light-dark(#747775, #8e918f);
+  --app-google-text: light-dark(#1f1f1f, #e3e3e3);
+  // What the on-screen keyboard leaves free (see core/visible-area.ts)
+  --app-visible-height: 100dvh;
+  --app-visible-top: 0px;
+
+  // Whatever gets the focus is scrolled out from behind the two bars.
+  scroll-padding-block: calc(var(--app-bar) + 0.75rem) 4.75rem;
 }
 
 // A chosen theme wins over the one of the system (see core/theme.ts).
@@ -140,7 +181,6 @@ h1 {
   font-size: 1.5rem;
   line-height: 2rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 h2 {
   font-size: 1.125rem;
@@ -167,7 +207,7 @@ mat-icon svg {
   max-width: 100%;
 }
 :focus-visible {
-  outline: 2px solid var(--mat-sys-primary);
+  outline: 2px solid var(--mat-sys-on-surface);
   outline-offset: 2px;
 }
 
@@ -235,6 +275,34 @@ mat-icon svg {
 
 mat-form-field {
   width: 100%;
+}
+// "All" would be a little narrower than a finger, and three choices too wide for the narrow column on a tablet.
+.mat-button-toggle {
+  min-width: $control-height;
+
+  &.mat-button-toggle-appearance-standard .mat-button-toggle-label-content {
+    padding: 0 0.5rem;
+  }
+}
+// The check mark of the chosen entry in a menu (see shared/choice.ts), in the place that Material keeps for its focus ring
+.choice.mat-mdc-menu-item::before {
+  content: '';
+  display: block;
+  position: static;
+  border: 0;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: 12px;
+}
+.choice.mat-mdc-menu-item[aria-checked='true']::before {
+  background: var(--mat-sys-on-surface-variant);
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>');
+}
+// Seven days next to each other, each large enough for a finger. Material has the same selector with one class less.
+.mat-datepicker-content .mat-datepicker-content-container .mat-calendar {
+  width: 21.25rem;
+  height: auto;
 }
 // In the middle of the button, whether that is a button or a link.
 .mat-mdc-icon-button > mat-icon {

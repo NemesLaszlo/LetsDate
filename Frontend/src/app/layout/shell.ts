@@ -11,37 +11,30 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
+import { AppInfo, homePath } from '../core/app-info';
+import { OpenWork } from '../core/open-work';
 import { PageFocus } from '../core/page-focus';
 import { Session } from '../core/session';
 import { Unread } from '../core/unread';
-import { IconName } from '../shared/icons';
+import { Badge } from '../shared/badge';
+import { ConnectionStatus } from '../shared/connection-status';
 import { Brand } from './brand';
-import { ConnectionStatus } from './connection-status';
+import { mainNavigation } from './navigation';
 import { UserMenu } from './user-menu';
 
-interface NavigationItem {
-  path: string;
-  label: string;
-  icon: IconName;
-  activeIcon: IconName;
-}
-
-const items: NavigationItem[] = [
-  { path: '/members', label: 'Members', icon: 'members', activeIcon: 'members-fill' },
-  { path: '/lists', label: 'Lists', icon: 'like', activeIcon: 'like-fill' },
-  { path: '/messages', label: 'Messages', icon: 'chat', activeIcon: 'chat-fill' },
-];
-const admin: NavigationItem = {
-  path: '/admin',
-  label: 'Admin',
-  icon: 'admin',
-  activeIcon: 'admin-fill',
-};
-
-/** The frame of the pages for members: a bar with the navigation at the top, on phones with the navigation at the bottom. */
+/** The frame of the pages for signed-in people: a bar with the navigation at the top, on phones at the bottom. */
 @Component({
   selector: 'app-shell',
-  imports: [Brand, ConnectionStatus, MatIcon, RouterLink, RouterLinkActive, RouterOutlet, UserMenu],
+  imports: [
+    Badge,
+    Brand,
+    ConnectionStatus,
+    MatIcon,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    UserMenu,
+  ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
   host: { '[class.fill]': 'fill()' },
@@ -51,13 +44,15 @@ export class Shell {
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(Session);
   private readonly pageFocus = inject(PageFocus);
+  protected readonly info = inject(AppInfo);
   protected readonly unread = inject(Unread);
 
-  protected readonly items = computed(() =>
-    this.session.canModerate() ? [...items, admin] : items,
-  );
+  protected readonly homePath = homePath;
+  protected readonly navigation = mainNavigation;
+  /** Without a profile, there are no member pages to go to, only the own account and the pages for moderators. */
+  protected readonly hasProfile = computed(() => this.session.user()?.profileComplete ?? false);
 
-  /** On phones, a page with `data: { fill: true }` gets the whole height below the bar, without the navigation. */
+  /** On phones, a page with `data: { fill: true }` gets the whole screen and brings a bar of its own. */
   protected readonly fill = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
@@ -68,7 +63,8 @@ export class Shell {
   );
 
   constructor() {
-    this.unread.refresh();
+    if (this.hasProfile()) this.unread.refresh();
+    if (this.session.canModerate()) inject(OpenWork).refresh();
   }
 
   protected skip(event: Event): void {

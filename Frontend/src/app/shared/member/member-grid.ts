@@ -1,7 +1,6 @@
 import { Component, inject, input, linkedSignal } from '@angular/core';
-import { MembersApi } from '../../api/members-api';
-import { MemberSummary } from '../../api/models';
-import { Toasts } from '../toasts';
+import { MemberSummary } from '../../api/members-api';
+import { Likes } from './likes';
 import { MemberCard } from './member-card';
 import { OpenConversation } from './open-conversation';
 
@@ -40,24 +39,14 @@ import { OpenConversation } from './open-conversation';
   `,
 })
 export class MemberGrid {
-  private readonly api = inject(MembersApi);
+  private readonly likes = inject(Likes);
   protected readonly conversation = inject(OpenConversation);
-  private readonly toasts = inject(Toasts);
   readonly members = input.required<MemberSummary[]>();
   protected readonly shown = linkedSignal(() => this.members());
 
-  /** The heart changes at once and goes back when the server refuses. */
-  protected like(member: MemberSummary, liked: boolean): void {
-    this.set(member.id, liked);
-    this.api.setLiked(member.id, liked).subscribe({
-      error: (error: unknown) => {
-        this.set(member.id, !liked);
-        this.toasts.failed(error);
-      },
-    });
-  }
-
-  private set(id: string, liked: boolean): void {
-    this.shown.update((all) => all.map((one) => (one.id === id ? { ...one, liked } : one)));
+  protected like({ id }: MemberSummary, wanted: boolean): void {
+    this.likes.set(id, wanted, (liked) =>
+      this.shown.update((all) => all.map((one) => (one.id === id ? { ...one, liked } : one))),
+    );
   }
 }

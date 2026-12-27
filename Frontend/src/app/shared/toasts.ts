@@ -13,6 +13,6 @@ export class Toasts {
 
   /** For an action that failed. An error stays until it is closed. */
   failed(error: unknown): void {
-    this.bar.open(toAppError(error).message, 'Close', { politeness: 'assertive' });
+    this.bar.open(toAppError(error).text, 'Close', { politeness: 'assertive' });
   }
 }

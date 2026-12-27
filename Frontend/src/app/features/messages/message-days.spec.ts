@@ -1,7 +1,14 @@
-import { Message } from '../../api/models';
+import { Message } from '../../api/messages-api';
 import { byDay } from './message-days';
 
-const at = (sentAt: Date): Message => ({ id: '1', mine: true, text: '', sentAt, state: 'sent' });
+const at = (sentAt: Date): Message => ({
+  id: '1',
+  order: 1,
+  mine: true,
+  text: '',
+  sentAt,
+  state: 'sent',
+});
 
 describe('byDay', () => {
   it('groups the messages and names the days', () => {

@@ -14,11 +14,11 @@ describe('Avatar', () => {
   it('shows the photo', () => {
     const element = show({ photoUrl: '/photo.jpg' });
     expect(element.querySelector('img')?.getAttribute('src')).toBe('/photo.jpg');
-    expect(element.textContent).not.toContain('A');
+    expect(element.querySelector('[data-letter]')).toBeNull();
   });
 
   it('shows the first letter without a photo', () => {
-    expect(show({}).querySelector('.letter')?.textContent).toBe('A');
+    expect(show({}).querySelector('[data-letter]')?.getAttribute('data-letter')).toBe('A');
   });
 
   it('marks who is online, also for a screen reader', () => {

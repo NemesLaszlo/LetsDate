@@ -2,11 +2,10 @@ import { booleanAttribute, Component, computed, input } from '@angular/core';
 import type { Resource } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { AppError, toAppError } from '../../core/http/app-error';
-import { IconName } from '../icons';
 import { Loading } from './loading';
 import { StatePanel } from './state-panel';
 
-const headings: Partial<Record<AppError['kind'], [string, IconName]>> = {
+const headings: Partial<Record<AppError['kind'], [string, string]>> = {
   offline: ['No connection to the server', 'offline'],
   notFound: ['Not found', 'search'],
   forbidden: ['No permission', 'error'],
@@ -49,12 +48,12 @@ export class LoadState {
   protected readonly error = computed(() => {
     const thrown = this.of().error();
     if (!thrown) return null;
-    const { kind, message, requestId } = toAppError(thrown);
-    const [heading, icon] = headings[kind] ?? ['This did not work', 'error' as const];
+    const { kind, text } = toAppError(thrown);
+    const [heading, icon] = headings[kind] ?? ['This page could not be loaded', 'error'];
     return {
       heading,
       icon,
-      text: requestId ? `${message} Request: ${requestId}` : message,
+      text,
       canRetry: kind !== 'notFound' && kind !== 'forbidden',
     };
   });

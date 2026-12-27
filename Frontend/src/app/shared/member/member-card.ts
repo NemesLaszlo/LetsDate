@@ -2,21 +2,16 @@ import { Component, input, output } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { MemberSummary } from '../../api/models';
+import { MemberSummary } from '../../api/members-api';
+import { Picture } from '../picture';
 import { RelativeTimePipe } from '../relative-time';
 
-/** One member in a list. The photo and the name lead to the page of the member. */
+/** One member in a list. All of the card leads to the page of the member, except the two buttons. */
 @Component({
   selector: 'app-member-card',
-  imports: [MatIcon, MatIconButton, RelativeTimePipe, RouterLink],
+  imports: [MatIcon, MatIconButton, Picture, RelativeTimePipe, RouterLink],
   template: `
-    <a class="photo" [routerLink]="['/members', member().id]" tabindex="-1" aria-hidden="true">
-      @if (member().photoUrl; as url) {
-        <img [src]="url" alt="" loading="lazy" />
-      } @else {
-        <span class="letter">{{ member().knownAs.charAt(0) }}</span>
-      }
-    </a>
+    <app-picture [url]="member().photoUrl" [name]="member().knownAs" />
     <div class="body">
       <h2>
         <a [routerLink]="['/members', member().id]">{{ member().knownAs }}, {{ member().age }}</a>

@@ -1,16 +1,20 @@
 import { Provider } from '@angular/core';
 import { AccountApi } from './account-api';
-import { AdminApi } from './admin-api';
-import {
-  DemoAccountApi,
-  DemoAdminApi,
-  DemoMembersApi,
-  DemoMessagesApi,
-  DemoProfileApi,
-} from './demo/demo-apis';
+import { DemoAccountApi } from './demo/account';
+import { DemoLikesApi } from './demo/likes';
+import { DemoMembersApi } from './demo/members';
+import { DemoMessagesApi } from './demo/messages';
+import { DemoModerationApi } from './demo/moderation';
+import { DemoProfileApi } from './demo/profile';
+import { DemoSafetyApi } from './demo/safety';
+import { DemoUsersApi } from './demo/users';
+import { LikesApi } from './likes-api';
 import { MembersApi } from './members-api';
 import { MessagesApi } from './messages-api';
+import { ModerationApi } from './moderation-api';
 import { ProfileApi } from './profile-api';
+import { SafetyApi } from './safety-api';
+import { UsersApi } from './users-api';
 
 /**
  * Where the data comes from. Until the server has the endpoints, all of it is demo data in the memory of the page. To
@@ -20,8 +24,11 @@ export function provideApis(): Provider[] {
   return [
     { provide: AccountApi, useClass: DemoAccountApi },
     { provide: MembersApi, useClass: DemoMembersApi },
+    { provide: LikesApi, useClass: DemoLikesApi },
+    { provide: SafetyApi, useClass: DemoSafetyApi },
     { provide: ProfileApi, useClass: DemoProfileApi },
     { provide: MessagesApi, useClass: DemoMessagesApi },
-    { provide: AdminApi, useClass: DemoAdminApi },
+    { provide: ModerationApi, useClass: DemoModerationApi },
+    { provide: UsersApi, useClass: DemoUsersApi },
   ];
 }

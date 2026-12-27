@@ -2,18 +2,18 @@ import { Component, computed, input } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatOption, MatSelect } from '@angular/material/select';
+import { errorText } from './error-text';
 
 export interface Choice<T> {
   value: T;
   label: string;
 }
-import { errorText } from './error-text';
 
 @Component({
   selector: 'app-select-field',
   imports: [FormField, MatError, MatFormField, MatLabel, MatOption, MatSelect],
   template: `
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
       <mat-label>{{ label() }}</mat-label>
       <mat-select [formField]="control()">
         @for (choice of choices(); track choice.value) {

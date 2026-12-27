@@ -13,9 +13,9 @@
     @if (current() === 'about') {
       <form class="panel stack" [formRoot]="form">
         <app-form-error [form]="form" />
-        <app-text-field label="About you" [rows]="6" [field]="form.introduction" />
-        <app-text-field label="Looking for" [rows]="4" [field]="form.lookingFor" />
-        <app-text-field label="Interests" [rows]="3" [field]="form.interests" />
+        <app-text-field label="About you (optional)" [rows]="6" [field]="form.introduction" />
+        <app-text-field label="Looking for (optional)" [rows]="4" [field]="form.lookingFor" />
+        <app-text-field label="Interests (optional)" [rows]="3" [field]="form.interests" />
         <div class="pair">
           <app-text-field label="City" autocomplete="address-level2" [field]="form.city" />
           <app-text-field label="Country" autocomplete="country-name" [field]="form.country" />

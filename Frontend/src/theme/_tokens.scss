@@ -43,6 +43,15 @@ $system: (
   on-error: light-dark(#ffffff, #3d0610),
   error-container: light-dark(#fbe4e7, #571722),
   on-error-container: light-dark(#7a0c20, #ffdadd),
+  // Letters keep their normal distance, also on buttons and labels
+  body-large-tracking: normal,
+  body-medium-tracking: normal,
+  body-small-tracking: normal,
+  label-large-tracking: normal,
+  label-medium-tracking: normal,
+  label-small-tracking: normal,
+  title-small-tracking: normal,
+  title-medium-tracking: normal,
   // Corners
   corner-extra-large: 12px,
   corner-large: 12px,

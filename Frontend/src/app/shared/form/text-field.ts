@@ -23,7 +23,7 @@ import { errorText } from './error-text';
     MatSuffix,
   ],
   template: `
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
       <mat-label>{{ label() }}</mat-label>
       @if (rows(); as lines) {
         <textarea

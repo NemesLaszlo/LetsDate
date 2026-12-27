@@ -1,15 +1,16 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { form, FormRoot, max, min, required, validate } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
-import { MemberQuery } from '../../api/models';
+import { MemberQuery } from '../../api/members-api';
+import { Gender, genders, minimumAge } from '../../dating/dating-details';
 import { NumberField } from '../../shared/form/number-field';
 import { Choice, SelectField } from '../../shared/form/select-field';
 import { submission } from '../../shared/form/submission';
-import { minimumAge } from '../account/account-rules';
 import { countFilters, defaultQuery, maximumAge } from './member-query';
 
 interface Filter {
-  gender: MemberQuery['gender'];
+  /** Empty until it is known whom the list shows without a filter. */
+  gender: Gender | 'all' | '';
   minAge: number | null;
   maxAge: number | null;
 }
@@ -43,12 +44,11 @@ const ageText = `Enter an age from ${minimumAge} to ${maximumAge}.`;
       grid-column: 1 / -1;
     }
     .actions {
-      align-items: center;
-      min-height: 48px;
+      flex-wrap: nowrap;
     }
     @media (min-width: 720px) {
       form {
-        grid-template-columns: 11rem 7rem 7rem auto;
+        grid-template-columns: 8.5rem 5.75rem 5.75rem auto;
         justify-content: start;
       }
       .wide {
@@ -59,18 +59,19 @@ const ageText = `Enter an age from ${minimumAge} to ${maximumAge}.`;
 })
 export class MemberFilter {
   readonly query = input.required<MemberQuery>();
+  /** Whom the list shows when the address does not say it. */
+  readonly preferred = input<Gender>();
   readonly queryChange = output<MemberQuery>();
 
-  protected readonly genders: Choice<MemberQuery['gender']>[] = [
+  protected readonly genders: Choice<Gender | 'all'>[] = [
+    ...genders,
     { value: 'all', label: 'Everyone' },
-    { value: 'female', label: 'Female' },
-    { value: 'male', label: 'Male' },
   ];
   protected readonly canReset = computed(() => countFilters(this.query()) > 0);
 
   private readonly model = linkedSignal<Filter>(() => {
     const { gender, minAge, maxAge } = this.query();
-    return { gender, minAge, maxAge };
+    return { gender: gender ?? this.preferred() ?? '', minAge, maxAge };
   });
   protected readonly form = form(
     this.model,
@@ -92,7 +93,8 @@ export class MemberFilter {
       submission: submission(async ({ gender, minAge, maxAge }: Filter) =>
         this.queryChange.emit({
           ...this.query(),
-          gender,
+          // The address names only what differs from the start, and "Everyone" does.
+          gender: !gender || gender === this.preferred() ? undefined : gender,
           minAge: minAge ?? defaultQuery.minAge,
           maxAge: maxAge ?? defaultQuery.maxAge,
           page: 1,

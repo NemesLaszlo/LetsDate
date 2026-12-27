@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { Router } from '@angular/router';
 import { Session } from '../../core/session';
 import { Toasts } from '../../shared/toasts';
 import { DeleteAccountDialog } from './delete-account-dialog';
@@ -20,7 +19,7 @@ import { DeleteAccountDialog } from './delete-account-dialog';
         </div>
         <div>
           <dt class="small muted">Email</dt>
-          <dd>{{ user.email }}</dd>
+          <dd>{{ user.email ?? 'None' }}</dd>
         </div>
       </dl>
       <section>
@@ -66,7 +65,6 @@ import { DeleteAccountDialog } from './delete-account-dialog';
 export class OwnAccountPage {
   protected readonly session = inject(Session);
   private readonly dialog = inject(MatDialog);
-  private readonly router = inject(Router);
   private readonly toasts = inject(Toasts);
 
   protected deleteAccount(): void {
@@ -74,9 +72,8 @@ export class OwnAccountPage {
       .open<DeleteAccountDialog, void, boolean>(DeleteAccountDialog, { width: '26rem' })
       .afterClosed()
       .subscribe((deleted) => {
-        if (!deleted) return;
-        void this.router.navigateByUrl('/sign-in');
-        this.toasts.done('Your account was deleted');
+        // The session has already led to the sign-in page.
+        if (deleted) this.toasts.done('Your account was deleted');
       });
   }
 }

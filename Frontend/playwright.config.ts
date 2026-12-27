@@ -1,11 +1,13 @@
 import { defineConfig } from '@playwright/test';
 
-const port = 4211;
+/** PORT makes room for a second run at the same time. */
+const port = Number(process.env['PORT'] ?? 4211);
 
-/** Runs against the built application (`npm run build` first), at the three widths that every page supports. */
+/** Runs against the built application (`npm run build` first), at the four sizes that every page supports. */
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: '**/screenshots.spec.ts',
+  // The pictures are only taken by `npm run screenshots`.
+  grepInvert: /@picture/,
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   reporter: [['list']],
@@ -20,7 +22,14 @@ export default defineConfig({
       name: 'phone',
       use: { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true },
     },
-    { name: 'tablet', use: { viewport: { width: 768, height: 1024 } } },
+    {
+      name: 'tablet',
+      use: { viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true },
+    },
+    {
+      name: 'tablet-turned',
+      use: { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true },
+    },
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
   ],
   webServer: {

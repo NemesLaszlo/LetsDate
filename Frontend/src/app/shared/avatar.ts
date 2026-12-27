@@ -1,14 +1,12 @@
-import { booleanAttribute, Component, computed, input } from '@angular/core';
+import { booleanAttribute, Component, input } from '@angular/core';
+import { Picture } from './picture';
 
-/** The photo of a person, or the first letter of the name. The name is always written next to it, so the photo has no text. */
+/** The small round picture of a person next to the name. */
 @Component({
   selector: 'app-avatar',
+  imports: [Picture],
   template: `
-    @if (photoUrl(); as url) {
-      <img [src]="url" alt="" />
-    } @else {
-      <span class="letter" aria-hidden="true">{{ letter() }}</span>
-    }
+    <app-picture [url]="photoUrl()" [name]="name()" />
     @if (online()) {
       <span class="online" role="img" aria-label="Online"></span>
     }
@@ -21,20 +19,8 @@ import { booleanAttribute, Component, computed, input } from '@angular/core';
       width: var(--avatar-size);
       height: var(--avatar-size);
     }
-    img,
-    .letter {
-      width: 100%;
-      height: 100%;
+    app-picture {
       border-radius: 50%;
-    }
-    .letter {
-      display: grid;
-      place-items: center;
-      background: var(--mat-sys-surface-variant);
-      color: var(--mat-sys-on-surface-variant);
-      font-weight: 600;
-      font-size: calc(var(--avatar-size) * 0.42);
-      line-height: 1;
     }
     .online {
       position: absolute;
@@ -54,5 +40,4 @@ export class Avatar {
   readonly photoUrl = input<string | null>(null);
   readonly online = input(false, { transform: booleanAttribute });
   readonly size = input(40);
-  protected readonly letter = computed(() => this.name().trim().charAt(0).toUpperCase());
 }

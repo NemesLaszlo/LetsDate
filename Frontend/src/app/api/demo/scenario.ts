@@ -1,6 +1,7 @@
 import { Observable, of, switchMap, throwError, timer } from 'rxjs';
 import { AppError, ErrorKind } from '../../core/http/app-error';
-import { SignInOptions } from '../models';
+import { Role, SignInOptions } from '../account-api';
+import { Page } from '../page';
 
 /**
  * What the demo data should behave like. Tests and screenshots set it before the page starts:
@@ -15,8 +16,12 @@ export interface Scenario {
   fail?: ErrorKind;
   /** Requests for data never end. */
   hang?: boolean;
+  /** Messages cannot be sent. */
+  failSending?: boolean;
   /** The signed-in user has no profile yet. */
   incomplete?: boolean;
+  /** Other roles for the signed-in user than those of the demo person. */
+  roles?: Role[];
   options?: Partial<SignInOptions>;
 }
 
@@ -49,4 +54,15 @@ export function answerData<T>(value: () => T): Observable<T> {
   if (hang) return new Observable<T>();
   if (fail) return timer(150).pipe(switchMap(() => throwError(() => new AppError(fail))));
   return answer(value);
+}
+
+/** Cuts one page out of a list. */
+export function pageOf<T>(all: T[], page: number, pageSize: number): Page<T> {
+  const items = scenario().empty ? [] : all;
+  return {
+    items: items.slice((page - 1) * pageSize, page * pageSize),
+    page,
+    pageSize,
+    total: items.length,
+  };
 }

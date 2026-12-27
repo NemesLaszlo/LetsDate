@@ -3,13 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
-import { AccountApi } from '../api/account-api';
-import { SignedInUser, SignInOptions } from '../api/models';
+import { AccountApi, Role, SignedInUser, SignInOptions } from '../api/account-api';
+import { incompleteProfileGuard, profileGuard } from '../dating/profile-guards';
 import {
-  incompleteProfileGuard,
-  memberGuard,
+  administratorGuard,
   moderatorGuard,
   registrationGuard,
+  signedInGuard,
   signedOutGuard,
 } from './guards';
 import { AppError } from './http/app-error';
@@ -21,7 +21,7 @@ const anna: SignedInUser = {
   id: 'm1',
   userName: 'anna',
   email: 'anna@example.com',
-  knownAs: 'Anna',
+  displayName: 'Anna',
   photoUrl: null,
   roles: ['Member'],
   profileComplete: true,
@@ -42,8 +42,10 @@ async function open(
         { path: 'sign-in', component: Page, canActivate: [signedOutGuard] },
         { path: 'register', component: Page, canActivate: [signedOutGuard, registrationGuard] },
         { path: 'complete-profile', component: Page, canActivate: [incompleteProfileGuard] },
-        { path: 'members', component: Page, canActivate: [memberGuard] },
-        { path: 'admin', component: Page, canActivate: [memberGuard, moderatorGuard] },
+        { path: 'members', component: Page, canActivate: [signedInGuard, profileGuard] },
+        { path: 'account', component: Page, canActivate: [signedInGuard] },
+        { path: 'moderation', component: Page, canActivate: [signedInGuard, moderatorGuard] },
+        { path: 'admin', component: Page, canActivate: [signedInGuard, administratorGuard] },
         { path: 'not-found', component: Page },
         { path: 'server-error', component: Page },
       ]),
@@ -82,12 +84,23 @@ describe('guards', () => {
     expect(await open('/sign-in', anna)).toBe('/members');
   });
 
-  it('show the admin page only to moderators and administrators', async () => {
-    expect(await open('/admin', anna)).toBe('/not-found');
+  it.each<[string, Role, string]>([
+    ['/moderation', 'Member', '/not-found'],
+    ['/moderation', 'Moderator', '/moderation'],
+    ['/moderation', 'Admin', '/moderation'],
+    ['/admin', 'Moderator', '/not-found'],
+    ['/admin', 'Admin', '/admin'],
+  ])('lead from %s as %s to %s', async (url, role, expected) => {
+    expect(await open(url, { ...anna, roles: [role] })).toBe(expected);
   });
 
-  it('let a moderator in', async () => {
-    expect(await open('/admin', { ...anna, roles: ['Member', 'Moderator'] })).toBe('/admin');
+  it('lead an administrator without a profile to the administration', async () => {
+    const admin: SignedInUser = { ...anna, roles: ['Admin'], profileComplete: false };
+    expect(await open('/members', admin)).toBe('/admin');
+  });
+
+  it('let somebody without a profile to the own account', async () => {
+    expect(await open('/account', { ...anna, profileComplete: false })).toBe('/account');
   });
 
   it('show the error page when the server does not answer', async () => {

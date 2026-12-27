@@ -1,40 +1,26 @@
 import { Routes } from '@angular/router';
-import {
-  canLeaveGuard,
-  incompleteProfileGuard,
-  memberGuard,
-  moderatorGuard,
-  registrationGuard,
-  signedOutGuard,
-} from './core/guards';
+import { homePath } from './core/app-info';
+import { administratorGuard, moderatorGuard, signedInGuard } from './core/guards';
+import { incompleteProfileGuard, profileGuard } from './dating/profile-guards';
+import { accountRoutes, signedOutRoutes } from './features/account/routes';
 import { ServerErrorPage } from './features/errors/server-error-page';
 import { AccountLayout } from './layout/account-layout';
 
+/** Which feature is at which address, and who may go there. The pages of a feature are in its own routes.ts. */
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'members' },
+  { path: '', pathMatch: 'full', redirectTo: homePath },
   {
     path: '',
     // Not loaded later, because the error page must also work without a connection.
     component: AccountLayout,
     children: [
-      {
-        path: 'sign-in',
-        title: 'Sign in',
-        canActivate: [signedOutGuard],
-        loadComponent: () => import('./features/account/sign-in-page').then((m) => m.SignInPage),
-      },
-      {
-        path: 'register',
-        title: 'Create an account',
-        canActivate: [signedOutGuard, registrationGuard],
-        loadComponent: () => import('./features/account/register-page').then((m) => m.RegisterPage),
-      },
+      ...signedOutRoutes,
       {
         path: 'complete-profile',
         title: 'Complete your profile',
         canActivate: [incompleteProfileGuard],
         loadComponent: () =>
-          import('./features/account/complete-profile-page').then((m) => m.CompleteProfilePage),
+          import('./dating/complete-profile-page').then((m) => m.CompleteProfilePage),
       },
       {
         path: 'server-error',
@@ -45,61 +31,47 @@ export const routes: Routes = [
   },
   {
     path: '',
-    canActivate: [memberGuard],
+    canActivate: [signedInGuard],
     loadComponent: () => import('./layout/shell').then((m) => m.Shell),
     children: [
       {
+        path: 'discover',
+        canActivate: [profileGuard],
+        loadChildren: () => import('./features/discover/routes'),
+      },
+      {
         path: 'members',
-        title: 'Members',
-        loadComponent: () => import('./features/members/members-page').then((m) => m.MembersPage),
+        canActivate: [profileGuard],
+        loadChildren: () => import('./features/members/routes'),
       },
       {
-        path: 'members/:id',
-        loadComponent: () => import('./features/members/member-page').then((m) => m.MemberPage),
-      },
-      {
-        path: 'lists',
-        title: 'Lists',
-        loadComponent: () => import('./features/lists/lists-page').then((m) => m.ListsPage),
+        path: 'likes',
+        canActivate: [profileGuard],
+        loadChildren: () => import('./features/likes/routes'),
       },
       {
         path: 'messages',
-        title: 'Messages',
-        loadComponent: () =>
-          import('./features/messages/messages-page').then((m) => m.MessagesPage),
-        children: [
-          {
-            path: ':conversationId',
-            data: { fill: true },
-            loadComponent: () =>
-              import('./features/messages/conversation-page').then((m) => m.ConversationPage),
-          },
-        ],
+        canActivate: [profileGuard],
+        loadChildren: () => import('./features/messages/routes'),
       },
       {
         path: 'profile',
-        title: 'Your profile',
-        canDeactivate: [canLeaveGuard],
-        loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),
+        canActivate: [profileGuard],
+        loadChildren: () => import('./features/profile/routes'),
       },
+      { path: 'account', children: accountRoutes },
       {
-        path: 'account',
-        title: 'Your account',
-        loadComponent: () =>
-          import('./features/account/own-account-page').then((m) => m.OwnAccountPage),
+        path: 'moderation',
+        canActivate: [moderatorGuard],
+        loadChildren: () => import('./features/moderation/routes'),
       },
       {
         path: 'admin',
-        title: 'Admin',
-        canActivate: [moderatorGuard],
-        loadComponent: () => import('./features/admin/admin-page').then((m) => m.AdminPage),
+        canActivate: [administratorGuard],
+        loadChildren: () => import('./features/admin/routes'),
       },
       {
-        path: 'not-found',
-        title: 'Not found',
-        loadComponent: () => import('./features/errors/not-found-page').then((m) => m.NotFoundPage),
-      },
-      {
+        // Also for an address that does not exist
         path: '**',
         title: 'Not found',
         loadComponent: () => import('./features/errors/not-found-page').then((m) => m.NotFoundPage),

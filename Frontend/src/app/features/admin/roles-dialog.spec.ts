@@ -5,7 +5,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
-import { Role } from '../../api/models';
+import { Role } from '../../api/account-api';
 import { RolesDialog } from './roles-dialog';
 
 @Component({ template: '' })
@@ -14,7 +14,7 @@ class Page {}
 describe('RolesDialog', () => {
   it('returns the chosen roles and keeps the ones that it does not offer', async () => {
     const dialog = TestBed.inject(MatDialog).open<RolesDialog, unknown, Role[]>(RolesDialog, {
-      data: { knownAs: 'Klara', roles: ['Member', 'Moderator'] },
+      data: { displayName: 'Klara', roles: ['Member', 'Moderator'] },
     });
     const closed = firstValueFrom(dialog.afterClosed());
     const loader = TestbedHarnessEnvironment.documentRootLoader(TestBed.createComponent(Page));

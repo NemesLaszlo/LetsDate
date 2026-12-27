@@ -1,18 +1,24 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
+import { OpenWork } from '../core/open-work';
 import { Session } from '../core/session';
 import { Theme, ThemeChoice } from '../core/theme';
 import { Avatar } from '../shared/avatar';
-import { Toasts } from '../shared/toasts';
+import { Badge } from '../shared/badge';
+import { ChoiceItem } from '../shared/choice';
+import { SignOut } from '../shared/sign-out';
 
+/** Behind the own picture: everything that is not about other members. */
 @Component({
   selector: 'app-user-menu',
   imports: [
     Avatar,
+    Badge,
+    ChoiceItem,
     MatButton,
     MatDivider,
     MatIcon,
@@ -27,38 +33,63 @@ import { Toasts } from '../shared/toasts';
         matButton
         type="button"
         class="trigger"
-        [attr.aria-label]="'Menu of ' + user.knownAs"
+        [attr.aria-label]="'Menu of ' + user.displayName + (work() ? ', ' + workText() : '')"
         [matMenuTriggerFor]="menu"
       >
         <span class="inside">
-          <app-avatar [name]="user.knownAs" [photoUrl]="user.photoUrl" [size]="32" />
-          <span class="name">{{ user.knownAs }}</span>
+          <span class="picture">
+            <app-avatar [name]="user.displayName" [photoUrl]="user.photoUrl" [size]="32" />
+            @if (work()) {
+              <app-badge class="corner" [count]="work()" />
+            }
+          </span>
+          <span class="name">{{ user.displayName }}</span>
         </span>
       </button>
       <mat-menu #menu="matMenu" xPosition="before">
-        <a mat-menu-item routerLink="/profile">
-          <mat-icon svgIcon="person" />
-          <span>Your profile</span>
-        </a>
+        @if (user.profileComplete) {
+          <a mat-menu-item routerLink="/profile">
+            <mat-icon svgIcon="person" />
+            <span>Your profile</span>
+          </a>
+        }
         <a mat-menu-item routerLink="/account">
           <mat-icon svgIcon="account" />
           <span>Your account</span>
         </a>
+        @if (session.canModerate()) {
+          <mat-divider />
+          <a mat-menu-item routerLink="/moderation">
+            <mat-icon svgIcon="moderation" />
+            <span class="entry">
+              Moderation
+              @if (work()) {
+                <app-badge [count]="work()" />
+                <span class="visually-hidden">{{ workText() }}</span>
+              }
+            </span>
+          </a>
+        }
+        @if (session.isAdministrator()) {
+          <a mat-menu-item routerLink="/admin">
+            <mat-icon svgIcon="admin" />
+            <span>Administration</span>
+          </a>
+        }
         <mat-divider />
         @for (choice of themes; track choice.value) {
           <button
             mat-menu-item
             type="button"
-            role="menuitemradio"
-            [attr.aria-checked]="theme.choice() === choice.value"
+            appChoice
+            [chosen]="theme.choice() === choice.value"
             (click)="theme.choose(choice.value)"
           >
-            <mat-icon svgIcon="check" [class.off]="theme.choice() !== choice.value" />
-            <span>{{ choice.label }}</span>
+            {{ choice.label }}
           </button>
         }
         <mat-divider />
-        <button mat-menu-item type="button" (click)="signOut()">
+        <button mat-menu-item type="button" (click)="signOut.run()">
           <mat-icon svgIcon="sign-out" />
           <span>Sign out</span>
         </button>
@@ -67,17 +98,18 @@ import { Toasts } from '../shared/toasts';
   `,
   styles: `
     .trigger {
-      height: 44px;
       min-width: 44px;
       padding: 0 0.375rem;
     }
-    .inside {
+    .inside,
+    .entry {
       display: flex;
       align-items: center;
       gap: 0.5rem;
     }
-    .off {
-      visibility: hidden;
+    .picture {
+      position: relative;
+      display: flex;
     }
     @media (max-width: 719.98px) {
       .name {
@@ -89,19 +121,15 @@ import { Toasts } from '../shared/toasts';
 export class UserMenu {
   protected readonly session = inject(Session);
   protected readonly theme = inject(Theme);
-  private readonly router = inject(Router);
-  private readonly toasts = inject(Toasts);
+  protected readonly signOut = inject(SignOut);
+
+  /** Photos and reports that wait. It stays 0 for people who are not moderators. */
+  protected readonly work = inject(OpenWork).count;
+  protected readonly workText = computed(() => `${this.work()} to review`);
 
   protected readonly themes: { value: ThemeChoice; label: string }[] = [
     { value: 'system', label: 'System colors' },
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ];
-
-  protected signOut(): void {
-    this.session
-      .signOut()
-      .then(() => this.router.navigateByUrl('/sign-in'))
-      .catch((error: unknown) => this.toasts.failed(error));
-  }
 }

@@ -1,17 +1,27 @@
-import { inject, Injectable } from '@angular/core';
+import { effect, inject, Injectable, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
+import { AppInfo } from './app-info';
 
-/** "Members · LetsDate" from the title of the route. Pages about one person set their own with `set`. */
+/** "Members · LetsDate" from the title of the route. A route without a title belongs to a page that calls `set` itself. */
 @Injectable({ providedIn: 'root' })
 export class PageTitle extends TitleStrategy {
-  private readonly title = inject(Title);
+  private readonly page = signal('');
 
-  override updateTitle(snapshot: RouterStateSnapshot): void {
-    this.set(this.buildTitle(snapshot));
+  constructor() {
+    super();
+    const title = inject(Title);
+    const { name } = inject(AppInfo);
+    effect(() => title.setTitle(this.page() ? `${this.page()} · ${name()}` : name()));
   }
 
-  set(page: string | undefined): void {
-    this.title.setTitle(page ? `${page} · LetsDate` : 'LetsDate');
+  /** Also called when only a tab or a filter in the address changes, which must not take the name of a person away. */
+  override updateTitle(snapshot: RouterStateSnapshot): void {
+    const title = this.buildTitle(snapshot);
+    if (title) this.set(title);
+  }
+
+  set(page: string): void {
+    this.page.set(page);
   }
 }

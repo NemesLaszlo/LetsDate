@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { MembersApi } from '../../api/members-api';
+import { LikesApi } from '../../api/likes-api';
 import { MessagesApi } from '../../api/messages-api';
 import { AppError } from '../../core/http/app-error';
 import { registerIcons } from '../icons';
@@ -17,7 +17,7 @@ describe('MemberGrid', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: MembersApi, useValue: { setLiked } },
+        { provide: LikesApi, useValue: { setLiked } },
         { provide: MessagesApi, useValue: {} },
         { provide: Toasts, useValue: { failed } },
       ],
@@ -26,7 +26,6 @@ describe('MemberGrid', () => {
     const fixture = TestBed.createComponent(MemberGrid);
     const mark = {
       id: 'm2',
-      userName: 'mark',
       knownAs: 'Mark',
       lastActive: new Date(),
       liked: false,
@@ -38,7 +37,10 @@ describe('MemberGrid', () => {
 
     heart()?.click();
     fixture.detectChanges();
-    expect(setLiked).toHaveBeenCalledWith('m2', true);
+    // A second click has to wait for the answer to the first one.
+    heart()?.click();
+    fixture.detectChanges();
+    expect(setLiked).toHaveBeenCalledExactlyOnceWith('m2', true);
     expect(heart()?.getAttribute('aria-pressed')).toBe('true');
 
     answer.error(new AppError('offline'));

@@ -1,6 +1,5 @@
 import { Component, computed, input } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
-import { provideNativeDateAdapter } from '@angular/material/core';
 import {
   MatDatepicker,
   MatDatepickerInput,
@@ -8,6 +7,7 @@ import {
 } from '@angular/material/datepicker';
 import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
+import { provideLocalDays } from '../../core/local-day';
 import { CalendarHeader } from './calendar-header';
 import { errorText } from './error-text';
 
@@ -26,9 +26,9 @@ import { errorText } from './error-text';
     MatLabel,
     MatSuffix,
   ],
-  providers: [provideNativeDateAdapter()],
+  providers: [provideLocalDays()],
   template: `
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
       <mat-label>{{ label() }}</mat-label>
       <input
         matInput

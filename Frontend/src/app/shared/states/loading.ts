@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component } from '@angular/core';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 
 @Component({
@@ -6,7 +6,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
   imports: [MatProgressSpinner],
   template: `
     <mat-progress-spinner mode="indeterminate" diameter="28" aria-hidden="true" />
-    <span class="muted small">{{ text() }}</span>
+    <span class="muted small">Loading</span>
   `,
   styles: `
     :host {
@@ -25,6 +25,4 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
   `,
   host: { role: 'status' },
 })
-export class Loading {
-  readonly text = input('Loading');
-}
+export class Loading {}

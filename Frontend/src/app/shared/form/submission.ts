@@ -17,10 +17,10 @@ export function submission<T extends object>(
         await send(tree().value());
         return undefined;
       } catch (thrown) {
-        const { fields, message } = toAppError(thrown);
-        const known = Object.entries(fields).flatMap(([name, text]) => {
+        const { fields, text: message } = toAppError(thrown);
+        const known = Object.entries(fields).flatMap(([name, problem]) => {
           const fieldTree = findField(tree, name);
-          return fieldTree ? [{ kind: 'server', message: text, fieldTree }] : [];
+          return fieldTree ? [{ kind: 'server', message: problem, fieldTree }] : [];
         });
         return known.length > 0 ? known : { kind: 'server', message };
       }

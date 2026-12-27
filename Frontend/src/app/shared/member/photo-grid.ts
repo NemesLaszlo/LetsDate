@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { Photo } from '../../api/models';
+import { Photo } from '../../api/members-api';
 
 @Component({
   selector: 'app-photo-grid',
