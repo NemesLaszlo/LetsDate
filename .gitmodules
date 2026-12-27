@@ -1,0 +1,6 @@
+[submodule "Backend/submodules/CommonLibraries"]
+	path = Backend/submodules/CommonLibraries
+	url = https://github.com/NemesLaszlo/CommonLibraries.git
+[submodule "Backend/submodules/Cloud.File.Storage.Manager"]
+	path = Backend/submodules/Cloud.File.Storage.Manager
+	url = https://github.com/NemesLaszlo/Cloud.File.Storage.Manager.git
