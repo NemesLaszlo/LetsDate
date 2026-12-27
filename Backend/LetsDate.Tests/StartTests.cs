@@ -1,0 +1,255 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using LetsDate.Database;
+using LetsDate.Tests.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace LetsDate.Tests;
+
+[Parallelizable(ParallelScope.All)]
+public class StartTests
+{
+    [Test]
+    public async Task The_application_starts_without_any_setting()
+    {
+        using var data = new TempFolder();
+        await using var app = new TestApp(data.Path);
+        var ready = await app.CreateClient().GetAsync("/health/ready");
+        Assert.That(ready.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await ready.Content.ReadAsStringAsync(), Is.EqualTo(
+            """{"status":"Healthy","checks":{"database":"Healthy","cache":"Healthy","files":"Healthy"}}"""));
+        Assert.That(File.Exists(data.PathOf("letsdate.db")));
+        Assert.That(Directory.GetFileSystemEntries(data.PathOf("files")), Is.Empty, "the write check leaves nothing");
+    }
+
+    [Test]
+    public async Task It_starts_again_on_the_same_data()
+    {
+        using var data = new TempFolder();
+        for (var start = 0; start < 2; start++)
+        {
+            await using var app = new TestApp(data.Path);
+            Assert.That((await app.CreateClient().GetAsync("/health/ready")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+    }
+
+    [Test]
+    public async Task A_server_without_its_file_folder_is_degraded_and_keeps_its_requests()
+    {
+        using var data = new TempFolder();
+        await using var app = new TestApp(data.Path);
+        var client = app.CreateClient();
+        Directory.Delete(data.PathOf("files"));
+        var ready = await client.GetAsync("/health/ready");
+        Assert.That(ready.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await ready.Content.ReadAsStringAsync(), Is.EqualTo(
+            """{"status":"Degraded","checks":{"database":"Healthy","cache":"Healthy","files":"Degraded"}}"""), "and no path of the server");
+    }
+
+    [Test]
+    public async Task A_server_without_its_database_is_alive_but_not_ready()
+    {
+        await using var app = new TestApp();
+        var client = app.CreateClient();
+        await using (var scope = app.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<AppDb>().Database.ExecuteSqlRawAsync("DROP TABLE JobRuns");
+        var ready = await client.GetAsync("/health/ready");
+        Assert.That(ready.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+        Assert.That(await ready.Content.ReadAsStringAsync(), Is.EqualTo(
+            """{"status":"Unhealthy","checks":{"database":"Unhealthy","cache":"Healthy","files":"Healthy"}}"""));
+        Assert.That((await client.GetAsync("/health/live")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task Without_an_answer_from_Redis_a_server_starts_and_is_ready([Values] bool acceptsConnections)
+    {
+        // Either nobody listens there, or somebody does and never says a word.
+        using var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start();
+        var address = silent.LocalEndpoint.ToString();
+        if (!acceptsConnections)
+            silent.Stop();
+        await using var app = new TestApp(("CacheSettings:Type", "Redis"), ("CacheSettings:RedisCacheSettings:Configuration", address!));
+        var ready = await app.CreateClient().GetAsync("/health/ready");
+        Assert.That(ready.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await ready.Content.ReadAsStringAsync(), Is.EqualTo(
+            """{"status":"Degraded","checks":{"database":"Healthy","cache":"Degraded","files":"Healthy"}}"""));
+    }
+
+    [Test]
+    public async Task A_server_that_stops_is_not_ready()
+    {
+        await using var app = new TestApp();
+        var client = app.CreateClient();
+        HttpStatusCode? status = null;
+        // Asks after the stop began and before the server closes: the host waits for what is registered here.
+        app.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(
+            () => status = Task.Run(() => client.GetAsync("/health/ready")).GetAwaiter().GetResult().StatusCode);
+        await app.Services.GetRequiredService<IHost>().StopAsync();
+        Assert.That(status, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+    }
+
+    [Test]
+    public async Task The_version_is_public()
+    {
+        await using var app = new TestApp();
+        var info = await app.CreateClient().GetFromJsonAsync<JsonObject>("/api/app");
+        Assert.That(info!["version"]!.GetValue<string>(), Does.Match(@"^\d+\.\d+\.\d+$"));
+    }
+
+    [TestCase("GET", "/api/nothing", 404, "NotFound")]
+    [TestCase("GET", "/hubs/nothing", 404, "NotFound")]
+    [TestCase("POST", "/api/nothing", 404, "NotFound")]
+    public async Task An_unknown_address_gets_the_usual_error(string method, string path, int status, string error)
+    {
+        await using var app = new TestApp();
+        var response = await app.CreateClient().SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
+        var body = await response.Content.ReadFromJsonAsync<JsonObject>();
+        Assert.That((int)response.StatusCode, Is.EqualTo(status));
+        Assert.That(body!["error"]!.GetValue<string>(), Is.EqualTo(error));
+        Assert.That(body["requestId"]!.GetValue<string>(), Is.Not.Empty);
+    }
+
+    [TestCase("/api/test/broken", 500, "Unexpected")]
+    [TestCase("/api/test/input?number=11", 400, "InvalidInput")]
+    [TestCase("/api/test/input?number=many", 400, "InvalidInput")]
+    public async Task An_error_in_a_controller_has_the_same_form(string path, int status, string error)
+    {
+        await using var app = new TestApp { AddServices = TestController.Add };
+        var response = await app.CreateClient().GetAsync(path);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.That((int)response.StatusCode, Is.EqualTo(status));
+        Assert.That(text, Does.Contain($"\"error\":\"{error}\"").And.Not.Contain("hidden"));
+    }
+
+    [Test]
+    public async Task An_endpoint_without_an_attribute_is_closed()
+    {
+        await using var app = new TestApp { AddServices = TestController.Add };
+        var response = await app.CreateClient().GetAsync("/api/test/forgotten");
+        Assert.That(response.IsSuccessStatusCode, Is.False);
+        Assert.That(await response.Content.ReadAsStringAsync(), Does.Not.Contain("a secret"));
+    }
+
+    [Test]
+    public async Task A_running_request_ends_before_the_server_does()
+    {
+        await using var app = new TestApp(("HttpSettings:Urls:0", "http://127.0.0.1:0")) { AddServices = TestController.Add };
+        app.UseKestrel();
+        var answer = app.CreateClient().GetStringAsync("/api/test/slow");
+        var request = app.Services.GetRequiredService<SlowRequest>();
+        await request.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(60));
+
+        var stop = app.Services.GetRequiredService<IHost>().StopAsync();
+        Assert.That(app.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.IsCancellationRequested, Is.True);
+        Assert.That(stop.IsCompleted, Is.False, "the server waits for the request");
+        request.MayEnd.SetResult();
+        Assert.That(await answer, Is.EqualTo("\"done\""));
+        await stop;
+    }
+
+    [Test]
+    public async Task Every_answer_has_the_security_headers()
+    {
+        await using var app = new TestApp();
+        var headers = (await app.CreateClient().GetAsync("/api/nothing")).Headers;
+        Assert.That(headers.GetValues("Content-Security-Policy").Single(), Does.StartWith("default-src 'self'; ").And.Contain("frame-ancestors 'none'"));
+        Assert.That(headers.GetValues("X-Content-Type-Options").Single(), Is.EqualTo("nosniff"));
+        Assert.That(headers.GetValues("X-Frame-Options").Single(), Is.EqualTo("DENY"));
+        Assert.That(headers.GetValues("Referrer-Policy").Single(), Is.EqualTo("no-referrer"));
+    }
+
+    [Test]
+    public async Task Only_the_listed_endpoints_are_public()
+    {
+        await using var app = new TestApp();
+        var endpoints = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();
+        // As the authorization middleware reads it: [AllowAnonymous] wins over everything else.
+        var isPublic = endpoints.ToLookup(e => e.Metadata.GetMetadata<IAllowAnonymous>() != null || e.Metadata.GetMetadata<IAuthorizeData>() == null);
+        Assert.That(isPublic[true].Select(addressOf).Distinct(), Is.EquivalentTo(listedInClaudeMd()));
+
+        static string addressOf(RouteEndpoint endpoint) => "/" + endpoint.RoutePattern.RawText!.TrimStart('/');
+    }
+
+    [Test]
+    public async Task The_description_of_the_API_is_there_in_development_only()
+    {
+        await using var development = new TestApp { Environment = "Development" };
+        var client = development.CreateClient();
+        var document = JsonNode.Parse(await client.GetStringAsync("/openapi/v1.json"))!;
+        var operation = document["paths"]!["/api/app"]!["get"]!;
+        Assert.That(operation["operationId"]!.GetValue<string>(), Is.EqualTo("App_GetInfo"));
+        Assert.That(operation["responses"]!.AsObject().Select(r => r.Key), Is.EquivalentTo(new[] { "200", "default" }));
+        var error = document["components"]!["schemas"]!["ErrorResponseDTO"]!;
+        Assert.That(error["properties"]!.AsObject().Select(p => p.Key), Is.EquivalentTo(new[] { "requestId", "error", "message", "details" }));
+        Assert.That(await client.GetStringAsync("/swagger/index.html"), Does.Contain("swagger-ui"));
+
+        await using var production = new TestApp();
+        Assert.That((await production.CreateClient().GetAsync("/openapi/v1.json")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await production.CreateClient().GetAsync("/swagger/index.html")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task Contradictory_settings_refuse_the_start_with_a_sentence()
+    {
+        var (exitCode, _, errors) = await runAsync("--CacheSettings:Type=SqlServer", "--DatabaseSettings:Type=Postgres");
+        Assert.That(exitCode, Is.EqualTo(1));
+        Assert.That(errors.ReplaceLineEndings("\n"), Is.EqualTo("""
+            The application cannot start: DatabaseSettings:Type is "Postgres", but DatabaseSettings:ConnectionString is empty.
+            The application cannot start: CacheSettings:Type is "SqlServer", but it has to be one of InMemory, Redis.
+
+            """.ReplaceLineEndings("\n")));
+    }
+
+    [Test]
+    public async Task Database_commands_work_without_a_running_server()
+    {
+        var (exitCode, output, errors) = await runAsync("database", "migrations", "script");
+        Assert.That(exitCode, Is.Zero, errors + output);
+        Assert.That(output, Does.Contain("CREATE TABLE \"JobRuns\""));
+    }
+
+    // The program itself, in an empty folder: it has not even an appsettings.json.
+    private static async Task<(int ExitCode, string Output, string Errors)> runAsync(params string[] arguments)
+    {
+        using var folder = new TempFolder();
+        var start = new ProcessStartInfo("dotnet", [typeof(Program).Assembly.Location, .. arguments])
+        {
+            WorkingDirectory = folder.Path,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        using var process = Process.Start(start)!;
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        try
+        {
+            var output = process.StandardOutput.ReadToEndAsync(limit.Token);
+            var errors = process.StandardError.ReadToEndAsync(limit.Token);
+            await process.WaitForExitAsync(limit.Token);
+            return (process.ExitCode, await output, await errors);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw;
+        }
+    }
+
+    // The first column of the table below the heading "Public endpoints".
+    private static IEnumerable<string> listedInClaudeMd()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, "LetsDate.slnx")))
+            folder = folder.Parent!;
+        var section = File.ReadAllText(Path.Combine(folder.FullName, "CLAUDE.md")).Split("## Public endpoints")[1].Split("\n## ")[0];
+        return Regex.Matches(section, @"^\| `([^`]+)`", RegexOptions.Multiline).Select(m => m.Groups[1].Value);
+    }
+}

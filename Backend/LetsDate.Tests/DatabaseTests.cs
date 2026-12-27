@@ -1,0 +1,129 @@
+using LetsDate.Database;
+using LetsDate.Services.App.Jobs;
+using LetsDate.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace LetsDate.Tests;
+
+[Parallelizable(ParallelScope.All)]
+public class DatabaseTests
+{
+    [TestCase(DbType.Sqlite, "Data Source=x.db")]
+    [TestCase(DbType.Postgres, "Host=x")]
+    [TestCase(DbType.SqlServer, "Server=x")]
+    [TestCase(DbType.MySql, "Server=x")]
+    public async Task Every_engine_has_a_migration_for_the_latest_tables(DbType type, string connection)
+    {
+        await using var db = AppDbFactory.Create(new(type, connection, null));
+        Assert.That(db.Database.HasPendingModelChanges(), Is.False, "see \"A changed table\" in Backend/CLAUDE.md");
+    }
+
+    [Test]
+    public async Task The_rules_for_all_engines_hold_on_SQLite()
+    {
+        using var folder = new TempFolder();
+        var database = new DatabaseConnection(DbType.Sqlite, $"Data Source={folder.PathOf("test.db")}", null);
+        await using (var db = AppDbFactory.Create(database))
+            await db.Database.MigrateAsync();
+        await DatabaseRules.CheckAsync(database);
+    }
+}
+
+/// <summary>What has to hold on every engine. SQLite is tested here, the others in Live/.</summary>
+public static class DatabaseRules
+{
+    private static readonly TimeSpan hour = TimeSpan.FromHours(1);
+
+    public static async Task CheckAsync(DatabaseConnection database)
+    {
+        await a_time_comes_back_as_it_was_saved(database);
+        await servers_that_start_together_insert_the_rows_once(database);
+        await two_claimers_at_once_give_one_winner(database);
+        await schedules_half_an_interval_apart_run_once_in_each(database);
+        await a_claim_succeeds_again_after_the_interval(database);
+    }
+
+    private static async Task a_time_comes_back_as_it_was_saved(DatabaseConnection database)
+    {
+        var time = new DateTime(2026, 12, 27, 23, 59, 58, DateTimeKind.Utc).AddTicks(1234567);
+        await using (var db = AppDbFactory.Create(database))
+        {
+            db.JobRuns.Add(new JobRun { Job = "time", LastClaim = time });
+            await db.SaveChangesAsync();
+        }
+        await using var again = AppDbFactory.Create(database);
+        var read = (await again.JobRuns.SingleAsync(r => r.LastClaim == time)).LastClaim;
+        Assert.That(read.Kind, Is.EqualTo(DateTimeKind.Utc));
+        Assert.That(read, Is.EqualTo(time.AddTicks(-7)), "cut to microseconds");
+    }
+
+    private static async Task servers_that_start_together_insert_the_rows_once(DatabaseConnection database)
+    {
+        var jobs = Enumerable.Range(0, 20).Select(i => $"start-{i}").ToArray();
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(() =>
+            TestDatabase.JobRunsOf(database, TimeProvider.System, jobs).InsertRowsAsync(CancellationToken.None))));
+        await using var db = AppDbFactory.Create(database);
+        Assert.That(await db.JobRuns.CountAsync(r => r.Job.StartsWith("start-") && r.LastClaim == DateTime.UnixEpoch), Is.EqualTo(20));
+    }
+
+    private static async Task two_claimers_at_once_give_one_winner(DatabaseConnection database)
+    {
+        var clock = new TestClock(new(2026, 12, 27, 3, 0, 0, TimeSpan.Zero));
+        var servers = Enumerable.Range(0, 2).Select(_ => TestDatabase.JobRunsOf(database, clock)).ToArray();
+        // Often, because two calls do not always meet. First each time without a row, as after the tables were emptied, then with an old one.
+        for (var round = 0; round < 25; round++)
+        {
+            Assert.That(await winnersAsync($"race-{round}"), Is.EqualTo(1), $"new job, round {round}");
+            clock.Now += hour;
+            Assert.That(await winnersAsync($"race-{round}"), Is.EqualTo(1), $"known job, round {round}");
+        }
+
+        async Task<int> winnersAsync(string job)
+        {
+            using var start = new Barrier(servers.Length);
+            var claims = await Task.WhenAll(servers.Select(server => Task.Factory.StartNew(() =>
+            {
+                start.SignalAndWait();
+                return server.TryClaimAsync(job, hour, CancellationToken.None);
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap()));
+            return claims.Count(won => won);
+        }
+    }
+
+    private static async Task schedules_half_an_interval_apart_run_once_in_each(DatabaseConnection database)
+    {
+        var clock = new TestClock(new(2026, 12, 27, 3, 0, 0, TimeSpan.Zero));
+        var (first, second) = (TestDatabase.JobRunsOf(database, clock), TestDatabase.JobRunsOf(database, clock));
+        var runs = new List<string>();
+        for (var turn = 0; turn < 4; turn++)
+        {
+            await first.RunOnceAsync("half", new() { Interval = hour }, run("first"), CancellationToken.None);
+            clock.Now += hour / 2;
+            await second.RunOnceAsync("half", new() { Interval = hour }, run("second"), CancellationToken.None);
+            clock.Now += hour / 2;
+        }
+        Assert.That(runs, Is.EqualTo(new[] { "first", "first", "first", "first" }));
+
+        Func<CancellationToken, Task> run(string server) => _ =>
+        {
+            runs.Add(server);
+            return Task.CompletedTask;
+        };
+    }
+
+    private static async Task a_claim_succeeds_again_after_the_interval(DatabaseConnection database)
+    {
+        var clock = new TestClock(new(2026, 12, 27, 3, 0, 0, TimeSpan.Zero));
+        var server = TestDatabase.JobRunsOf(database, clock);
+        Assert.That(await claimAfterAsync(TimeSpan.Zero), Is.True, "nobody had it");
+        Assert.That(await claimAfterAsync(hour * 0.8), Is.False, "too early");
+        Assert.That(await claimAfterAsync(hour * 0.2 - TimeSpan.FromSeconds(1)), Is.True, "a timer that fired a second early");
+        Assert.That(await claimAfterAsync(hour), Is.True, "after the interval");
+
+        Task<bool> claimAfterAsync(TimeSpan wait)
+        {
+            clock.Now += wait;
+            return server.TryClaimAsync("again", hour, CancellationToken.None);
+        }
+    }
+}

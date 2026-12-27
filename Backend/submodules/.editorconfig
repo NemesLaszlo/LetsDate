@@ -1,0 +1,2 @@
+# Stops the rules of the application here, see Directory.Build.props.
+root = true

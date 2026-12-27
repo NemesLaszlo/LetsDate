@@ -1,0 +1,22 @@
+<Solution>
+  <Project Path="Common/Common.csproj" />
+  <Project Path="Database/Database.csproj" />
+  <Project Path="LetsDate/LetsDate.csproj" />
+  <Project Path="LetsDate.Tests/LetsDate.Tests.csproj" />
+  <Project Path="Services.App/Services.App.csproj" />
+  <Project Path="Services.Email/Services.Email.csproj" />
+  <Project Path="Services.FileStorage/Services.FileStorage.csproj" />
+  <Folder Name="/submodules/">
+    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.AmazonS3/Cloud.File.Storage.Manager.AmazonS3.csproj" />
+    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.AzureBlob/Cloud.File.Storage.Manager.AzureBlob.csproj" />
+    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.Box/Cloud.File.Storage.Manager.Box.csproj" />
+    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.Common/Cloud.File.Storage.Manager.Common.csproj" />
+    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.GoogleCloudStorage/Cloud.File.Storage.Manager.GoogleCloudStorage.csproj" />
+    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.Minio/Cloud.File.Storage.Manager.Minio.csproj" />
+    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.Physical/Cloud.File.Storage.Manager.Physical.csproj" />
+    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.SharePoint/Cloud.File.Storage.Manager.SharePoint.csproj" />
+    <Project Path="submodules/CommonLibraries/CommonLibraries.AspNetCore/CommonLibraries.AspNetCore.csproj" />
+    <Project Path="submodules/CommonLibraries/CommonLibraries.Caching/CommonLibraries.Caching.csproj" />
+    <Project Path="submodules/CommonLibraries/CommonLibraries.Core/CommonLibraries.Core.csproj" />
+  </Folder>
+</Solution>

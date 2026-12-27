@@ -1,0 +1,3 @@
+<!-- Empty on purpose: MSBuild takes the nearest file of this name, and Cloud.File.Storage.Manager has none of its own. Without
+     this one it would be built with the settings of the application. The same goes for the files next to it. -->
+<Project />

@@ -1,0 +1,69 @@
+# The servers of the tests in this folder. From Backend/:
+#   docker compose -f LetsDate.Tests/Live/compose.yaml up -d --wait
+#   LETSDATE_LIVE_TESTS=1 dotnet test --filter TestCategory=Live
+#   docker compose -f LetsDate.Tests/Live/compose.yaml down -v
+# The passwords protect nothing: the containers hold no data and listen on this computer only.
+name: letsdate-test
+services:
+  postgres:
+    image: postgres:19-alpine
+    container_name: letsdate-test-postgres
+    environment:
+      POSTGRES_PASSWORD: LetsDate_1
+    ports: ["127.0.0.1:31432:5432"]
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 2s
+      retries: 60
+  mysql:
+    image: mysql:8.4 # the oldest version the application supports
+    container_name: letsdate-test-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: LetsDate_1
+    ports: ["127.0.0.1:31306:3306"]
+    healthcheck:
+      # Over TCP: the server that only prepares the data folder listens on its socket alone.
+      test: mysqladmin ping -h 127.0.0.1 -uroot -pLetsDate_1
+      interval: 2s
+      retries: 60
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    container_name: letsdate-test-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: LetsDate_1
+    ports: ["127.0.0.1:31433:1433"]
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -S 127.0.0.1 -U sa -P LetsDate_1 -Q "SELECT 1"
+      interval: 2s
+      retries: 60
+  redis:
+    image: redis:8-alpine
+    container_name: letsdate-test-redis
+    ports: ["127.0.0.1:31379:6379"]
+    healthcheck:
+      test: redis-cli ping
+      interval: 2s
+      retries: 60
+  minio:
+    image: cgr.dev/chainguard/minio:latest # MinIO itself publishes no images any more; this one has no other tag
+    container_name: letsdate-test-minio
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: letsdate
+      MINIO_ROOT_PASSWORD: LetsDate_1
+    tmpfs: ["/data:mode=1777"]
+    ports: ["127.0.0.1:31900:9000"]
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    container_name: letsdate-test-azurite
+    command: azurite-blob --blobHost 0.0.0.0 --inMemoryPersistence --skipApiVersionCheck
+    ports: ["127.0.0.1:31100:10000"]
+    healthcheck:
+      test: nc -z 127.0.0.1 10000
+      interval: 2s
+      retries: 60
+  smtp4dev:
+    image: rnwood/smtp4dev:v3
+    container_name: letsdate-test-smtp4dev
+    ports: ["127.0.0.1:31025:25", "127.0.0.1:31080:80"]
