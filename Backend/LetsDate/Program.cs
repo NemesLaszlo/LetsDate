@@ -26,7 +26,13 @@ WebApplication? app = null;
 try
 {
     // 2. THE HOST
-    var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = ContentRoot.Find(args) });
+    // Changes of appsettings.json count after a restart, as the file says. ASP.NET Core would take them at once and without the checks
+    // below, so a half-finished edit could reach an application that is in use.
+    var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+    {
+        Args = ["--hostBuilder:reloadConfigOnChange=false", .. args],
+        ContentRootPath = ContentRoot.Find(args)
+    });
     // Adds the settings that a new version brought to appsettings.json. First of all, because everything else reads them.
     // Until CommonLibraries is fixed: without a template it logs an error, and only the published application has one, see LetsDate.csproj.
     if (File.Exists(Path.Combine(builder.Environment.ContentRootPath, "appsettings.template.json")))
@@ -43,6 +49,10 @@ try
     var ignoredUrls = configureAddresses(builder);
     // The log, as the section Serilog says.
     builder.Common().ConfigureStandardLogging();
+    // As a Windows service: tells Windows that the application runs, and stops it when Windows says so. By hand it does nothing.
+    builder.Host.UseWindowsService();
+    // As a systemd service on Linux: tells systemd when the application answers and when it stops. By hand it does nothing.
+    builder.Host.UseSystemd();
 
     // 3. THE SERVICES
     step = "services";

@@ -86,6 +86,14 @@ public class SettingsCheckTests
         Assert.That(files[0], Does.StartWith("FileStorage:Type is \"AzureBlob\", but its settings cannot be used: ").And.Not.Contain("hidden"));
     }
 
+    [TestCase("EmailSettings:Host")]
+    [TestCase("EmailSettings:Port")]
+    public void A_null_in_the_file_is_named(string setting)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new(setting, null)]).Build();
+        Assert.That(SettingsCheck.FindProblems(configuration), Is.EqualTo(new[] { $"{setting} is null. Write a value, or leave the setting out." }));
+    }
+
     [Test]
     public void Every_wrong_form_is_reported_at_once() =>
         Assert.That(find("SecurityHeaders:Frame:Enabled=abc", "SecurityHeaders:ContentType:Enabled=abc", "EmailSettings:Port=abc"), Has.Count.EqualTo(3));

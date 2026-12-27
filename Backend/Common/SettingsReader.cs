@@ -61,7 +61,10 @@ public static class SettingsReader
             else if (TypeDescriptor.GetConverter(form).CanConvertFrom(typeof(string)))
             {
                 var mayBeEmpty = form != property.PropertyType;
-                if (child.Value is { } text && !(mayBeEmpty && text.Length == 0) && !hasForm(text, form))
+                // Since .NET 10 the binder also takes a null of the file, and a text that is null would break the checks that follow.
+                if (child.Value == null && !mayBeEmpty)
+                    yield return $"{child.Path} is null. Write a value, or leave the setting out.";
+                else if (child.Value is { } text && !(mayBeEmpty && text.Length == 0) && !hasForm(text, form))
                     yield return $"{child.Path} has to be {describe(form)}.";
             }
             else

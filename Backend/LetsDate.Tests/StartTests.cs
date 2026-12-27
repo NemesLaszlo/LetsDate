@@ -9,6 +9,8 @@ using LetsDate.Tests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -165,6 +167,15 @@ public class StartTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.RequestEntityTooLarge));
         Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("\"error\":\"InvalidInput\",\"message\":\"The request is too large.\""));
         Assert.That(log, Has.None.Contains("unhandled exception"));
+    }
+
+    [Test]
+    public async Task Changes_of_the_settings_file_count_after_a_restart()
+    {
+        await using var app = new TestApp();
+        var files = ((IConfigurationRoot)app.Services.GetRequiredService<IConfiguration>()).Providers.OfType<JsonConfigurationProvider>().ToArray();
+        Assert.That(files.Select(f => f.Source.Path), Does.Contain("appsettings.json"));
+        Assert.That(files.Where(f => f.Source.ReloadOnChange).Select(f => f.Source.Path), Is.Empty);
     }
 
     [Test]

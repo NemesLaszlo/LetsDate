@@ -116,28 +116,3 @@ Every controller needs a login (`MapControllers().RequireAuthorization()`). Thes
 
 With a built frontend in `LetsDate/wwwroot/Frontend`, its files and its page for unknown paths are public too. `/openapi` and `/swagger` exist in
 Development only.
-
-## Copying this base
-
-LetsShop and LetsMeet start as a copy of this folder. The name is in it in three spellings: `LetsDate` (projects, namespaces, texts), `letsdate`
-(database, cache keys, containers) and `LETSDATE` (the variable of the live tests). The ports are 5100 for the application and 31000 to 31999
-for the test servers. In the root of the other repository, here for LetsShop with 5200 and 32000 to 32999, and with a commit of LetsDate that has no features yet:
-
-```bash
-git -C ../LetsDate archive <commit> Backend .github/workflows/ci.yml | tar x
-rmdir Backend/submodules/CommonLibraries Backend/submodules/Cloud.File.Storage.Manager
-for library in CommonLibraries Cloud.File.Storage.Manager; do
-  git submodule add "$(git -C ../LetsDate config -f .gitmodules "submodule.Backend/submodules/$library.url")" Backend/submodules/$library
-  git -C Backend/submodules/$library checkout "$(git -C ../LetsDate/Backend/submodules/$library rev-parse HEAD)"
-done
-grep -rlIE 'letsdate|5100|31[0-9]{3}' -i Backend .github --exclude-dir=submodules |
-  xargs sed -i -E 's/LetsDate/LetsShop/g; s/letsdate/letsshop/g; s/LETSDATE/LETSSHOP/g; s/\b5100\b/5200/g; s/\b31([0-9]{3})\b/32\1/g'
-find Backend -depth -name '*LetsDate*' -not -path '*/submodules/*' | while read -r path; do mv "$path" "$(dirname "$path")/$(basename "$path" | sed s/LetsDate/LetsShop/)"; done
-```
-
-Then look for what is left, delete this section and run the tests:
-
-```bash
-grep -rniE 'letsdate|\b5100\b|\b31[0-9]{3}\b' Backend .github --exclude-dir=submodules    # finds nothing
-find Backend -iname '*letsdate*' -not -path '*/submodules/*'                              # finds nothing
-```

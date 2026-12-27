@@ -15,7 +15,7 @@ public sealed class TempFolder : IDisposable
         {
             Directory.Delete(Path, recursive: true);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // Windows says the second for a file that is still in use
         {
             // A folder that is left in the temp folder does not make a test fail.
         }
