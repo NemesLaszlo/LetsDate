@@ -61,8 +61,8 @@ Discover and the list have the same filters:
 
 The filter for "Looking for" is only there while the people who run the site have that fact switched on.
 
-Discover remembers your last filters in this browser until you sign out. After that, and on another device, you start with the values in the table.
-The list keeps its filters in the address of the page, so you can save it as a bookmark.
+Discover remembers your last filters in this browser until you sign out or your sign-in ends. After that, and on another device, you start with the
+values in the table. The list keeps its filters in the address of the page, so you can save it as a bookmark.
 
 You cannot search for a name, a town or a word. LetsDate is for meeting people, and a search by name would mostly serve those who already look for one
 certain person.
@@ -130,4 +130,4 @@ A person who is hidden answers `404 NotFound`, in the same words as one who does
 |---|---|
 | Days that a pass counts | 30, fixed in the code. Older passes are deleted once an hour |
 | Profiles loaded in advance | the page asks for more when one is left |
-| Where Discover keeps the filters | `localStorage` of the browser, for each account, until sign-out. Filters in the address win |
+| Where Discover keeps the filters | `localStorage` of the browser, for each account, until sign-out or until the page learns that the session has ended. Filters in the address win |

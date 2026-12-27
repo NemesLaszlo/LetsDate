@@ -57,7 +57,7 @@ The list shows the open reports with the reason, the member they are about and t
 | Reason and text | what the reporter chose and wrote |
 | Reporter and reported member | display name, user name, and whether they are suspended |
 | Copy of a message | the reported message and the five before it, with sender and time, and whether there was a picture. You can open the picture of the reported message only |
-| Copy of a profile | "About me", work and the answers, as they were when the report was made |
+| Copy of a profile | display name, town, "About me", work and the answers, as they were when the report was made, also after the texts were cleared |
 | Photo | the photo as it is now. There is no copy of a photo |
 
 Then close the report in one of four ways:
@@ -117,7 +117,7 @@ The menu has the entry "Administration" with these pages:
 
 | Page | For |
 |---|---|
-| Users | see the accounts with their email addresses, give and take roles, disable an account, make a link for a new password, delete an account |
+| Users | see the accounts with user name and email address, give and take roles, disable an account, make a link for a new password, delete an account |
 | Audit | read who approved, rejected, suspended or changed something |
 | API errors, Log files | find out why something failed |
 | Status | see whether the servers, the chat, the file store and mail work |
@@ -136,6 +136,9 @@ The menu has the entry "Administration" with these pages:
 
 Suspend is the usual step, because the person learns why and keeps the way to their data. The last administrator cannot be deleted, so there is always
 one left.
+
+When somebody with a disabled account asks for their data, suspend them first and then enable the account. They can sign in and download it, and
+other members still do not see them.
 
 ## In detail
 

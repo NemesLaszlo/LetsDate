@@ -75,7 +75,7 @@ of you has done it already.
 | You report | The report holds |
 |---|---|
 | a message | the text of this message and of the five before it, from both of you. If the reported message is a picture, moderators can open it |
-| a person | "About me", work and the answers, as they are now |
+| a person | display name, town, "About me", work and the answers, as they are now |
 | a photo | which photo it is, and no copy |
 
 Moderators cannot open your conversation. The copy is all they see of it, and that is why it holds five messages more. One sentence alone often looks

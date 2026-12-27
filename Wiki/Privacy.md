@@ -107,7 +107,8 @@ Moderators need to see enough to decide about photos and reports:
 can be read by moderators, also some that you wrote, when the other person reports one of yours. They can open the picture of the reported message,
 not the pictures of the others. They cannot open the conversation.
 
-**A report of a profile holds a copy** of "About me", work and the answers. The copy stays when you change them, until the report is deleted.
+**A report of a profile holds a copy** of your display name, your town, "About me", work and the answers. The copy stays when you change them, until
+the report is deleted.
 
 Reports that are settled are deleted after 180 days, with their copies.
 
@@ -117,7 +118,7 @@ Moderators do not see likes, passes, blocks, who writes to whom, your email addr
 
 Administrators can do everything moderators can. In addition they have these pages:
 
-- **Users.** Accounts with display name, user name, email address and roles.
+- **Users.** Accounts with user name, email address and roles.
 - **Audit.** What moderators and administrators did, such as "photo approved" or "account disabled", and some events of accounts, such as a new
   account or a sign-in that was stopped after too many wrong passwords. Likes, passes, blocks, conversations and messages are never in it.
 - **API errors and log files.** Technical notes for finding out why something failed.
@@ -148,11 +149,12 @@ LetsDate loads nothing from other sites into your pages. If you sign in with Mic
 
 ## Download your data
 
-Open "Your account" and choose the download. You get a ZIP file, also when you are suspended. It holds what you entered and did:
+Open "Your account" and choose the download. You get a ZIP file, also when you are suspended. It holds what you entered and
+did. If you have no profile yet, that is only `account.json`.
 
 | File or folder | What is in it |
 |---|---|
-| `account.json` | your user name and email address, whether you linked Microsoft or Google, and the reason if you are suspended |
+| `account.json` | your user name and email address, when the account was created, whether you linked Microsoft or Google, and the reason if you are suspended |
 | `profile.json` | the fields of your profile, your answers and interests. Also facts that an administrator has switched off |
 | `likes.json`, `passes.json`, `blocks.json` | whom you like, passed and blocked: the display name and the date |
 | `reports.json` | the reports you made: what kind, the reason, your text and the date |
@@ -237,8 +239,9 @@ LetsDate does not delete an account because nobody uses it.
 | `localStorage` | light or dark, and the last filters of Discover | the next visit starts where you left |
 | `sessionStorage` | messages that are not sent yet | they survive a reload; gone with the tab |
 
-The filters are forgotten when you sign out, so the next person at the same computer does not see whom you look for. If you only close the page, they
-stay. On a computer that is not yours, sign out.
+The filters are forgotten when you sign out, so the next person at the same computer does not see whom you look for. The same happens when the page
+notices that your sign-in has ended, for example because you ended it on another device. If you only close the page, they stay until then. On a
+computer that is not yours, sign out.
 
 ### Deletion, table by table
 
