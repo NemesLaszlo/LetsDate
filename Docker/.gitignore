@@ -1,0 +1,3 @@
+# The settings of an installation. They can have passwords in them.
+.env
+settings.env

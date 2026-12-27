@@ -1,0 +1,60 @@
+# LetsDate in one container, for one server: SQLite as the database, the cache in memory, all data in one volume.
+#
+# Easiest with run.sh or run.ps1 in this folder. By hand, in this folder:
+#   docker compose up --build --detach    builds the image and starts the container. The same command brings an update
+#   docker compose logs --follow          shows the log, Ctrl+C ends that
+#   docker compose down                   stops it and removes the container. The data stays
+#   docker compose down --volumes         WARNING: also deletes the data
+name: letsdate
+
+services:
+  app:
+    # The image is built on this computer and is in no registry. "never": without this line, Docker would first look on the internet for an
+    # image that somebody else named letsdate.
+    image: letsdate
+    pull_policy: never
+    build:
+      context: .. # the folder of LetsDate, because the build needs Backend/ and Frontend/
+      dockerfile: Docker/Dockerfile
+
+    # http://localhost:5100 on this computer goes to port 8080 in the container. Another port: LETSDATE_PORT=8000 in a file .env here.
+    # 127.0.0.1 means that only this computer gets an answer. Keep it: whoever comes first creates the administrator. For other computers, put
+    # a web server with HTTPS on this one, which passes the requests on.
+    ports:
+      - "127.0.0.1:${LETSDATE_PORT:-5100}:8080"
+
+    # Settings are optional. They go into a file settings.env here, one in each line, such as EmailSettings__Host=smtp.example.com.
+    # Backend/LetsDate/appsettings.json explains all of them. Two underscores stand for each level. A value with $ or # needs single quotes
+    # around it, otherwise Docker changes it: EmailSettings__Password='pa$$word#1'. The file is not in git, so passwords can be in it.
+    env_file:
+      - path: settings.env
+        required: false
+
+    # The data: the database and the files of the members. This is what a backup needs.
+    volumes:
+      - data:/data
+
+    # The container can write to the volume and to this folder for temporary files, which is in memory. The rest is read-only: somebody who
+    # finds a hole in the application cannot leave a program behind. 1654 is the user of the application.
+    read_only: true
+    tmpfs:
+      - /tmp/letsdate:uid=1654,gid=1654,mode=0700,size=256m
+    # No folder /dev/shm, the one other place that would be open for writing.
+    ipc: none
+    # No special rights of the system, and no way to get them later.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # Starts again after a crash and after a restart of the computer, but not after "docker compose stop".
+    restart: unless-stopped
+    # At a stop, the application has up to 30 seconds to finish what it is doing. Docker alone would end it after 10.
+    stop_grace_period: 40s
+    # Keeps the last 100 MB of the log. The default of Docker has no limit and can fill the disk.
+    logging:
+      driver: local
+
+volumes:
+  # Docker keeps it as "letsdate_data", also when the container is removed or replaced.
+  data:
