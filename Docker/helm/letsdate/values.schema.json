@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "The values of the chart of LetsDate. values.yaml explains them.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": {"type": "object", "description": "Helm adds it when another chart contains this one. Not used."},
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": {"type": "string", "minLength": 1},
+        "tag": {"type": "string", "minLength": 1},
+        "pullPolicy": {"enum": ["", "IfNotPresent", "Always", "Never"]},
+        "pullSecrets": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "replicas": {"type": "integer", "minimum": 0},
+    "publicUrl": {
+      "description": "http:// or https:// and a host, without a path.",
+      "type": "string",
+      "pattern": "^$|^https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]+)?/?$"
+    },
+    "trustedProxies": {
+      "description": "Addresses such as 10.244.1.7 or ranges such as 10.244.0.0/16, of IPv4 or IPv6.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^([0-9]{1,3}(\\.[0-9]{1,3}){3}|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*)(/[0-9]{1,3})?$"}
+    },
+    "database": {"type": "object", "additionalProperties": false, "properties": {"type": {"enum": ["Sqlite", "Postgres", "SqlServer", "MySql"]}}},
+    "cache": {"type": "object", "additionalProperties": false, "properties": {"type": {"enum": ["InMemory", "Redis"]}}},
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"type": {"enum": ["Physical", "S3", "AzureBlob", "Minio", "GoogleCloudStorage", "Box", "SharePoint"]}}
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {"type": "string", "pattern": "^[0-9]+(Mi|Gi|Ti)$"},
+        "storageClass": {"type": "string"},
+        "accessMode": {"enum": ["ReadWriteOnce", "ReadWriteOncePod", "ReadWriteMany"]},
+        "existingClaim": {"type": "string"}
+      }
+    },
+    "mail": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": {"type": "string"},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "encryption": {"enum": ["Auto", "StartTls", "Tls", "None"]},
+        "senderAddress": {"type": "string"},
+        "senderName": {"type": "string"}
+      }
+    },
+    "chat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transports": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"webSockets": {"type": "boolean"}, "serverSentEvents": {"type": "boolean"}, "longPolling": {"type": "boolean"}}
+        }
+      }
+    },
+    "settings": {"type": "object"},
+    "secrets": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "env": {"type": "array", "items": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "minLength": 1}}}},
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {"enum": ["ClusterIP", "NodePort", "LoadBalancer"]},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "annotations": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "className": {"type": "string"},
+        "tlsSecretName": {"type": "string"},
+        "annotations": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    },
+    "resources": {"type": "object"},
+    "startSeconds": {"type": "integer", "minimum": 10},
+    "serviceAccountName": {"type": "string"}
+  }
+}

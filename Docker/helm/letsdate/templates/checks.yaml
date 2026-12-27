@@ -1,0 +1,72 @@
+{{- /*
+  Makes no object. It refuses values that would give a broken installation, and names all reasons at once: what is wrong, why it matters and
+  what to do. values.schema.json checks the form of each value, such as the names that "type" accepts.
+*/}}
+{{- $problems := list }}
+{{- $replicas := int .Values.replicas }}
+
+{{- /* 1. Several servers have to share the database, the cache and the files. */}}
+{{- if gt $replicas 1 }}
+{{- if eq .Values.database.type "Sqlite" }}
+{{- $problems = append $problems (printf "replicas is %d, but database.type is Sqlite: only one server can use that file. Set database.type to Postgres, SqlServer or MySql, or replicas to 1." $replicas) }}
+{{- end }}
+{{- if eq .Values.cache.type "InMemory" }}
+{{- $problems = append $problems (printf "replicas is %d, but cache.type is InMemory: a server would not hear of the messages that arrive at another one. Set cache.type to Redis, or replicas to 1." $replicas) }}
+{{- end }}
+{{- if and (eq .Values.files.type "Physical") (ne .Values.data.accessMode "ReadWriteMany") }}
+{{- $problems = append $problems (printf "replicas is %d, but files.type is Physical and data.accessMode is %s: servers on other nodes could not reach the files. Set data.accessMode to ReadWriteMany with a storage class that can do it, files.type to a store in the cloud, or replicas to 1." $replicas .Values.data.accessMode) }}
+{{- end }}
+{{- end }}
+
+{{- /* 2. The address, and the proxy in front of the application. */}}
+{{- if and .Values.ingress.enabled (not .Values.publicUrl) }}
+{{- $problems = append $problems "ingress.enabled is true, but publicUrl is empty: the ingress takes its host name from it, and the application checks with it whether a request comes from its own pages. Set it to what people type into the browser, such as https://letsdate.example.com." }}
+{{- end }}
+{{- if and .Values.ingress.enabled (not .Values.trustedProxies) }}
+{{- $problems = append $problems "ingress.enabled is true, but trustedProxies is empty: all visitors would seem to have the address of the ingress controller, and too many wrong passwords of one would lock out the others. Set it to the addresses of the pods of the controller, such as [10.244.0.0/16]." }}
+{{- end }}
+{{- if and .Values.mail.host (not .Values.publicUrl) }}
+{{- $problems = append $problems "mail.host is set, but publicUrl is empty: the links in the mails begin with it. Set it to what people type into the browser, such as https://letsdate.example.com." }}
+{{- end }}
+
+{{- /*
+  3. The names under "settings" and "env". One that has a value of its own would get past the checks above, and a secret could be read by
+  everybody who may see the installation. The application takes names in upper and lower case, so this compares them in lower case.
+*/}}
+{{- $written := list }}
+{{- range compact (splitList "\n" (include "letsdate.settings" (list "" .Values.settings))) }}
+{{- $written = append $written (dict "name" (first (splitList ": " .)) "readable" true) }}
+{{- end }}
+{{- range .Values.env }}
+{{- $written = append $written (dict "name" .name "readable" (hasKey . "value")) }}
+{{- end }}
+{{- $instead := dict
+      "httpsettings__publicurl" "Set publicUrl instead"
+      "httpsettings__trustedproxies" "Set trustedProxies instead"
+      "databasesettings__type" "Set database.type instead"
+      "cachesettings__type" "Set cache.type instead"
+      "filestorage__type" "Set files.type instead"
+      "emailsettings__host" "Set mail.host instead"
+      "emailsettings__port" "Set mail.port instead"
+      "emailsettings__encryption" "Set mail.encryption instead"
+      "emailsettings__senderaddress" "Set mail.senderAddress instead"
+      "emailsettings__sendername" "Set mail.senderName instead"
+      "chatsettings__transports" "Set chat.transports instead"
+      "datafolder" "Remove it, because the volume is at /data"
+      "httpsettings__urls" "Remove it, because Kubernetes reaches the application at port 8080" }}
+{{- range $written }}
+{{- $name := .name }}
+{{- $lower := lower .name | replace ":" "__" }}
+{{- range $setting, $advice := $instead }}
+{{- if hasPrefix (printf "%s__" $setting) (printf "%s__" $lower) }}
+{{- $problems = append $problems (printf "%s does not belong in settings or env, because the chart sets it. %s." $name $advice) }}
+{{- end }}
+{{- end }}
+{{- if and .readable (regexMatch "(password|passphrase|secret|connectionstring|(access|secret|account|private)key|rediscachesettings__configuration)$" $lower) }}
+{{- $problems = append $problems (printf "%s is a secret, and everybody who may see the installation could read it here. Put it into a Secret, and the name of that into secrets." $name) }}
+{{- end }}
+{{- end }}
+
+{{- if $problems }}
+{{- fail (printf "\n\nThe chart refuses these values:\n- %s\n" (join "\n- " $problems)) }}
+{{- end }}

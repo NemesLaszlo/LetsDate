@@ -1,0 +1,36 @@
+# The settings of the application that are not secret. Each entry becomes an environment variable, and these come before appsettings.json.
+# Two underscores stand for a level: DatabaseSettings__Type is "Type" in the section "DatabaseSettings".
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "letsdate.labels" . | nindent 4 }}
+data:
+  DatabaseSettings__Type: {{ .Values.database.type }}
+  CacheSettings__Type: {{ .Values.cache.type }}
+  FileStorage__Type: {{ .Values.files.type }}
+  {{- with .Values.publicUrl }}
+  HttpSettings__PublicUrl: {{ . | quote }}
+  {{- end }}
+  {{- range $index, $proxy := .Values.trustedProxies }}
+  HttpSettings__TrustedProxies__{{ $index }}: {{ $proxy | quote }}
+  {{- end }}
+  {{- with .Values.mail }}
+  {{- if .host }}
+  EmailSettings__Host: {{ .host | quote }}
+  EmailSettings__Port: {{ .port | quote }}
+  EmailSettings__Encryption: {{ .encryption }}
+  EmailSettings__SenderAddress: {{ .senderAddress | quote }}
+  EmailSettings__SenderName: {{ .senderName | quote }}
+  {{- end }}
+  {{- end }}
+  {{- with .Values.chat.transports }}
+  ChatSettings__Transports__WebSockets: {{ .webSockets | quote }}
+  ChatSettings__Transports__ServerSentEvents: {{ .serverSentEvents | quote }}
+  ChatSettings__Transports__LongPolling: {{ .longPolling | quote }}
+  {{- end }}
+  {{- with include "letsdate.settings" (list "" .Values.settings) | trim }}
+  {{- . | nindent 2 }}
+  {{- end }}
