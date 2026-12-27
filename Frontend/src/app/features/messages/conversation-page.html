@@ -1,0 +1,80 @@
+<header>
+  <a class="back" matIconButton routerLink="/messages" aria-label="Back to all messages">
+    <mat-icon svgIcon="back" />
+  </a>
+  @if (thread.hasValue()) {
+    @let one = thread.value();
+    <app-avatar [name]="one.knownAs" [photoUrl]="one.photoUrl" [online]="one.online" />
+    <div class="who">
+      @if (one.writing === 'open') {
+        <h1>
+          <a [routerLink]="['/members', one.memberId]">{{ one.knownAs }}</a>
+        </h1>
+        <p class="small muted">
+          {{ one.online ? 'Online now' : 'Active ' + (one.lastActive | relativeTime) }}
+        </p>
+      } @else {
+        <h1>{{ one.knownAs }}</h1>
+      }
+    </div>
+  }
+</header>
+
+<div #scroller class="scroller" tabindex="0" role="region" aria-label="Messages">
+  <app-load-state [of]="thread" />
+  @if (thread.hasValue()) {
+    @for (day of days(); track day.label) {
+      <h2 class="day small muted">{{ day.label }}</h2>
+      <ol role="list">
+        @for (message of day.messages; track message.id) {
+          <li [class.mine]="message.mine">
+            <p class="bubble">
+              <span class="visually-hidden">{{ message.mine ? 'You: ' : 'They: ' }}</span>{{
+                message.text
+              }}
+            </p>
+            <button
+              class="delete"
+              matIconButton
+              type="button"
+              aria-label="Delete message"
+              (click)="delete(message)"
+            >
+              <mat-icon svgIcon="remove" />
+            </button>
+            <p class="state muted" [class.failed]="message.state === 'failed'">
+              {{ message.sentAt | date: 'shortTime' }}
+              @if (message.mine) {
+                · {{ stateTexts[message.state] }}
+              }
+              @if (message.state === 'failed' && thread.value().writing === 'open') {
+                <button matButton type="button" (click)="send(message)">Try again</button>
+              }
+            </p>
+          </li>
+        }
+      </ol>
+    } @empty {
+      <p class="empty muted">No messages yet.</p>
+    }
+  }
+</div>
+
+<p class="visually-hidden" role="status">{{ announcement() }}</p>
+@if (thread.hasValue()) {
+  @let one = thread.value();
+  @switch (one.writing) {
+    @case ('open') {
+      <app-composer (written)="write($event)" />
+    }
+    @case ('blocked-by-me') {
+      <div class="closed">
+        <p>You blocked {{ one.knownAs }}</p>
+        <button matButton="outlined" type="button" (click)="unblock(one.memberId)">Unblock</button>
+      </div>
+    }
+    @case ('closed') {
+      <p class="closed muted">You can no longer write in this conversation.</p>
+    }
+  }
+}

@@ -1,0 +1,137 @@
+:host {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: calc(100dvh - var(--app-bar));
+  background: var(--mat-sys-surface);
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 64px;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  a:not(.back) {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+.back {
+  margin-left: -0.75rem;
+}
+.who h1 {
+  font-size: 1rem;
+  line-height: 1.375rem;
+  letter-spacing: normal;
+}
+.scroller {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+.day {
+  margin: 0.5rem 0 0.75rem;
+  text-align: center;
+  font-weight: 500;
+}
+ol {
+  display: grid;
+  gap: 0.5rem;
+}
+li {
+  display: grid;
+  grid-template-columns: minmax(0, auto) 40px;
+  justify-content: start;
+  align-items: center;
+  padding-right: 10%;
+
+  &.mine {
+    grid-template-columns: 40px minmax(0, auto);
+    justify-content: end;
+    padding: 0 0 0 10%;
+
+    .bubble {
+      grid-column: 2;
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+    }
+    .delete {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .state {
+      text-align: right;
+    }
+  }
+}
+.bubble {
+  max-width: 34rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: var(--mat-sys-surface-variant);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.state {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  padding: 0.125rem 0.25rem 0;
+
+  &.failed {
+    color: var(--mat-sys-error);
+  }
+}
+.delete {
+  color: var(--mat-sys-on-surface-variant);
+
+  mat-icon {
+    margin: 3px;
+    width: 18px;
+    height: 18px;
+  }
+}
+// With a mouse, the button appears when it is needed; on a touch screen it is always there.
+@media (hover: hover) {
+  .delete {
+    opacity: 0;
+  }
+  li:hover .delete,
+  .delete:focus-visible {
+    opacity: 1;
+  }
+}
+.closed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+  padding: 1rem;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  text-align: center;
+}
+.empty {
+  padding: 2rem 0;
+  text-align: center;
+}
+
+@media (min-width: 720px) {
+  :host {
+    height: auto;
+    min-height: 0;
+  }
+  .back {
+    display: none;
+  }
+}

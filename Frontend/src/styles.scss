@@ -1,0 +1,262 @@
+@use '@angular/material' as mat;
+@use './theme/tokens';
+
+$font: (system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
+$control-corner: 8px;
+
+html {
+  color-scheme: light dark;
+
+  @include mat.theme(
+    (
+      color: mat.$orange-palette,
+      typography: (
+        plain-family: $font,
+        brand-family: $font,
+        medium-weight: 600,
+      ),
+      density: 0,
+    ),
+    $overrides: tokens.$system
+  );
+
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--app-action),
+      filled-label-text-color: var(--app-on-action),
+      filled-container-shape: $control-corner,
+      outlined-container-shape: $control-corner,
+      outlined-label-text-color: var(--mat-sys-on-surface),
+      outlined-outline-color: var(--mat-sys-outline),
+      text-container-shape: $control-corner,
+      text-label-text-color: var(--mat-sys-on-surface),
+      tonal-container-shape: $control-corner,
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      container-shape: $control-corner,
+    )
+  );
+  @include mat.form-field-overrides(
+    (
+      container-height: 48px,
+      container-vertical-padding: 12px,
+      outlined-container-shape: $control-corner,
+      outlined-outline-color: var(--mat-sys-outline),
+    )
+  );
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--mat-sys-surface),
+      subhead-size: 1.25rem,
+      subhead-line-height: 1.75rem,
+      subhead-weight: 600,
+    )
+  );
+  @include mat.tabs-overrides(
+    (
+      active-label-text-color: var(--mat-sys-on-surface),
+      active-hover-label-text-color: var(--mat-sys-on-surface),
+      active-focus-label-text-color: var(--mat-sys-on-surface),
+      active-indicator-color: var(--app-brand),
+      active-hover-indicator-color: var(--app-brand),
+      active-focus-indicator-color: var(--app-brand),
+      divider-color: var(--mat-sys-outline-variant),
+    )
+  );
+  @include mat.progress-spinner-overrides(
+    (
+      active-indicator-color: var(--app-brand),
+    )
+  );
+
+  // What opens above the page has an edge, because it has the same color as the panels under it.
+  @include mat.menu-overrides(
+    (
+      container-elevation-shadow: var(--app-popup-shadow),
+    )
+  );
+  @include mat.select-overrides(
+    (
+      container-elevation-shadow: var(--app-popup-shadow),
+    )
+  );
+  @include mat.datepicker-overrides(
+    (
+      calendar-container-elevation-shadow: var(--app-popup-shadow),
+    )
+  );
+
+  --app-popup-shadow: 0 0 0 1px var(--mat-sys-outline-variant), 0 8px 24px rgb(0 0 0 / 14%);
+  --app-danger: light-dark(#b3122f, #c9304a);
+  --app-brand: #{tokens.$brand};
+  --app-action: light-dark(#c23f12, #{tokens.$brand});
+  --app-on-action: light-dark(#ffffff, #1a0a04);
+  --app-online: light-dark(#2f7d3b, #74c480);
+  --app-page: 1200px;
+  --app-bar: 56px;
+  --app-bottom-nav: 0px;
+}
+
+// A chosen theme wins over the one of the system (see core/theme.ts).
+html[data-theme='light'] {
+  color-scheme: light;
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--mat-sys-background);
+  color: var(--mat-sys-on-background);
+  font: 400 1rem/1.5 var(--mat-sys-body-large-font);
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+ul[role='list'],
+ol[role='list'] {
+  padding: 0;
+  list-style: none;
+}
+h1 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+h3 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+h1:focus,
+main:focus {
+  outline: none;
+}
+a {
+  color: var(--mat-sys-primary);
+  text-underline-offset: 0.2em;
+}
+// Inline pictures would get the space below a line of text.
+img,
+mat-icon svg {
+  display: block;
+  max-width: 100%;
+}
+:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+// Words shared by many pages
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+// Only for a screen reader
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.small {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.panel {
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+}
+.stack {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  // A long word must not push the page wider than the screen.
+  grid-template-columns: minmax(0, 1fr);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+// Buttons that delete or end something: `<button matButton="filled" class="danger">`
+.danger.mat-mdc-unelevated-button {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--app-danger),
+      filled-label-text-color: #fff,
+    )
+  );
+}
+.danger.mat-mdc-button,
+.danger.mat-mdc-outlined-button {
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-error),
+      outlined-label-text-color: var(--mat-sys-error),
+    )
+  );
+}
+
+mat-form-field {
+  width: 100%;
+}
+// In the middle of the button, whether that is a button or a link.
+.mat-mdc-icon-button > mat-icon {
+  display: block;
+}
+// On phones, messages appear above the navigation.
+@media (max-width: 719.98px) {
+  .mat-mdc-snack-bar-container {
+    margin-bottom: 68px !important;
+  }
+}
+mat-hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

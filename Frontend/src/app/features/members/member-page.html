@@ -1,0 +1,76 @@
+<app-load-state [of]="member" />
+@if (member.hasValue()) {
+  @let one = member.value();
+  <div class="photo">
+    @if (one.photoUrl) {
+      <img [src]="one.photoUrl" [alt]="'Photo of ' + one.knownAs" />
+    } @else {
+      <span class="letter" aria-hidden="true">{{ one.knownAs.charAt(0) }}</span>
+    }
+  </div>
+
+  <header class="stack">
+    <div>
+      <h1>{{ one.knownAs }}, {{ one.age }}</h1>
+      <p class="muted place"><mat-icon svgIcon="place" />{{ one.city }}, {{ one.country }}</p>
+    </div>
+    <dl class="small">
+      <div>
+        <dt class="muted">Last active</dt>
+        <dd [class.online]="one.online">
+          {{ one.online ? 'Online now' : (one.lastActive | relativeTime) }}
+        </dd>
+      </div>
+      <div>
+        <dt class="muted">Member since</dt>
+        <dd>{{ one.created | date: 'MMMM y' }}</dd>
+      </div>
+    </dl>
+    <div class="actions">
+      @if (isMe()) {
+        <a matButton="outlined" routerLink="/profile">Edit your profile</a>
+      } @else {
+        <button matButton="filled" type="button" (click)="conversation.with(one.id)">
+          <mat-icon svgIcon="chat" />Message
+        </button>
+        <button
+          matButton="outlined"
+          type="button"
+          [attr.aria-pressed]="liked()"
+          (click)="like(!liked())"
+        >
+          <mat-icon [class.liked]="liked()" [svgIcon]="liked() ? 'like-fill' : 'like'" />Like
+        </button>
+      }
+    </div>
+  </header>
+
+  <app-tab-bar class="tabs" label="Profile" [tabs]="tabs" [selected]="tab()">
+    @switch (current()) {
+      @case ('about') {
+        <div class="stack text">
+          <section>
+            <h2>About {{ one.knownAs }}</h2>
+            <p>{{ one.introduction || 'Nothing written yet.' }}</p>
+          </section>
+          <section>
+            <h2>Looking for</h2>
+            <p>{{ one.lookingFor || 'Nothing written yet.' }}</p>
+          </section>
+        </div>
+      }
+      @case ('interests') {
+        <div class="text">
+          <p>{{ one.interests || 'Nothing written yet.' }}</p>
+        </div>
+      }
+      @case ('photos') {
+        @if (one.photos.length > 0) {
+          <app-photo-grid [photos]="one.photos" [name]="one.knownAs" />
+        } @else {
+          <app-state-panel [heading]="one.knownAs + ' has no photos yet'" />
+        }
+      }
+    }
+  </app-tab-bar>
+}

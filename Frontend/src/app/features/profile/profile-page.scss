@@ -1,0 +1,16 @@
+form {
+  max-width: 46rem;
+  padding: 1rem;
+}
+.pair {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 720px) {
+  form {
+    padding: 1.5rem;
+  }
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

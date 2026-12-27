@@ -1,0 +1,57 @@
+<section class="list" aria-label="Conversations">
+  <div class="head">
+    <h1>Messages</h1>
+    <mat-button-toggle-group
+      aria-label="Show"
+      hideSingleSelectionIndicator
+      [value]="conversations.filter()"
+      (change)="conversations.filter.set($event.value)"
+    >
+      @for (one of filters; track one.value) {
+        <mat-button-toggle [value]="one.value">{{ one.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+
+  <app-load-state [of]="conversations.all" [hasOld]="!!conversations.shown()" />
+  @if (conversations.shown(); as all) {
+    @if (all.length > 0) {
+      <ul role="list">
+        @for (one of all; track one.id) {
+          <li>
+            <a
+              [routerLink]="['/messages', one.id]"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              [class.unread]="one.unread > 0"
+            >
+              <app-avatar
+                [name]="one.knownAs"
+                [photoUrl]="one.photoUrl"
+                [online]="one.online"
+                [size]="44"
+              />
+              <span class="who">{{ one.knownAs }}</span>
+              <span class="when small muted">{{ one.lastAt | relativeTime }}</span>
+              <span class="last small">{{ one.lastIsMine ? 'You: ' : '' }}{{ one.lastText }}</span>
+              @if (one.unread > 0) {
+                <span class="count">
+                  {{ one.unread }}<span class="visually-hidden"> unread</span>
+                </span>
+              }
+            </a>
+          </li>
+        }
+      </ul>
+    } @else {
+      <app-state-panel [heading]="emptyText()" />
+    }
+  }
+</section>
+
+<section class="conversation" aria-label="Conversation">
+  <router-outlet />
+  @if (!open()) {
+    <app-state-panel icon="chat" heading="Choose a conversation" />
+  }
+</section>

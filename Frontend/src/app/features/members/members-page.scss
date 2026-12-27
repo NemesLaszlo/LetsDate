@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+.filter {
+  display: none;
+  margin-bottom: 1rem;
+
+  &.open {
+    display: block;
+  }
+}
+.off {
+  visibility: hidden;
+}
+app-paginator {
+  display: block;
+  margin-top: 1.5rem;
+}
+@media (min-width: 720px) {
+  .filter-toggle {
+    display: none;
+  }
+  .filter {
+    display: block;
+    margin-bottom: 1.25rem;
+  }
+}

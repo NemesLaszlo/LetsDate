@@ -1,0 +1,45 @@
+.filter {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'avatar who edit' 'avatar roles edit';
+  align-items: center;
+  column-gap: 0.75rem;
+  padding: 0.75rem;
+
+  & + li {
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+app-avatar {
+  grid-area: avatar;
+}
+.who {
+  grid-area: who;
+  overflow-wrap: anywhere;
+}
+.roles {
+  grid-area: roles;
+}
+button {
+  grid-area: edit;
+}
+app-paginator {
+  display: block;
+  margin-top: 1.5rem;
+}
+@media (min-width: 720px) {
+  .filter {
+    grid-template-columns: 18rem;
+  }
+  li {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas: 'avatar who roles edit';
+    column-gap: 1rem;
+    padding: 0.75rem 1rem;
+  }
+}

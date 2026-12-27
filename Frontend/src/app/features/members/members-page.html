@@ -1,0 +1,64 @@
+<div class="page-head">
+  <div>
+    <h1>Members</h1>
+    @if (shown(); as page) {
+      <p class="muted small" role="status">{{ page.total }} found</p>
+    }
+  </div>
+  <div class="actions">
+    <button
+      class="filter-toggle"
+      matButton="outlined"
+      type="button"
+      aria-controls="member-filter"
+      [attr.aria-expanded]="filterOpen()"
+      (click)="filterOpen.set(!filterOpen())"
+    >
+      <mat-icon svgIcon="filter" />
+      Filter{{ filterCount() ? ' (' + filterCount() + ')' : '' }}
+    </button>
+    <button matButton="outlined" type="button" [matMenuTriggerFor]="order">
+      Sort: {{ orderLabel() }}
+    </button>
+    <mat-menu #order="matMenu" xPosition="before">
+      @for (one of orders; track one.value) {
+        <button
+          mat-menu-item
+          type="button"
+          role="menuitemradio"
+          [attr.aria-checked]="one.value === query().orderBy"
+          (click)="change({ ...query(), orderBy: one.value, page: 1 })"
+        >
+          <mat-icon svgIcon="check" [class.off]="one.value !== query().orderBy" />
+          <span>{{ one.label }}</span>
+        </button>
+      }
+    </mat-menu>
+  </div>
+</div>
+
+<div id="member-filter" class="filter" [class.open]="filterOpen()">
+  <app-member-filter [query]="query()" (queryChange)="change($event)" />
+</div>
+
+<app-load-state [of]="members" [hasOld]="!!shown()" />
+@if (shown(); as page) {
+  @if (page.items.length > 0) {
+    <app-member-grid [members]="page.items" [attr.aria-busy]="members.isLoading()" />
+    <app-paginator
+      [page]="page.page"
+      [pageSize]="page.pageSize"
+      [total]="page.total"
+      (pageChange)="change({ ...query(), page: $event })"
+    />
+  } @else if (filterCount() > 0) {
+    <app-state-panel heading="Nobody matches" text="Try a wider range of ages, or show everyone.">
+      <button matButton="outlined" type="button" (click)="reset()">Reset the filter</button>
+    </app-state-panel>
+  } @else {
+    <app-state-panel
+      heading="No other members yet"
+      text="Come back when more people have joined."
+    />
+  }
+}

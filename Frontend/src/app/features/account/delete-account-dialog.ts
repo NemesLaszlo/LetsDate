@@ -1,0 +1,72 @@
+import { Component, inject, signal } from '@angular/core';
+import { form, FormRoot, required } from '@angular/forms/signals';
+import { MatButton } from '@angular/material/button';
+import {
+  MatDialogActions,
+  MatDialogClose,
+  MatDialogContent,
+  MatDialogRef,
+  MatDialogTitle,
+} from '@angular/material/dialog';
+import { Session } from '../../core/session';
+import { FormError } from '../../shared/form/form-error';
+import { submission } from '../../shared/form/submission';
+import { TextField } from '../../shared/form/text-field';
+import { SubmitButton } from '../../shared/submit-button';
+
+/** Asks for the password, so that nobody deletes the account of somebody who left the screen. Closes with true afterwards. */
+@Component({
+  selector: 'app-delete-account-dialog',
+  imports: [
+    FormError,
+    FormRoot,
+    MatButton,
+    MatDialogActions,
+    MatDialogClose,
+    MatDialogContent,
+    MatDialogTitle,
+    SubmitButton,
+    TextField,
+  ],
+  template: `
+    <form [formRoot]="form">
+      <h2 mat-dialog-title>Delete your account?</h2>
+      <mat-dialog-content>
+        <p>This cannot be undone. Enter your password to confirm.</p>
+        <app-form-error [form]="form" />
+        <app-text-field
+          label="Password"
+          type="password"
+          autocomplete="current-password"
+          [field]="form.password"
+        />
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button matButton type="button" mat-dialog-close>Cancel</button>
+        <app-submit-button danger [busy]="form().submitting()">Delete account</app-submit-button>
+      </mat-dialog-actions>
+    </form>
+  `,
+  styles: `
+    mat-dialog-content {
+      display: grid;
+      gap: 1.25rem;
+    }
+  `,
+})
+export class DeleteAccountDialog {
+  private readonly session = inject(Session);
+  private readonly dialog = inject<MatDialogRef<DeleteAccountDialog, boolean>>(MatDialogRef);
+
+  private readonly model = signal({ password: '' });
+  protected readonly form = form(
+    this.model,
+    (path) => required(path.password, { message: 'Enter your password.' }),
+    {
+      submission: submission(async ({ password }: { password: string }) => {
+        await this.session.deleteAccount(password);
+        this.dialog.close(true);
+      }),
+    },
+  );
+}

@@ -1,0 +1,52 @@
+import { Observable, of, switchMap, throwError, timer } from 'rxjs';
+import { AppError, ErrorKind } from '../../core/http/app-error';
+import { SignInOptions } from '../models';
+
+/**
+ * What the demo data should behave like. Tests and screenshots set it before the page starts:
+ * `sessionStorage.setItem('letsdate.demo', JSON.stringify({ user: 'anna', empty: true }))`.
+ */
+export interface Scenario {
+  /** The user name of who is signed in. */
+  user?: string;
+  /** No members, conversations, likes or photos. */
+  empty?: boolean;
+  /** Every request for data fails like this. */
+  fail?: ErrorKind;
+  /** Requests for data never end. */
+  hang?: boolean;
+  /** The signed-in user has no profile yet. */
+  incomplete?: boolean;
+  options?: Partial<SignInOptions>;
+}
+
+const key = 'letsdate.demo';
+
+export function scenario(): Scenario {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? '{}') as Scenario;
+  } catch {
+    return {};
+  }
+}
+
+export function changeScenario(change: Partial<Scenario>): void {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ ...scenario(), ...change }));
+  } catch {
+    // Without a storage, a reload starts the demo again.
+  }
+}
+
+/** Answers after a moment, like a server. */
+export function answer<T>(value: () => T): Observable<T> {
+  return timer(150).pipe(switchMap(() => of(value())));
+}
+
+/** The same for data of the pages, which can also fail or never arrive. */
+export function answerData<T>(value: () => T): Observable<T> {
+  const { fail, hang } = scenario();
+  if (hang) return new Observable<T>();
+  if (fail) return timer(150).pipe(switchMap(() => throwError(() => new AppError(fail))));
+  return answer(value);
+}

@@ -1,0 +1,49 @@
+<a class="skip" href="#main" (click)="skip($event)">Skip to content</a>
+
+<header>
+  <div class="bar">
+    <a class="home" routerLink="/members" aria-label="LetsDate, members"><app-brand /></a>
+    <nav class="top" aria-label="Main">
+      @for (item of items(); track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          #link="routerLinkActive"
+        >
+          {{ item.label }}
+          @if (item.path === '/messages' && unread.count(); as count) {
+            <span class="count" aria-hidden="true">{{ count }}</span>
+            <span class="visually-hidden">, {{ count }} unread</span>
+          }
+        </a>
+      }
+    </nav>
+    <app-connection-status />
+    <app-user-menu />
+  </div>
+</header>
+
+<main id="main" tabindex="-1"><router-outlet /></main>
+
+<nav class="bottom" aria-label="Main">
+  @for (item of items(); track item.path) {
+    <a
+      [routerLink]="item.path"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      #link="routerLinkActive"
+    >
+      <span class="icon">
+        <mat-icon [svgIcon]="link.isActive ? item.activeIcon : item.icon" />
+        @if (item.path === '/messages' && unread.count(); as count) {
+          <span class="count" aria-hidden="true">{{ count }}</span>
+        }
+      </span>
+      {{ item.label }}
+      @if (item.path === '/messages' && unread.count(); as count) {
+        <span class="visually-hidden">, {{ count }} unread</span>
+      }
+    </a>
+  }
+</nav>

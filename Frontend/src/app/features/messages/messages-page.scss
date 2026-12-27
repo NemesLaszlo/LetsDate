@@ -1,0 +1,106 @@
+.head {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+mat-button-toggle-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+li a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--mat-sys-surface-variant);
+  }
+  &.active {
+    background: var(--mat-sys-secondary-container);
+  }
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+app-avatar {
+  grid-row: 1 / 3;
+}
+.who {
+  font-weight: 500;
+}
+.last {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--mat-sys-on-surface-variant);
+}
+.unread {
+  .who,
+  .last {
+    font-weight: 600;
+    color: var(--mat-sys-on-surface);
+  }
+}
+.count {
+  justify-self: end;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 20px;
+  font-weight: 600;
+  background: var(--app-action);
+  color: var(--app-on-action);
+}
+
+@media (max-width: 719.98px) {
+  :host {
+    display: block;
+  }
+  :host.open .list,
+  :host:not(.open) .conversation {
+    display: none;
+  }
+  li a {
+    padding-inline: 0.25rem;
+  }
+}
+
+@media (min-width: 720px) {
+  :host {
+    display: grid;
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    overflow: hidden;
+    height: calc(100dvh - var(--app-bar) - 4rem);
+    min-height: 26rem;
+    background: var(--mat-sys-surface);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 12px;
+  }
+  .list {
+    overflow-y: auto;
+    padding: 1rem 0.5rem;
+    border-right: 1px solid var(--mat-sys-outline-variant);
+  }
+  .head {
+    padding: 0 0.5rem;
+  }
+  .conversation {
+    display: grid;
+    min-height: 0;
+
+    // It has no size, but would be a row of the grid.
+    router-outlet {
+      display: none;
+    }
+  }
+  .conversation > app-state-panel {
+    align-content: center;
+  }
+}

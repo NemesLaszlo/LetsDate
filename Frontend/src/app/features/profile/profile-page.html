@@ -1,0 +1,36 @@
+<div class="page-head">
+  <h1>Your profile</h1>
+  @if (profile.hasValue()) {
+    <a matButton="outlined" [routerLink]="['/members', profile.value().id]">
+      View as others see it
+    </a>
+  }
+</div>
+
+<app-load-state [of]="profile" />
+@if (profile.hasValue()) {
+  <app-tab-bar label="Your profile" [tabs]="tabs" [selected]="tab()">
+    @if (current() === 'about') {
+      <form class="panel stack" [formRoot]="form">
+        <app-form-error [form]="form" />
+        <app-text-field label="About you" [rows]="6" [field]="form.introduction" />
+        <app-text-field label="Looking for" [rows]="4" [field]="form.lookingFor" />
+        <app-text-field label="Interests" [rows]="3" [field]="form.interests" />
+        <div class="pair">
+          <app-text-field label="City" autocomplete="address-level2" [field]="form.city" />
+          <app-text-field label="Country" autocomplete="country-name" [field]="form.country" />
+        </div>
+        <div class="actions">
+          <app-submit-button [busy]="form().submitting()" [disabled]="!changed()">
+            Save changes
+          </app-submit-button>
+          @if (changed()) {
+            <button matButton type="button" (click)="discard()">Discard</button>
+          }
+        </div>
+      </form>
+    } @else {
+      <app-profile-photos [photos]="profile.value().photos" (changed)="profile.reload()" />
+    }
+  </app-tab-bar>
+}

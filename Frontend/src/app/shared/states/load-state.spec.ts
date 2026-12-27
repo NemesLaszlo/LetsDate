@@ -1,0 +1,45 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { AppError, ErrorKind } from '../../core/http/app-error';
+import { registerIcons } from '../icons';
+import { LoadState } from './load-state';
+
+describe('LoadState', () => {
+  function show(state: { error?: unknown; loading?: boolean; value?: unknown }, hasOld = false) {
+    TestBed.runInInjectionContext(registerIcons);
+    const reload = vi.fn(() => true);
+    const fixture = TestBed.createComponent(LoadState);
+    fixture.componentRef.setInput('of', {
+      error: signal(state.error),
+      isLoading: signal(state.loading ?? false),
+      hasValue: () => state.value !== undefined,
+      reload,
+    });
+    fixture.componentRef.setInput('hasOld', hasOld);
+    fixture.detectChanges();
+    return { element: fixture.nativeElement as HTMLElement, reload };
+  }
+
+  it('says that it is loading, unless there is something to show', () => {
+    expect(show({ loading: true }).element.textContent).toContain('Loading');
+    expect(show({ loading: true }, true).element.textContent).toBe('');
+    expect(show({ value: [] }).element.textContent).toBe('');
+  });
+
+  it.each<[ErrorKind, string, boolean]>([
+    ['offline', 'No connection to the server', true],
+    ['server', 'This did not work', true],
+    ['notFound', 'Not found', false],
+    ['forbidden', 'No permission', false],
+  ])('shows the error "%s"', (kind, heading, canRetry) => {
+    const { element, reload } = show({ error: new AppError(kind) });
+    expect(element.querySelector('[role="alert"] h2')?.textContent).toBe(heading);
+    element.querySelector('button')?.click();
+    expect(reload).toHaveBeenCalledTimes(canRetry ? 1 : 0);
+  });
+
+  it('names the request, so that somebody can find it in the log', () => {
+    const error = new AppError('server', null, { requestId: 'abc' });
+    expect(show({ error }).element.textContent).toContain('Request: abc');
+  });
+});

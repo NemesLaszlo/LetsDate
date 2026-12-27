@@ -1,0 +1,46 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { MemberSummary } from '../../api/models';
+import { registerIcons } from '../icons';
+import { MemberCard } from './member-card';
+
+const mark: MemberSummary = {
+  id: 'm2',
+  userName: 'mark',
+  knownAs: 'Mark',
+  age: 34,
+  city: 'Budapest',
+  country: 'Hungary',
+  photoUrl: null,
+  online: true,
+  lastActive: new Date(),
+  liked: false,
+};
+
+describe('MemberCard', () => {
+  function show(member: MemberSummary) {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.runInInjectionContext(registerIcons);
+    const fixture = TestBed.createComponent(MemberCard);
+    fixture.componentRef.setInput('member', member);
+    const liked: boolean[] = [];
+    fixture.componentInstance.likedChange.subscribe((value) => liked.push(value));
+    fixture.detectChanges();
+    return { element: fixture.nativeElement as HTMLElement, liked };
+  }
+
+  it('leads to the member', () => {
+    const { element } = show(mark);
+    expect(element.querySelector('h2 a')?.getAttribute('href')).toBe('/members/m2');
+    expect(element.textContent).toContain('Mark, 34');
+    expect(element.textContent).toContain('Online now');
+  });
+
+  it.each([true, false])('asks for the opposite when liked is %s', (liked) => {
+    const card = show({ ...mark, liked });
+    const button = card.element.querySelector<HTMLElement>('[aria-label="Like Mark"]');
+    expect(button?.getAttribute('aria-pressed')).toBe(String(liked));
+    button?.click();
+    expect(card.liked).toEqual([!liked]);
+  });
+});

@@ -1,0 +1,37 @@
+<div class="filter">
+  <app-text-field label="Search by name" type="search" autocomplete="off" [field]="form.search" />
+</div>
+
+<app-load-state [of]="users" [hasOld]="!!shown()" />
+@if (shown(); as page) {
+  @if (page.items.length > 0) {
+    <ul class="panel" role="list" [attr.aria-busy]="users.isLoading()">
+      @for (user of page.items; track user.id) {
+        <li>
+          <app-avatar [name]="user.knownAs" [photoUrl]="user.photoUrl" />
+          <div class="who">
+            <p>{{ user.knownAs }}</p>
+            <p class="small muted">{{ user.userName }}</p>
+          </div>
+          <p class="roles small">{{ user.roles.join(', ') }}</p>
+          <button
+            matButton="outlined"
+            type="button"
+            [attr.aria-label]="'Edit roles of ' + user.knownAs"
+            (click)="editRoles(user)"
+          >
+            Edit roles
+          </button>
+        </li>
+      }
+    </ul>
+    <app-paginator
+      [page]="page.page"
+      [pageSize]="page.pageSize"
+      [total]="page.total"
+      (pageChange)="goTo($event)"
+    />
+  } @else {
+    <app-state-panel heading="Nobody found" text="Try another name." />
+  }
+}
