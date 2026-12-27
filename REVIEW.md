@@ -61,5 +61,5 @@ for the file?
 
 Applies when: `Frontend/` is in the scope. Applies to plans: no.
 
-Does it work at 360, 768 and 1440 pixels, with the keyboard and a screen reader? Are the empty, loading, error and offline states there? Do the
+Does it work at 360x740, 768x1024, 1024x768 (touch) and 1440x900, with the keyboard and a screen reader? Are the empty, loading, error and offline states there? Do the
 colors come from the theme, with enough contrast?
