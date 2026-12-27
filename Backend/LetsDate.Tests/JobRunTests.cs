@@ -1,9 +1,9 @@
+using CommonLibraries.AspNetCore.HostedJobs;
 using LetsDate.Database;
-using LetsDate.Services.App;
 using LetsDate.Services.App.Jobs;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 
 namespace LetsDate.Tests;
 
@@ -47,21 +47,26 @@ public sealed class JobRunTests : IDisposable
         }
     }
 
-    [Test]
-    public async Task The_application_inserts_the_rows_of_its_jobs_and_keeps_them()
+    [TestCase("03:00:00", "07:00:00", false)]
+    [TestCase("03:00:00", "06:00:00", true)]
+    [TestCase("03:00:00", "7.00:00:00", true)]
+    [TestCase("03:00:00", null, true)]
+    [TestCase(null, "07:00:00", true)]
+    public void A_schedule_that_does_not_fill_the_day_evenly_is_refused(string? firstRunAt, string? interval, bool isFine)
     {
-        // The second start must not make the job due again.
-        for (var start = 0; start < 2; start++)
+        var problems = find(("FirstRunAt", firstRunAt), ("Interval", interval));
+        Assert.That(problems, Is.EqualTo(isFine ? [] : new[]
         {
-            await using var app = new TestApp(_folder.Path) { AddServices = services => services.AddJobRun("cleanup") };
-            app.CreateClient();
-            await using var scope = app.Services.CreateAsyncScope();
-            var row = await scope.ServiceProvider.GetRequiredService<IAppDbContext>().JobRuns.SingleAsync(r => r.Job == "cleanup");
-            Assert.That(row.LastClaim == DateTime.UnixEpoch, Is.EqualTo(start == 0));
-            Assert.That(await app.Services.GetRequiredService<IJobRunService>()
-                .RunOnceAsync("cleanup", new(), _ => Task.CompletedTask, CancellationToken.None), Is.EqualTo(start == 0));
-        }
+            "Cleanup:IntervalSettings:Interval has to divide a day evenly, such as 06:00:00, because FirstRunAt is set."
+        }));
     }
+
+    [Test]
+    public void A_filter_with_a_typing_error_is_refused() =>
+        Assert.That(find(("DayFilter:0", "Monday"), ("DayFilter:1", "Tusday")), Is.EqualTo(new[]
+        {
+            "Cleanup:IntervalSettings:DayFilter:1 has to be one of Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday."
+        }));
 
     [Test]
     public async Task Work_that_fails_waits_for_the_next_interval()
@@ -83,4 +88,14 @@ public sealed class JobRunTests : IDisposable
     public void An_error_of_the_database_is_not_taken_for_a_lost_claim() =>
         Assert.That(() => TestDatabase.JobRunsOf(new(DbType.Sqlite, $"Data Source={_folder.PathOf("empty.db")}", null), _clock)
             .TryClaimAsync("job", TimeSpan.FromHours(1), CancellationToken.None), Throws.Exception);
+
+    private static List<string> find(params (string Name, string? Value)[] schedule)
+    {
+        var problems = new List<string>();
+        new ConfigurationBuilder().AddInMemoryCollection(schedule.ToDictionary(s => $"Cleanup:IntervalSettings:{s.Name}", s => s.Value)).Build()
+            .CheckJob<CleanupSettings>("Cleanup", problems);
+        return problems;
+    }
+
+    private sealed class CleanupSettings : HostedJobSettings;
 }

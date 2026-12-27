@@ -27,6 +27,8 @@ internal sealed class EmailSender(EmailSettings settings, ILogger<EmailSender> l
             EmailEncryption.StartTls => SecureSocketOptions.StartTls,
             EmailEncryption.Tls => SecureSocketOptions.SslOnConnect,
             EmailEncryption.None => SecureSocketOptions.None,
+            // With a password, "when the server offers it" would let anybody between the two read it.
+            _ when settings.User.Length > 0 => settings.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls,
             _ => SecureSocketOptions.Auto
         }, cancelToken);
         if (settings.User.Length > 0)

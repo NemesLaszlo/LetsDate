@@ -1,12 +1,14 @@
 # The servers of the tests in this folder. From Backend/:
 #   docker compose -f LetsDate.Tests/Live/compose.yaml up -d --wait
-#   LETSDATE_LIVE_TESTS=1 dotnet test --filter TestCategory=Live
+#   LETSDATE_LIVE_TESTS=1 dotnet test --filter TestCategory=Live -- RunConfiguration.TreatNoTestsAsError=true
 #   docker compose -f LetsDate.Tests/Live/compose.yaml down -v
+# The images have a digest, so a test fails because of a change here and not because of a new image. "docker pull" shows the digest of
+# a newer one.
 # The passwords protect nothing: the containers hold no data and listen on this computer only.
 name: letsdate-test
 services:
   postgres:
-    image: postgres:19-alpine
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     container_name: letsdate-test-postgres
     environment:
       POSTGRES_PASSWORD: LetsDate_1
@@ -16,7 +18,7 @@ services:
       interval: 2s
       retries: 60
   mysql:
-    image: mysql:8.4 # the oldest version the application supports
+    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea # the oldest version the application supports
     container_name: letsdate-test-mysql
     environment:
       MYSQL_ROOT_PASSWORD: LetsDate_1
@@ -27,7 +29,7 @@ services:
       interval: 2s
       retries: 60
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2025-latest
+    image: mcr.microsoft.com/mssql/server:2025-latest@sha256:8b39805405ae65bd6342cc9e848ee8fe33f7af819b85899654610c368ebfb901
     container_name: letsdate-test-sqlserver
     environment:
       ACCEPT_EULA: "Y"
@@ -38,7 +40,7 @@ services:
       interval: 2s
       retries: 60
   redis:
-    image: redis:8-alpine
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     container_name: letsdate-test-redis
     ports: ["127.0.0.1:31379:6379"]
     healthcheck:
@@ -46,7 +48,7 @@ services:
       interval: 2s
       retries: 60
   minio:
-    image: cgr.dev/chainguard/minio:latest # MinIO itself publishes no images any more; this one has no other tag
+    image: cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b # MinIO itself publishes no images any more; this one has no other tag
     container_name: letsdate-test-minio
     command: server /data
     environment:
@@ -55,7 +57,7 @@ services:
     tmpfs: ["/data:mode=1777"]
     ports: ["127.0.0.1:31900:9000"]
   azurite:
-    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec
     container_name: letsdate-test-azurite
     command: azurite-blob --blobHost 0.0.0.0 --inMemoryPersistence --skipApiVersionCheck
     ports: ["127.0.0.1:31100:10000"]
@@ -64,6 +66,6 @@ services:
       interval: 2s
       retries: 60
   smtp4dev:
-    image: rnwood/smtp4dev:v3
+    image: rnwood/smtp4dev:v3@sha256:d5a9bbbab36dde9f8e838378fd06ad4c244d83adafaeb37c27270b15aed31b83
     container_name: letsdate-test-smtp4dev
     ports: ["127.0.0.1:31025:25", "127.0.0.1:31080:80"]

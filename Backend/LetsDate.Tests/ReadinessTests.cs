@@ -8,7 +8,7 @@ namespace LetsDate.Tests;
 public class ReadinessTests
 {
     [Test]
-    public async Task Many_questions_ask_the_database_once()
+    public async Task Many_questions_run_the_checks_once()
     {
         var asked = 0;
         await using var services = new ServiceCollection().AddLogging().AddHealthChecks()

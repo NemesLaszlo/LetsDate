@@ -3,6 +3,7 @@ using CommonLibraries;
 using CommonLibraries.Core.ErrorHandling.DTOs;
 using CommonLibraries.Core.Services.Request;
 using LetsDate.Common;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.OpenApi;
@@ -20,7 +21,7 @@ internal static class ApiSetup
     public static void AddApi(this IServiceCollection services, IConfiguration configuration)
     {
         var enumsAsText = new JsonStringEnumConverter();
-        // With views, because AddBaseServices has a service that renders them, for mails.
+        // Until CommonLibraries is fixed: with views, because its AddBaseServices needs them without adding them.
         services.AddControllersWithViews().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(enumsAsText));
         // The same for answers outside the controllers, and for the description of the API.
         services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(enumsAsText));
@@ -30,20 +31,23 @@ internal static class ApiSetup
             options.SuppressModelStateInvalidFilter = true;
             options.SuppressMapClientErrors = true;
         });
-        services.Common().AddBaseServices();
+        // Errors and input that is not valid, for every controller.
         services.Common().AddMvcFilters(filters => filters
-            .SetUnhandledExceptionHandler(_ => Errors.Unexpected())
+            .SetUnhandledExceptionHandler(errorFor)
             .SetInvalidInputHandler((_, state) => Errors.InvalidInput("The input is not valid.",
                 state.Where(s => s.Value!.Errors.Count > 0).ToDictionary(s => s.Key, s => s.Value!.Errors.Select(e => e.ErrorMessage)))));
+        // The section SecurityHeaders.
         services.Common().AddSecurityHeaders(configuration);
+        // The section HttpSettings:Cors.
         services.Common().AddCors(cors => cors.SetDefault(configuration));
-        // The names of built files hold a hash of their content, so a browser may keep them.
+        // The built frontend in wwwroot. The names of its files hold a hash of their content, so a browser may keep them.
         services.Common().AddFrontend(frontend =>
         {
             frontend.RootFolder = FrontendFolder;
             frontend.CacheFor = TimeSpan.FromDays(365);
         });
         services.AddAuthorization();
+        // The description of the API, from which the frontend builds its client. Every operation gets a name and the form of the errors.
         services.AddOpenApi(options => options.AddOperationTransformer(async (operation, context, cancelToken) =>
         {
             if (context.Description.ActionDescriptor is ControllerActionDescriptor action)
@@ -63,12 +67,26 @@ internal static class ApiSetup
 
     public static void UseApi(this WebApplication app)
     {
+        // First, so every answer has them, also an error and a file.
         app.Common().UseSecurityHeaders();
-        app.UseExceptionHandler(handler => handler.Run(context => writeErrorAsync(context, Errors.Unexpected())));
+        // Before everything that can fail.
+        app.UseExceptionHandler(new ExceptionHandlerOptions
+        {
+            ExceptionHandler = context =>
+            {
+                var error = errorFor(context.Features.Get<IExceptionHandlerFeature>()!.Error);
+                context.Response.StatusCode = error.StatusCode;
+                return writeErrorAsync(context, error);
+            },
+            // The mistake of a caller is no error of the application, and nobody should be able to fill the log with stack traces.
+            SuppressDiagnosticsCallback = failed => failed.Exception is BadHttpRequestException
+        });
+        // An answer without a body, such as 401 or 404, gets the usual error. Only below the paths of the server: the rest are pages.
         app.UseWhen(context => serverPaths.Any(p => context.Request.Path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase)),
             server => server.UseStatusCodePages(context => errorFor(context.HttpContext.Response.StatusCode) is { } error
                 ? writeErrorAsync(context.HttpContext, error)
                 : Task.CompletedTask));
+        // Before the routing: files need no login.
         if (hasFrontend(app))
             app.Common().UseFrontend();
         else
@@ -79,6 +97,7 @@ internal static class ApiSetup
             app.UseSwaggerUI(page => page.SwaggerEndpoint("/openapi/v1.json", "LetsDate"));
         }
         app.UseRouting();
+        // After the routing, because an endpoint can have rules of its own, and before the login: a browser asks for the rules without one.
         app.Common().UseCors();
         app.UseAuthorization();
     }
@@ -98,6 +117,12 @@ internal static class ApiSetup
 
     private static bool hasFrontend(WebApplication app) =>
         app.Environment.WebRootFileProvider.GetFileInfo($"{FrontendFolder}/index.html").Exists;
+
+    // Kestrel and MVC throw this one for a request that is too large or broken, and it knows its status.
+    private static AppException errorFor(Exception exception) => exception is BadHttpRequestException { StatusCode: < 500 } bad
+        ? Errors.InvalidInput(bad.StatusCode == StatusCodes.Status413PayloadTooLarge ? "The request is too large." : "The request is not valid.",
+            status: bad.StatusCode)
+        : Errors.Unexpected();
 
     private static AppException? errorFor(int statusCode) => statusCode switch
     {

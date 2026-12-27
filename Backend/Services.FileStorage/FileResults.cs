@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using LetsDate.Common;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -13,14 +15,14 @@ public static class FileResults
     /// </summary>
     /// <param name="controller">The controller that answers.</param>
     /// <param name="files">The store.</param>
-    /// <param name="key">What <see cref="IFileStore.SaveAsync"/> returned.</param>
+    /// <param name="key">What <c>IFileStore.SaveAsync</c> returned.</param>
     /// <param name="contentType">The type that the application found out itself, never the one that the uploader named.</param>
     /// <param name="cancelToken">The end of the request.</param>
     public static async Task<IActionResult> SendFileAsync(this ControllerBase controller, IFileStore files, string key,
         string contentType, CancellationToken cancelToken)
     {
-        // A file never changes, so its name also names its content.
-        var tag = new EntityTagHeaderValue($"\"{key[(key.LastIndexOf('/') + 1)..]}\"");
+        // A file never changes, so its key also names its content. The hash hides how the files are ordered.
+        var tag = new EntityTagHeaderValue($"\"{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))}\"");
         var response = controller.Response;
         response.Headers.CacheControl = "private, no-cache";
         if (controller.Request.GetTypedHeaders().IfNoneMatch.Any(t => t.Compare(tag, useStrongComparison: false)))

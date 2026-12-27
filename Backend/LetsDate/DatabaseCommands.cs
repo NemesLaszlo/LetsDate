@@ -16,6 +16,7 @@ internal static class DatabaseCommands
             return AppDbFactory.Create(new(asked.Type ?? own.Type, asked.ConnectionString, asked.Schema));
         if (asked.Type is { } type && type != own.Type)
             throw new InvalidOperationException($"The settings name a database of the type {own.Type}. Give a connection string for {type} too.");
+        services.PrepareDatabaseFolder(); // a command can come before the first start
         return AppDbFactory.Create(own with { Schema = asked.Schema ?? own.Schema });
     }
 }

@@ -49,6 +49,22 @@ public class EmailTests
         Assert.That(server.Commands, Has.None.StartsWith("MAIL"));
     }
 
+    [Test]
+    public void A_server_without_encryption_does_not_get_the_password()
+    {
+        using var server = new SmtpStandIn();
+        Assert.That(() => senderFor(server, user: "ada").SendAsync(message, CancellationToken.None), Throws.InstanceOf<NotSupportedException>());
+        Assert.That(server.Commands, Has.None.StartsWith("AUTH"));
+    }
+
+    [Test]
+    public async Task With_None_written_out_the_password_goes_without_encryption()
+    {
+        using var server = new SmtpStandIn();
+        Assert.That(await senderFor(server, EmailEncryption.None, "ada").SendAsync(message, CancellationToken.None), Is.True);
+        Assert.That(server.Commands, Has.One.StartsWith("AUTH PLAIN"));
+    }
+
     [TestCase("ada@example.com, eve@example.com", "Hello")]
     [TestCase("ada@example.com\r\nBcc: eve@example.com", "Hello")]
     [TestCase("ada@example.com", "Hello\r\nBcc: eve@example.com")]
@@ -59,7 +75,16 @@ public class EmailTests
         Assert.That(server.Commands, Is.Empty);
     }
 
-    private static EmailSender senderFor(SmtpStandIn server, EmailEncryption encryption = EmailEncryption.Auto) => new(
-        new EmailSettings { Host = "127.0.0.1", Port = server.Port, Encryption = encryption, SenderAddress = "no-reply@example.com", SenderName = "LetsDate" },
+    private static EmailSender senderFor(SmtpStandIn server, EmailEncryption encryption = EmailEncryption.Auto, string user = "") => new(
+        new EmailSettings
+        {
+            Host = "127.0.0.1",
+            Port = server.Port,
+            Encryption = encryption,
+            User = user,
+            Password = user.Length > 0 ? "a password" : "",
+            SenderAddress = "no-reply@example.com",
+            SenderName = "LetsDate"
+        },
         NullLogger<EmailSender>.Instance);
 }

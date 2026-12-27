@@ -46,7 +46,14 @@ public sealed class SmtpStandIn : IDisposable
                         mail.Add(text);
                     Mail = string.Join('\n', mail);
                 }
-                await writer.WriteLineAsync(line.StartsWith("RCPT", StringComparison.Ordinal) && RefuseRecipients ? "550 unknown" : "250 fine");
+                await writer.WriteLineAsync(line.Split(' ')[0] switch
+                {
+                    // It takes a password and offers no encryption.
+                    "EHLO" => "250-stand-in\r\n250 AUTH PLAIN",
+                    "AUTH" => "235 welcome",
+                    "RCPT" when RefuseRecipients => "550 unknown",
+                    _ => "250 fine"
+                });
             }
         }
     }

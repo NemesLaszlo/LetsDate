@@ -1,8 +1,11 @@
 using System.Net;
+using System.Reflection;
 using System.Text;
+using Cloud.File.Storage.Manager.Common;
 using LetsDate.Services.FileStorage;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LetsDate.Tests;
 
@@ -65,12 +68,75 @@ public class FileStoreTests
     }
 
     [Test]
+    public async Task Files_of_the_same_name_are_not_taken_for_each_other()
+    {
+        await using var app = new TestApp { AddServices = TestController.Add };
+        var (client, files) = (app.CreateClient(), app.Services.GetRequiredService<IFileStore>());
+        var tags = new List<string>();
+        foreach (var folder in new[] { "photos/1", "photos/2" })
+        {
+            var key = await files.SaveAsync(folder, "small.webp", new MemoryStream([1]), CancellationToken.None);
+            tags.Add((await client.GetAsync($"/api/test/file?key={key}")).Headers.ETag!.Tag);
+        }
+        Assert.That(tags, Is.Unique);
+    }
+
+    [TestCase("photos", "")]
+    [TestCase("photos", "..")]
+    [TestCase("photos", "a/b")]
+    [TestCase("photos", "a b")]
+    [TestCase("photos", "a\n")]
+    [TestCase("photos/", "a")]
+    [TestCase("photos//1", "a")]
+    [TestCase("../photos", "a")]
+    public async Task Names_that_a_store_could_misunderstand_are_refused(string folder, string name)
+    {
+        await using var app = new TestApp();
+        Assert.That(() => app.Services.GetRequiredService<IFileStore>().SaveAsync(folder, name, new MemoryStream([1]), CancellationToken.None),
+            Throws.ArgumentException);
+    }
+
+    [TestCase("")]
+    [TestCase("/")]
+    [TestCase("photos/")]
+    [TestCase("photos/..")]
+    public async Task A_folder_with_a_missing_part_is_not_deleted(string folder)
+    {
+        await using var app = new TestApp();
+        var files = app.Services.GetRequiredService<IFileStore>();
+        var key = await files.SaveAsync("photos/1", "small.webp", new MemoryStream([1]), CancellationToken.None);
+        Assert.That(() => files.DeleteFolderAsync(folder, CancellationToken.None), Throws.ArgumentException);
+        await using var kept = (await files.OpenAsync(key, CancellationToken.None))!.Content;
+        Assert.That(kept.ReadByte(), Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task A_missing_file_gets_the_usual_error()
     {
         await using var app = new TestApp { AddServices = TestController.Add };
         var response = await app.CreateClient().GetAsync("/api/test/file?key=photos/none");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("\"error\":\"NotFound\""));
+    }
+
+    [Test]
+    public async Task A_store_that_closes_what_it_gets_does_not_close_the_stream_of_the_caller()
+    {
+        // As the library of Amazon does, for which there is no server in Live/.
+        var store = new FileStore(DispatchProxy.Create<ICloudFileStorageManager, ClosingStore>(), NullLogger<FileStore>.Instance);
+        using var stream = new MemoryStream([1]);
+        await store.SaveAsync("photos", stream, CancellationToken.None);
+        Assert.That(stream.CanRead);
+    }
+
+    /// <summary>Closes the stream of an upload, and can do nothing else.</summary>
+    public class ClosingStore : DispatchProxy
+    {
+        protected override object Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            args!.OfType<Stream>().Single().Dispose();
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class BrokenStream : MemoryStream
@@ -98,6 +164,12 @@ public static class FileStoreRules
         Assert.That(first, Does.StartWith("photos/").And.Not.EqualTo(second));
 
         Assert.That(await readAsync(first), Is.EqualTo(content));
+        // From where the stream is, and it stays open: the caller may need it for the next size of a photo.
+        using var stream = new MemoryStream(content) { Position = 5 };
+        var rest = await files.SaveAsync("photos", stream, none);
+        Assert.That(stream.CanRead, "the stream of the caller stays open");
+        Assert.That(await readAsync(rest), Is.EqualTo(content[5..]));
+        Assert.That(await files.DeleteAsync(rest, none), Is.True);
         Assert.That(await readAsync(second), Is.Empty);
         Assert.That(await files.OpenAsync("photos/none", none), Is.Null);
         Assert.That(await files.OpenAsync("photos", none), Is.Null, "a folder is not a file");
@@ -107,12 +179,30 @@ public static class FileStoreRules
         Assert.That(await files.OpenAsync(first, none), Is.Null);
         Assert.That(await files.DeleteAsync(second, none), Is.True);
 
+        // A name of the caller, and the same one again after an upload that failed.
+        var small = await files.SaveAsync("photos/1", "small.webp", new MemoryStream(content), none);
+        Assert.That(small, Is.EqualTo("photos/1/small.webp"));
+        Assert.That(await files.SaveAsync("photos/1", "small.webp", new MemoryStream([1, 2]), none), Is.EqualTo(small));
+        Assert.That(await readAsync(small), Is.EqualTo(new byte[] { 1, 2 }));
+
+        // Everything in the folder, and nothing next to it.
+        var large = await files.SaveAsync("photos/1", "large.webp", new MemoryStream([3]), none);
+        var deeper = await files.SaveAsync("photos/1/old", "small.webp", new MemoryStream([4]), none);
+        var neighbor = await files.SaveAsync("photos/10", "small.webp", new MemoryStream([5]), none);
+        Assert.That(await files.DeleteFolderAsync("photos/1", none), Is.True);
+        foreach (var key in new[] { small, large, deeper })
+            Assert.That(await files.OpenAsync(key, none), Is.Null, key);
+        Assert.That(await readAsync(neighbor), Is.EqualTo(new byte[] { 5 }));
+        Assert.That(await files.DeleteFolderAsync("photos/1", none), Is.False, "again");
+        Assert.That(await files.DeleteFolderAsync("photos/never", none), Is.False);
+        Assert.That(await files.DeleteFolderAsync("photos/10", none), Is.True);
+
         async Task<byte[]> readAsync(string key)
         {
             var file = await files.OpenAsync(key, none);
-            await using var stream = file!.Content;
+            await using var read = file!.Content;
             using var copy = new MemoryStream();
-            await stream.CopyToAsync(copy);
+            await read.CopyToAsync(copy);
             Assert.That(file.Length, Is.EqualTo(copy.Length));
             return copy.ToArray();
         }

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace LetsDate.Tests;
 
@@ -121,6 +122,7 @@ public class StartTests
     [TestCase("/api/test/broken", 500, "Unexpected")]
     [TestCase("/api/test/input?number=11", 400, "InvalidInput")]
     [TestCase("/api/test/input?number=many", 400, "InvalidInput")]
+    [TestCase("/api/test/bad", 400, "InvalidInput")]
     public async Task An_error_in_a_controller_has_the_same_form(string path, int status, string error)
     {
         await using var app = new TestApp { AddServices = TestController.Add };
@@ -133,10 +135,50 @@ public class StartTests
     [Test]
     public async Task An_endpoint_without_an_attribute_is_closed()
     {
-        await using var app = new TestApp { AddServices = TestController.Add };
-        var response = await app.CreateClient().GetAsync("/api/test/forgotten");
-        Assert.That(response.IsSuccessStatusCode, Is.False);
-        Assert.That(await response.Content.ReadAsStringAsync(), Does.Not.Contain("a secret"));
+        await using var app = new TestApp { AddServices = withLogin };
+        var client = app.CreateClient();
+        var refused = await client.GetAsync("/api/test/forgotten");
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(await refused.Content.ReadAsStringAsync(), Does.Contain("\"error\":\"LoginRequired\"").And.Not.Contain("a secret"));
+        client.DefaultRequestHeaders.Add(TestLogin.Header, "ada");
+        Assert.That(await client.GetStringAsync("/api/test/forgotten"), Is.EqualTo("\"a secret\""));
+    }
+
+    [Test]
+    public async Task What_a_user_may_not_do_gets_the_usual_error()
+    {
+        await using var app = new TestApp { AddServices = withLogin };
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add(TestLogin.Header, "ada");
+        var response = await client.GetAsync("/api/test/admins");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("\"error\":\"Forbidden\"").And.Not.Contain("a secret"));
+    }
+
+    [Test]
+    public async Task A_request_that_is_too_large_is_told_so()
+    {
+        var log = new ConcurrentQueue<string>();
+        await using var app = new TestApp(("HttpSettings:Urls:0", "http://127.0.0.1:0")) { AddServices = withLog(log) };
+        app.UseKestrel(); // the server of the other tests has no limits
+        var response = await app.CreateClient().PostAsJsonAsync("/api/test/body", new string('a', 200));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.RequestEntityTooLarge));
+        Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("\"error\":\"InvalidInput\",\"message\":\"The request is too large.\""));
+        Assert.That(log, Has.None.Contains("unhandled exception"));
+    }
+
+    [Test]
+    public async Task Addresses_that_do_not_count_are_named_in_a_warning()
+    {
+        var log = new ConcurrentQueue<string>();
+        await using var app = new TestApp(("HttpSettings:Urls:0", "http://127.0.0.1:0"), ("urls", "http://127.0.0.1:1"), ("http_ports", "8080"))
+        {
+            AddServices = withLog(log)
+        };
+        app.UseKestrel();
+        app.CreateClient();
+        Assert.That(log.Where(line => line.Contains("http://127.0.0.1:1 ")), Has.One.Contains("are not used, because HttpSettings:Urls is set"));
+        Assert.That(log, Has.None.Contains("HTTP_PORTS"), "every image of Microsoft sets it");
     }
 
     [Test]
@@ -198,58 +240,130 @@ public class StartTests
     }
 
     [Test]
-    public async Task Contradictory_settings_refuse_the_start_with_a_sentence()
-    {
-        var (exitCode, _, errors) = await runAsync("--CacheSettings:Type=SqlServer", "--DatabaseSettings:Type=Postgres");
-        Assert.That(exitCode, Is.EqualTo(1));
-        Assert.That(errors.ReplaceLineEndings("\n"), Is.EqualTo("""
-            The application cannot start: DatabaseSettings:Type is "Postgres", but DatabaseSettings:ConnectionString is empty.
-            The application cannot start: CacheSettings:Type is "SqlServer", but it has to be one of InMemory, Redis.
+    public async Task Contradictory_settings_refuse_the_start_with_a_sentence() =>
+        Assert.That(await failAsync(null, "--CacheSettings:Type=SqlServer", "--DatabaseSettings:Type=Postgres"), Is.EqualTo(new[]
+        {
+            "The application cannot start: DatabaseSettings:Type is \"Postgres\", but DatabaseSettings:ConnectionString is empty.",
+            "The application cannot start: CacheSettings:Type is \"SqlServer\", but it has to be one of InMemory, Redis."
+        }));
 
-            """.ReplaceLineEndings("\n")));
+    [Test]
+    public async Task A_broken_settings_file_is_one_line()
+    {
+        var lines = await failAsync("{ \"DataFolder\": ");
+        Assert.That(lines, Has.Length.EqualTo(1), string.Join("\n", lines));
+        Assert.That(lines[0], Does.StartWith("The application cannot start (settings): ").And.Contain("appsettings.json").And.Contain("LineNumber: 0"));
+    }
+
+    [TestCase("services", "Loud", "Serilog:MinimumLevel:Default=Loud")]
+    [TestCase("file store", "appsettings.json", "FileStorage:Physical:Folder=../appsettings.json")]
+    [TestCase("database", "unable to open database file", "DatabaseSettings:ConnectionString=Data Source=missing/x.db")]
+    [TestCase("database", "127.0.0.1:1", "DatabaseSettings:Type=Postgres", "DatabaseSettings:ConnectionString=Host=127.0.0.1;Port=1;Password=hidden")]
+    [TestCase("database", "MySQL", "DatabaseSettings:Type=MySql", "DatabaseSettings:ConnectionString=Server=127.0.0.1;Port=1;Password=hidden")]
+    public async Task A_failure_at_the_start_is_one_line_with_its_step(string step, string reason, params string[] settings)
+    {
+        var lines = await failAsync(null, [.. settings.Select(setting => $"--{setting}")]);
+        Assert.That(lines, Has.Length.EqualTo(1), string.Join("\n", lines));
+        Assert.That(lines[0], Does.Contain($"The application cannot start ({step}): ").And.Contain(reason).And.Not.Contain("hidden"));
+    }
+
+    [Test]
+    public async Task A_job_that_cannot_be_created_is_named()
+    {
+        var log = new ConcurrentQueue<string>();
+        await using var app = new TestApp
+        {
+            AddServices = services =>
+            {
+                withLog(log)(services);
+                services.AddHostedService<BrokenJob>();
+            }
+        };
+        Assert.That(() => app.CreateClient(), Throws.Exception);
+        Assert.That(log, Has.One.EqualTo("The application cannot start (jobs): This job has no settings."));
+    }
+
+    [Test]
+    public async Task An_address_in_use_is_named()
+    {
+        using var other = new TcpListener(IPAddress.Loopback, 0);
+        other.Start();
+        var lines = await failAsync(null, $"--HttpSettings:Urls:0=http://{other.LocalEndpoint}");
+        Assert.That(lines, Has.Length.EqualTo(1), string.Join("\n", lines));
+        Assert.That(lines[0], Does.Contain("The application cannot start (addresses): ").And.Contain($"{other.LocalEndpoint}"));
+    }
+
+    [Test]
+    public async Task The_log_names_the_addresses()
+    {
+        var log = new ConcurrentQueue<string>();
+        await using var app = new TestApp(("HttpSettings:Urls:0", "http://127.0.0.1:0"))
+        {
+            AddServices = withLog(log)
+        };
+        app.UseKestrel();
+        var address = app.CreateClient().BaseAddress!;
+        Assert.That(() => log, Has.Some.Contains($"listens on http://127.0.0.1:{address.Port}").After(5000, 20));
     }
 
     [Test]
     public async Task Database_commands_work_without_a_running_server()
     {
-        var (exitCode, output, errors) = await runAsync("database", "migrations", "script");
-        Assert.That(exitCode, Is.Zero, errors + output);
-        Assert.That(output, Does.Contain("CREATE TABLE \"JobRuns\""));
+        using var folder = new TempFolder();
+        var script = await runAsync(folder, "database", "migrations", "script");
+        Assert.That(script.ExitCode, Is.Zero, script.Output);
+        Assert.That(script.Output, Does.Contain("CREATE TABLE \"JobRuns\""));
     }
 
-    // The program itself, in an empty folder: it has not even an appsettings.json.
-    private static async Task<(int ExitCode, string Output, string Errors)> runAsync(params string[] arguments)
+    [Test]
+    public async Task A_new_installation_can_be_migrated_by_command()
     {
         using var folder = new TempFolder();
-        var start = new ProcessStartInfo("dotnet", [typeof(Program).Assembly.Location, .. arguments])
-        {
-            WorkingDirectory = folder.Path,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        using var process = Process.Start(start)!;
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        try
-        {
-            var output = process.StandardOutput.ReadToEndAsync(limit.Token);
-            var errors = process.StandardError.ReadToEndAsync(limit.Token);
-            await process.WaitForExitAsync(limit.Token);
-            return (process.ExitCode, await output, await errors);
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw;
-        }
+        var migrate = await runAsync(folder, "database", "migrations", "migrate");
+        Assert.That(migrate.ExitCode, Is.Zero, migrate.Output);
+        Assert.That(File.Exists(folder.PathOf("data/letsdate.db")));
+        var list = await runAsync(folder, "database", "migrations", "list");
+        Assert.That(list.Output, Does.Contain("applied: yes").And.Not.Contain("applied: no"));
     }
+
+    private sealed class BrokenJob : BackgroundService
+    {
+        public BrokenJob() => throw new InvalidOperationException("This job has no settings.");
+
+        protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.CompletedTask;
+    }
+
+    // Runs with the shipped settings, or others, until the start fails, and returns what it wrote about that. Linux
+    // also warns about where it keeps its keys.
+    private static async Task<string[]> failAsync(string? appSettings, params string[] arguments)
+    {
+        using var folder = new TempFolder();
+        await File.WriteAllTextAsync(folder.PathOf("appsettings.json"),
+            appSettings ?? await File.ReadAllTextAsync(Path.Combine(TestFolders.Backend, "LetsDate/appsettings.json")));
+        var (exitCode, output) = await runAsync(folder, arguments);
+        Assert.That(exitCode, Is.EqualTo(1), output);
+        return [.. output.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0 && !line.Contains(" INF ") && !line.Contains(" WRN "))];
+    }
+
+    private static Task<(int ExitCode, string Output)> runAsync(TempFolder folder, params string[] arguments) =>
+        TestProgram.RunAsync(folder.Path, [typeof(Program).Assembly.Location, .. arguments]);
+
+    private static void withLogin(IServiceCollection services)
+    {
+        TestController.Add(services);
+        TestLogin.Add(services);
+    }
+
+    private static Action<IServiceCollection> withLog(ConcurrentQueue<string> log) => services =>
+    {
+        TestController.Add(services);
+        services.AddSingleton<ILoggerFactory>(new ListLoggerFactory(log));
+    };
 
     // The first column of the table below the heading "Public endpoints".
     private static IEnumerable<string> listedInClaudeMd()
     {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(folder.FullName, "LetsDate.slnx")))
-            folder = folder.Parent!;
-        var section = File.ReadAllText(Path.Combine(folder.FullName, "CLAUDE.md")).Split("## Public endpoints")[1].Split("\n## ")[0];
+        var section = File.ReadAllText(Path.Combine(TestFolders.Backend, "CLAUDE.md")).Split("## Public endpoints")[1].Split("\n## ")[0];
         return Regex.Matches(section, @"^\| `([^`]+)`", RegexOptions.Multiline).Select(m => m.Groups[1].Value);
     }
 }

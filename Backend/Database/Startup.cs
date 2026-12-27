@@ -2,6 +2,8 @@ using CommonLibraries;
 using LetsDate.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -19,11 +21,11 @@ public static class Startup
     public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration configuration, DataFolder data)
     {
         var type = configuration.ReadChoice<DbType>(TypeSetting, []);
-        var connectionString = configuration[ConnectionSetting] is { Length: > 0 } own
-            ? own
-            : new SqliteConnectionStringBuilder { DataSource = data.PathOf("letsdate.db") }.ConnectionString;
+        var connectionString = configuration[ConnectionSetting] ?? "";
+        if (type == DbType.Sqlite)
+            connectionString = inDataFolder(connectionString, data);
         var database = new DatabaseConnection(type, connectionString, configuration[SchemaSetting] is { Length: > 0 } schema ? schema : null);
-        services.AddSingleton(database);
+        services.AddSingleton(database).AddSingleton(data);
         return type switch
         {
             DbType.Sqlite => services.AddDbContext<AppDb, SqliteDb>(configure),
@@ -34,6 +36,20 @@ public static class Startup
         };
 
         void configure(DbContextOptionsBuilder options) => AppDbFactory.Configure(options, database);
+    }
+
+    // SQLite would start a relative path at the folder in which the application was started, and make a new, empty database there.
+    private static string inDataFolder(string connectionString, DataFolder data)
+    {
+        var parts = new SqliteConnectionStringBuilder(connectionString);
+        if (parts.DataSource.Length == 0)
+            parts.DataSource = "letsdate.db";
+        // These are no paths: a database in memory, an address, and a folder that the program names.
+        var isPath = parts.Mode != SqliteOpenMode.Memory && parts.DataSource != ":memory:" && !parts.DataSource.StartsWith('|')
+            && !parts.DataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
+        if (isPath)
+            parts.DataSource = Path.GetFullPath(parts.DataSource, data.Path);
+        return parts.ConnectionString;
     }
 
     /// <summary>What is wrong with the settings, one sentence each.</summary>
@@ -64,10 +80,22 @@ public static class Startup
         return problems;
     }
 
+    /// <summary>Creates the data folder for a SQLite database: SQLite creates its file, but no folder.</summary>
+    public static void PrepareDatabaseFolder(this IServiceProvider services)
+    {
+        if (services.GetRequiredService<DatabaseConnection>().Type == DbType.Sqlite)
+            Directory.CreateDirectory(services.GetRequiredService<DataFolder>().Path);
+    }
+
     /// <summary>Creates or updates the database. When several servers start together, one does it and the others wait.</summary>
     public static async Task MigrateDatabaseAsync(this IServiceProvider services, ILogger log)
     {
+        services.PrepareDatabaseFolder();
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<AppDb>().Database.MigrateWithLockAsync(log);
+        var database = scope.ServiceProvider.GetRequiredService<AppDb>().Database;
+        // Fails when the server is away or refuses the login; a missing database is fine. The lock would log a warning with a stack
+        // trace first, and then go on to the same failure. Entity Framework repeats a refused login at SQL Server for about a minute.
+        await database.GetService<IRelationalDatabaseCreator>().ExistsAsync();
+        await database.MigrateWithLockAsync(log);
     }
 }

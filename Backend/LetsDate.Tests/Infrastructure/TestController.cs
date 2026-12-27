@@ -1,5 +1,6 @@
 using LetsDate.Services.FileStorage;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,6 +30,15 @@ public class TestController(IFileStore files) : ControllerBase
 
     [HttpGet("input"), AllowAnonymous]
     public int GetInput([System.ComponentModel.DataAnnotations.Range(1, 10)] int number) => number;
+
+    [HttpPost("body"), AllowAnonymous, RequestSizeLimit(100)]
+    public string Post([FromBody] string text) => text;
+
+    [HttpGet("bad"), AllowAnonymous]
+    public string FailAsKestrel() => throw new BadHttpRequestException("hidden", StatusCodes.Status400BadRequest);
+
+    [HttpGet("admins"), Authorize(Roles = "Admin")]
+    public string GetForAdmins() => "a secret";
 
     /// <summary>Has no attribute about logins, as somebody could forget it.</summary>
     [HttpGet("forgotten")]

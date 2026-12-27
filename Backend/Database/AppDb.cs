@@ -1,5 +1,4 @@
 using CommonLibraries;
-using LetsDate.Services.App;
 using LetsDate.Services.App.Jobs;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +8,7 @@ namespace LetsDate.Database;
 /// The tables of the application. Each service brings its own and an interface for them. The class for each engine below only
 /// separates the migrations.
 /// </summary>
-public abstract class AppDb(DbContextOptions options) : AppDbContext(options), IAppDbContext
+public abstract class AppDb(DbContextOptions options) : AppDbContext(options), IJobRunDbContext
 {
     public DbSet<JobRun> JobRuns => Set<JobRun>();
 

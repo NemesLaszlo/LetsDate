@@ -46,7 +46,8 @@ public static class AppDbFactory
         // A unique index that refuses the second of two equal rows is part of the plan here, not an error for the log. Everything
         // else arrives as an exception, which whoever handles it logs.
         options.ConfigureWarnings(warnings => warnings.Log(
-            (RelationalEventId.CommandError, LogLevel.Debug), (CoreEventId.SaveChangesFailed, LogLevel.Debug)));
+            (RelationalEventId.CommandError, LogLevel.Debug), (RelationalEventId.ConnectionError, LogLevel.Debug),
+            (CoreEventId.SaveChangesFailed, LogLevel.Debug)));
     }
 
     private static DbContextOptions<TDb> optionsOf<TDb>(DatabaseConnection database) where TDb : AppDb

@@ -11,8 +11,9 @@ public static class Errors
 
     /// <param name="message">What is wrong with the input.</param>
     /// <param name="details">The fields and their messages, if there are any.</param>
-    public static AppException InvalidInput(string message, object? details = null) =>
-        new AppException<ErrorCode>(ErrorCode.InvalidInput, details, message, StatusCodes.Status400BadRequest);
+    /// <param name="status">A more exact status, if there is one.</param>
+    public static AppException InvalidInput(string message, object? details = null, int status = StatusCodes.Status400BadRequest) =>
+        new AppException<ErrorCode>(ErrorCode.InvalidInput, details, message, status);
 
     public static AppException LoginRequired() =>
         new AppException<ErrorCode>(ErrorCode.LoginRequired, "Log in first.", StatusCodes.Status401Unauthorized);

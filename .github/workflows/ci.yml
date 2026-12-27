@@ -45,6 +45,33 @@ jobs:
         if: runner.os == 'Linux'
         run: dotnet format LetsDate.slnx --verify-no-changes --exclude submodules/
 
+  published:
+    name: Published application
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: Backend/global.json
+      - run: dotnet publish LetsDate -c Release -o "$RUNNER_TEMP/app"
+      - name: Start it twice from another folder
+        run: |
+          mkdir "$RUNNER_TEMP/elsewhere" && cd "$RUNNER_TEMP/elsewhere"
+          for start in 1 2; do
+            echo "Start $start"
+            dotnet "$RUNNER_TEMP/app/LetsDate.dll" & pid=$!
+            curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors http://localhost:5100/health/ready
+            kill "$pid" && wait "$pid"
+          done
+          test -f "$RUNNER_TEMP/app/data/letsdate.db"
+          test -z "$(ls -A .)"
+          # A backup means that the shipped settings do not have the form that an update writes.
+          test -z "$(find "$RUNNER_TEMP/app" -name '*.backup.*')"
+
   servers:
     name: Databases, cache, file stores and mail
     runs-on: ubuntu-latest
@@ -62,7 +89,7 @@ jobs:
       - name: Start the servers
         run: docker compose -f LetsDate.Tests/Live/compose.yaml up -d --wait --wait-timeout 180
       - run: dotnet build LetsDate.slnx -c Release
-      - run: dotnet test LetsDate.slnx -c Release --no-build --filter TestCategory=Live
+      - run: dotnet test LetsDate.slnx -c Release --no-build --filter TestCategory=Live -- RunConfiguration.TreatNoTestsAsError=true
       - name: Server logs
         if: failure()
         run: docker compose -f LetsDate.Tests/Live/compose.yaml logs --tail 50

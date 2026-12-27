@@ -1,13 +1,29 @@
+using LetsDate.Common;
 using LetsDate.Database;
 using LetsDate.Services.App.Jobs;
 using LetsDate.Tests.Infrastructure;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LetsDate.Tests;
 
 [Parallelizable(ParallelScope.All)]
 public class DatabaseTests
 {
+    [TestCase("", "letsdate.db")]
+    [TestCase("Data Source=other/x.db", "other/x.db")]
+    [TestCase("Data Source=:memory:", null)]
+    public void A_relative_SQLite_file_is_in_the_data_folder(string connectionString, string? expected)
+    {
+        using var folder = new TempFolder();
+        var settings = new ConfigurationBuilder().AddInMemoryCollection([new("DatabaseSettings:ConnectionString", connectionString)]).Build();
+        using var services = new ServiceCollection().AddDatabase(settings, new DataFolder(folder.Path)).BuildServiceProvider();
+        Assert.That(new SqliteConnectionStringBuilder(services.GetRequiredService<DatabaseConnection>().ConnectionString).DataSource,
+            Is.EqualTo(expected == null ? ":memory:" : Path.GetFullPath(expected, folder.Path)));
+    }
+
     [TestCase(DbType.Sqlite, "Data Source=x.db")]
     [TestCase(DbType.Postgres, "Host=x")]
     [TestCase(DbType.SqlServer, "Server=x")]
@@ -37,10 +53,10 @@ public static class DatabaseRules
     public static async Task CheckAsync(DatabaseConnection database)
     {
         await a_time_comes_back_as_it_was_saved(database);
-        await servers_that_start_together_insert_the_rows_once(database);
         await two_claimers_at_once_give_one_winner(database);
         await schedules_half_an_interval_apart_run_once_in_each(database);
         await a_claim_succeeds_again_after_the_interval(database);
+        await a_claim_of_a_wrong_clock_does_not_block_the_job(database);
     }
 
     private static async Task a_time_comes_back_as_it_was_saved(DatabaseConnection database)
@@ -57,20 +73,11 @@ public static class DatabaseRules
         Assert.That(read, Is.EqualTo(time.AddTicks(-7)), "cut to microseconds");
     }
 
-    private static async Task servers_that_start_together_insert_the_rows_once(DatabaseConnection database)
-    {
-        var jobs = Enumerable.Range(0, 20).Select(i => $"start-{i}").ToArray();
-        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(() =>
-            TestDatabase.JobRunsOf(database, TimeProvider.System, jobs).InsertRowsAsync(CancellationToken.None))));
-        await using var db = AppDbFactory.Create(database);
-        Assert.That(await db.JobRuns.CountAsync(r => r.Job.StartsWith("start-") && r.LastClaim == DateTime.UnixEpoch), Is.EqualTo(20));
-    }
-
     private static async Task two_claimers_at_once_give_one_winner(DatabaseConnection database)
     {
         var clock = new TestClock(new(2026, 12, 27, 3, 0, 0, TimeSpan.Zero));
         var servers = Enumerable.Range(0, 2).Select(_ => TestDatabase.JobRunsOf(database, clock)).ToArray();
-        // Often, because two calls do not always meet. First each time without a row, as after the tables were emptied, then with an old one.
+        // Often, because two calls do not always meet. First each time without a row, then with an old one.
         for (var round = 0; round < 25; round++)
         {
             Assert.That(await winnersAsync($"race-{round}"), Is.EqualTo(1), $"new job, round {round}");
@@ -109,6 +116,17 @@ public static class DatabaseRules
             runs.Add(server);
             return Task.CompletedTask;
         };
+    }
+
+    private static async Task a_claim_of_a_wrong_clock_does_not_block_the_job(DatabaseConnection database)
+    {
+        var clock = new TestClock(new(2027, 12, 27, 3, 0, 0, TimeSpan.Zero));
+        var server = TestDatabase.JobRunsOf(database, clock);
+        Assert.That(await server.TryClaimAsync("clock", hour, CancellationToken.None), Is.True, "a year ahead");
+        clock.Now = clock.Now.AddYears(-1);
+        Assert.That(await server.TryClaimAsync("clock", hour, CancellationToken.None), Is.True, "the right time");
+        clock.Now -= hour / 2;
+        Assert.That(await server.TryClaimAsync("clock", hour, CancellationToken.None), Is.False, "half an interval ahead is only a slow clock here");
     }
 
     private static async Task a_claim_succeeds_again_after_the_interval(DatabaseConnection database)

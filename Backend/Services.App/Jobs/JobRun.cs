@@ -12,7 +12,7 @@ public class JobRun : DbModel<JobRun>
     /// <summary>The name of the job, which is the key.</summary>
     public required string Job { get; init; }
 
-    /// <summary>When a server last took the job, in UTC. 1970 when none did yet.</summary>
+    /// <summary>When a server last took the job, in UTC.</summary>
     public DateTime LastClaim { get; set; }
 
     protected override void OnModelCreating(EntityTypeBuilder<JobRun> builder)
