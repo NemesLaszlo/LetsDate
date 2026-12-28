@@ -7,6 +7,7 @@ namespace LetsDate.Tests.Infrastructure;
 /// <summary>The whole application in this process, with its shipped settings and a data folder of its own.</summary>
 public sealed class TestApp : WebApplicationFactory<Program>
 {
+    private readonly Lock _oneAtATime = new();
     private readonly TempFolder? _ownFolder;
     private readonly string _dataFolder;
     private readonly (string Name, string Value)[] _settings;
@@ -25,6 +26,25 @@ public sealed class TestApp : WebApplicationFactory<Program>
     public string Environment { get; init; } = "Production";
 
     public Action<IServiceCollection> AddServices { get; init; } = _ => { };
+
+    public override IServiceProvider Services
+    {
+        get
+        {
+            lock (_oneAtATime)
+                return base.Services;
+        }
+    }
+
+    /// <summary>
+    /// A client for the application, which starts with the first one. Tests that run at the same time can share the application: the base
+    /// class alone would give the second test an application that is only half started.
+    /// </summary>
+    public new HttpClient CreateClient()
+    {
+        lock (_oneAtATime)
+            return base.CreateClient();
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
