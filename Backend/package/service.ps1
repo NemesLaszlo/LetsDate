@@ -179,8 +179,8 @@ function Install-LetsDate {
     # - Windows gives a service about 30 seconds until it answers, and a large database can take longer. Now it has all the time it needs.
     # - New settings of this version go into the file, which the service may not write.
     # - If a setting is wrong or .NET is missing, you see the reason here. A service has no window to say it.
-    # A database that knows you by your Windows login has to let both in: you for this step, and the service, which other computers see as this
-    # computer.
+    # A database that knows you by your Windows login has to let both in: you for this step, and the service. Other computers see the service as
+    # this computer, or as the account of the domain if you chose one.
     Write-Host 'Checking the settings and updating the database ...'
     Push-Location -LiteralPath $data
     try { & "$program\LetsDate.exe" database migrations migrate } finally { Pop-Location }
