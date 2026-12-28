@@ -74,7 +74,7 @@ volume:
          command: ["sleep", "infinity"]
          volumeMounts:
            - name: data
-             mountPath: /data
+             mountPath: /app/data
      volumes:
        - name: data
          persistentVolumeClaim:
@@ -89,7 +89,7 @@ volume:
    kubectl wait --for=delete pod --selector app.kubernetes.io/instance=letsdate --namespace letsdate --timeout=60s
    kubectl apply --filename backup-pod.yaml --namespace letsdate
    kubectl wait --for=condition=Ready pod/letsdate-backup --namespace letsdate
-   kubectl exec letsdate-backup --namespace letsdate -- sh -c 'cd /data && tar -czf - database.db* FileStorage' > letsdate-data.tar.gz
+   kubectl exec letsdate-backup --namespace letsdate -- sh -c 'cd /app/data && tar -czf - database.db* FileStorage' > letsdate-data.tar.gz
    ```
 
 3. Remove the pod and start LetsDate again:
@@ -162,8 +162,8 @@ docker compose up --detach
 Stop LetsDate and start the pod as under [Kubernetes](#kubernetes), without the last line that packs the data. Then:
 
 ```bash
-kubectl exec letsdate-backup --namespace letsdate -- sh -c 'rm -rf /data/database.db* /data/FileStorage'
-kubectl exec -i letsdate-backup --namespace letsdate -- tar -xzf - -C /data < letsdate-data.tar.gz
+kubectl exec letsdate-backup --namespace letsdate -- sh -c 'rm -rf /app/data/database.db* /app/data/FileStorage'
+kubectl exec -i letsdate-backup --namespace letsdate -- tar -xzf - -C /app/data < letsdate-data.tar.gz
 ```
 
 Remove the pod and start LetsDate again, as in the last step there. If you go back to an old version, run `helm upgrade` with its tag in place of
