@@ -95,13 +95,16 @@ spec:
               drop:
                 - ALL
           volumeMounts:
-            {{- if $usesVolume }}
             - name: data
               mountPath: /data
-            {{- end }}
             # Uploads on their way and other temporary files. ASPNETCORE_TEMP and TMPDIR in the image name this folder.
             - name: temp
               mountPath: /tmp/letsdate
+            {{- range $index, $name := .Values.secretFiles }}
+            - name: secret-files-{{ $index }}
+              mountPath: /etc/letsdate/{{ $name }}
+              readOnly: true
+            {{- end }}
           # Has the server started? The two below wait for this one, so a long update of the tables is not taken for a server that hangs.
           startupProbe:
             httpGet:
@@ -133,12 +136,23 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       volumes:
-        {{- if $usesVolume }}
         - name: data
+          {{- if $usesVolume }}
           persistentVolumeClaim:
             claimName: {{ .Values.data.existingClaim | default (printf "%s-data" .Release.Name) }}
-        {{- end }}
+          {{- else }}
+          # The database and the files of the members are elsewhere, so nothing in this folder has to last.
+          emptyDir:
+            sizeLimit: 1Gi
+          {{- end }}
         # A folder on the node, empty at the start and gone with the pod.
         - name: temp
           emptyDir:
             sizeLimit: 1Gi
+        {{- range $index, $name := .Values.secretFiles }}
+        - name: secret-files-{{ $index }}
+          secret:
+            secretName: {{ $name }}
+            # Readable for the group of the application, and for nobody else.
+            defaultMode: 0440
+        {{- end }}

@@ -184,6 +184,17 @@ secrets: []
 #           key: connection-string
 env: []
 
+# (Optional) The names of Secrets that are files, a list. Each one becomes the folder /etc/letsdate/<name of the Secret>, with a file for each
+# of its keys. Default: empty. The example is a certificate that encrypts the keys behind the login cookies in the database:
+#   kubectl create secret generic letsdate-key --namespace letsdate --from-file=key.pfx
+# Its password is LoginSettings__KeyCertificate__Password, see "secrets". And in these values:
+#   secretFiles: [letsdate-key]
+#   settings:
+#     LoginSettings:
+#       KeyCertificate:
+#         Path: /etc/letsdate/letsdate-key/key.pfx
+secretFiles: []
+
 # The address of the application inside the cluster
 service:
   # (Optional) Who can reach it. Possible values:

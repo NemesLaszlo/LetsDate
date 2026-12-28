@@ -72,14 +72,18 @@ echo "Several servers with everything"
 several="--set replicas=2,database.type=Postgres,cache.type=Redis,files.type=S3"
 web="--set publicUrl=https://letsdate.example.com,trustedProxies[0]=10.244.0.0/16"
 out=$(render "$several $web --set ingress.enabled=true,ingress.tlsSecretName=letsdate-tls,mail.host=smtp.example.com \
-    --set secrets[0]=letsdate-secrets,image.repository=registry.example.com/letsdate,settings.PhotoSettings.MaxUploadSize=10000000 \
+    --set secrets[0]=letsdate-secrets,secretFiles[0]=letsdate-key \
+    --set image.repository=registry.example.com/letsdate,settings.PhotoSettings.MaxUploadSize=10000000 \
     --set env[0].name=DatabaseSettings__ConnectionString,env[0].valueFrom.secretKeyRef.name=database,env[0].valueFrom.secretKeyRef.key=url")
 keep several "$out"
+has "a data folder for what does not have to last" "$out" "mountPath: /data"
 has "two servers" "$out" "replicas: 2"
 has "the new server starts first" "$out" "type: RollingUpdate"
-hasNot "no volume" "$out" "kind: PersistentVolumeClaim"
+hasNot "no volume that has to be kept" "$out" "kind: PersistentVolumeClaim"
 has "the host of the ingress is that of publicUrl" "$out" "host: letsdate.example.com"
 has "the Secret is named" "$out" "name: letsdate-secrets"
+has "the Secret with files too" "$out" "secretName: letsdate-key"
+has "and it becomes a folder" "$out" "mountPath: /etc/letsdate/letsdate-key"
 hasNot "and not made" "$out" "kind: Secret"
 has "the proxies arrive" "$out" 'HttpSettings__TrustedProxies__0: "10.244.0.0/16"'
 has "the image comes from the registry" "$out" "imagePullPolicy: IfNotPresent"
@@ -120,6 +124,7 @@ refuses "DatabaseSettings__ConnectionString is a secret" \
 refuses "replica" "--set replica=2" "--set replicas=1"
 refuses "publicUrl" "--set publicUrl=https://example.com/letsdate" "--set publicUrl=https://letsdate.example.com"
 refuses "database" "--set database.type=postgres" "--set database.type=Postgres"
+refuses "secretFiles" "--set secretFiles[0]=../../app" "--set secretFiles[0]=letsdate-key"
 
 echo "What it tells"
 out=$(notes "")

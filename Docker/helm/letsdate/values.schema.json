@@ -68,6 +68,7 @@
     "settings": {"type": "object"},
     "secrets": {"type": "array", "items": {"type": "string", "minLength": 1}},
     "env": {"type": "array", "items": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "minLength": 1}}}},
+    "secretFiles": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"}},
     "service": {
       "type": "object",
       "additionalProperties": false,
