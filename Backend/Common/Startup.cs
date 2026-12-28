@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LetsDate.Common;
 
-public static class Startup
+public static class StartupExtensions
 {
     /// <summary>
     /// Registers the sections <c>PhotoSettings</c>, <c>ChatSettings</c>, <c>SafetySettings</c>, <c>ProfileSettings</c> and <c>DemoData</c>.

@@ -60,6 +60,14 @@ COPY Backend/ ./
 RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish LetsDate --configuration Release --use-current-runtime --no-self-contained --output /publish -p:UseAppHost=false
 
+# In a container, one folder holds everything that has to survive an update: data/. So the three relative paths of the settings begin with it.
+# The build stops when one of them is not there any more.
+RUN set -e; for path in "Data Source=|database.db" "RootPath\": \"|FileStorage" "path\": \"|Logs/log-.txt"; do \
+        before="${path%|*}"; after="${path#*|}"; \
+        grep -q "$before$after\"" /publish/appsettings.json || { echo "appsettings.json has no $before$after"; exit 1; }; \
+        sed -i "s#$before$after\"#${before}data/$after\"#" /publish/appsettings.json; \
+    done
+
 
 # 3. THE IMAGE
 # Alpine is a small Linux. "extra" adds the rules for languages and time zones, which sorting, dates and SQL Server need.
@@ -68,15 +76,14 @@ WORKDIR /app
 
 # The only two folders into which the application writes. They belong to the user "app", which the image of Microsoft brings along as number
 # $APP_UID (1654). Everything else belongs to root, so the application cannot change its own program.
-#   /data          the database and the files of the members. Mount a volume here, otherwise they are gone with the container.
+#   /app/data      the database, the files of the members and the logs. Mount a volume here, otherwise they are gone with the container.
 #   /tmp/letsdate  temporary files, such as an upload on its way. May be empty after every start.
-RUN mkdir -p /data /tmp/letsdate && chown $APP_UID:$APP_UID /data /tmp/letsdate
+RUN mkdir -p data /tmp/letsdate && chown $APP_UID:$APP_UID data /tmp/letsdate
 
 # Settings of the application, written as environment variables. They come before appsettings.json. HttpSettings__Urls__0 is the first entry
 # of HttpSettings:Urls: port 8080 on all addresses, because "localhost" inside a container cannot be reached from outside.
 # ASPNETCORE_TEMP is for uploads, TMPDIR for everything else, such as SQLite when it sorts a lot.
-ENV DataFolder=/data \
-    HttpSettings__Urls__0=http://+:8080 \
+ENV HttpSettings__Urls__0=http://+:8080 \
     ASPNETCORE_TEMP=/tmp/letsdate \
     TMPDIR=/tmp/letsdate
 

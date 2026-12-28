@@ -10,8 +10,9 @@ namespace LetsDate.Common;
 /// </summary>
 public static class Errors
 {
-    public static AppException Unexpected() =>
-        new AppException<ErrorCode>(ErrorCode.Unexpected, "Something went wrong.", StatusCodes.Status500InternalServerError);
+    /// <param name="details">What happened, only when <c>UseDetailedExceptions</c> allows it.</param>
+    public static AppException Unexpected(object? details = null) =>
+        new AppException<ErrorCode>(ErrorCode.Unexpected, details, "Something went wrong.", StatusCodes.Status500InternalServerError);
 
     /// <summary>For an endpoint that is described but does nothing yet.</summary>
     public static AppException NotBuiltYet() =>

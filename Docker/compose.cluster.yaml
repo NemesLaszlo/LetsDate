@@ -22,21 +22,21 @@ x-server: &server
   env_file: !reset []
   environment:
     # What the servers share: the database, the cache with the news from one server to the other, and the files.
-    DatabaseSettings__Type: Postgres
-    DatabaseSettings__ConnectionString: Host=postgres;Database=letsdate;Username=letsdate;Password=only-for-trying
+    ConnectionStrings__InternalDbType: Postgres
+    ConnectionStrings__InternalDb: Host=postgres;Database=letsdate;Username=letsdate;Password=only-for-trying
     CacheSettings__Type: Redis
     CacheSettings__RedisCacheSettings__Configuration: redis:6379
     FileStorage__Type: Minio
-    FileStorage__Minio__Endpoint: minio:9000
-    FileStorage__Minio__UseSsl: "false"
+    FileStorage__Minio__HostAndPort: minio:9000
+    FileStorage__Minio__UseSSL: "false"
     FileStorage__Minio__AccessKey: letsdate
     FileStorage__Minio__SecretKey: only-for-trying
-    FileStorage__Minio__Bucket: letsdate
+    FileStorage__Minio__BucketName: letsdate
     # The mail catcher. It has no encryption.
-    EmailSettings__Host: mail
-    EmailSettings__Port: "1025"
+    EmailSettings__SmtpHost: mail
+    EmailSettings__SmtpPort: "1025"
     EmailSettings__Encryption: None
-    EmailSettings__SenderAddress: no-reply@example.com
+    EmailSettings__FromEmail: no-reply@example.com
   # Not again after a restart of the computer: the rest of this file does not come back either.
   restart: "no"
   depends_on:
@@ -82,13 +82,13 @@ services:
     ports: !override
       - "127.0.0.1:5111:8080"
     volumes: !override
-      - server-1:/data
+      - server-1:/app/data
   server-2:
     <<: *server
     ports: !override
       - "127.0.0.1:5112:8080"
     volumes: !override
-      - server-2:/data
+      - server-2:/app/data
 
   postgres:
     image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8

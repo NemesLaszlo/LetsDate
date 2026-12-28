@@ -4,22 +4,22 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LetsDate.Tests.Infrastructure;
 
-/// <summary>The whole application in this process, with its shipped settings and a data folder of its own.</summary>
+/// <summary>The whole application in this process, with its shipped settings and a folder of its own for what it writes.</summary>
 public sealed class TestApp : WebApplicationFactory<Program>
 {
     private readonly Lock _oneAtATime = new();
     private readonly TempFolder? _ownFolder;
-    private readonly string _dataFolder;
+    private readonly string _folder;
     private readonly (string Name, string Value)[] _settings;
 
     public TestApp(params (string Name, string Value)[] settings) : this(null, settings)
     {
     }
 
-    public TestApp(string? dataFolder, params (string Name, string Value)[] settings)
+    public TestApp(string? folder, params (string Name, string Value)[] settings)
     {
-        _ownFolder = dataFolder == null ? new TempFolder() : null;
-        _dataFolder = dataFolder ?? _ownFolder!.Path;
+        _ownFolder = folder == null ? new TempFolder() : null;
+        _folder = folder ?? _ownFolder!.Path;
         _settings = settings;
     }
 
@@ -50,7 +50,9 @@ public sealed class TestApp : WebApplicationFactory<Program>
     {
         builder.UseEnvironment(Environment);
         // These reach Program.cs as arguments, so they are there from its first line on.
-        builder.UseSetting("DataFolder", _dataFolder);
+        builder.UseSetting("ConnectionStrings:InternalDb", $"Data Source={Path.Combine(_folder, "database.db")}");
+        builder.UseSetting("FileStorage:Physical:RootPath", Path.Combine(_folder, "FileStorage"));
+        builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(_folder, "Logs/log-.txt"));
         foreach (var (name, value) in _settings)
             builder.UseSetting(name, value);
         builder.ConfigureServices(AddServices);

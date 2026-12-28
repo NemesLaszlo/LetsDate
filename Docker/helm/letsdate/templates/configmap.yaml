@@ -1,5 +1,5 @@
 # The settings of the application that are not secret. Each entry becomes an environment variable, and these come before appsettings.json.
-# Two underscores stand for a level: DatabaseSettings__Type is "Type" in the section "DatabaseSettings".
+# Two underscores stand for a level: CacheSettings__Type is "Type" in the section "CacheSettings".
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,9 +8,13 @@ metadata:
   labels:
     {{- include "letsdate.labels" . | nindent 4 }}
 data:
-  DatabaseSettings__Type: {{ .Values.database.type }}
+  ConnectionStrings__InternalDbType: {{ .Values.database.type }}
   CacheSettings__Type: {{ .Values.cache.type }}
   FileStorage__Type: {{ .Values.files.type }}
+  # The log of a pod is in "kubectl logs". Its file is in the folder for temporary files: pods that share the volume cannot share a file.
+  Serilog__WriteTo__1__Args__path: /tmp/letsdate/Logs/log-.txt
+  Serilog__WriteTo__1__Args__fileSizeLimitBytes: "50000000"
+  Serilog__WriteTo__1__Args__retainedFileCountLimit: "5"
   {{- with .Values.publicUrl }}
   HttpSettings__PublicUrl: {{ . | quote }}
   {{- end }}
@@ -19,11 +23,11 @@ data:
   {{- end }}
   {{- with .Values.mail }}
   {{- if .host }}
-  EmailSettings__Host: {{ .host | quote }}
-  EmailSettings__Port: {{ .port | quote }}
+  EmailSettings__SmtpHost: {{ .host | quote }}
+  EmailSettings__SmtpPort: {{ .port | quote }}
   EmailSettings__Encryption: {{ .encryption }}
-  EmailSettings__SenderAddress: {{ .senderAddress | quote }}
-  EmailSettings__SenderName: {{ .senderName | quote }}
+  EmailSettings__FromEmail: {{ .fromEmail | quote }}
+  EmailSettings__FromName: {{ .fromName | quote }}
   {{- end }}
   {{- end }}
   {{- with .Values.chat.transports }}

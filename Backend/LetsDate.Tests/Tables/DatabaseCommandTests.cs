@@ -1,3 +1,4 @@
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ namespace LetsDate.Tests.Tables;
 /// <summary>The commands that fill and copy a database reach every table on every engine.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
 [Parallelizable(ParallelScope.Self)]
-public sealed class DatabaseCommandTests(DbType type)
+public sealed class DatabaseCommandTests(InternalDbType type)
 {
     private const int Count = 200;
 
@@ -28,7 +29,7 @@ public sealed class DatabaseCommandTests(DbType type)
     [Test]
     public async Task A_copy_of_an_SQLite_database_has_every_row()
     {
-        await using var source = new TestEngineDatabase(DbType.Sqlite);
+        await using var source = new TestEngineDatabase(InternalDbType.Sqlite);
         await using var target = new TestEngineDatabase(type);
         await source.MigrateAsync();
         await target.MigrateAsync();
@@ -36,7 +37,7 @@ public sealed class DatabaseCommandTests(DbType type)
         await from.Populate(Count, 50, NullLogger.Instance);
         using var folder = new TempFolder();
         var (exitCode, output) = await TestProgram.RunAsync(folder.Path, [typeof(Program).Assembly.Location, "database", "copy", "--accept-data-loss",
-            "--from-db-type", $"{DbType.Sqlite}", "--from-db-connection-string", source.Connection.ConnectionString,
+            "--from-db-type", $"{InternalDbType.Sqlite}", "--from-db-connection-string", source.Connection.ConnectionString,
             "--to-db-type", $"{type}", "--to-db-connection-string", target.Connection.ConnectionString]);
         Assert.That(exitCode, Is.Zero, output);
         await using var to = target.Open();

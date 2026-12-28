@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using LetsDate.Common.Authorization;
 using LetsDate.Common.Models;
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Tests.Tables;
@@ -31,7 +32,7 @@ internal sealed class TwoServers : IAsyncDisposable
 
     /// <param name="type">The engine.</param>
     /// <param name="addServices">What a test replaces on both servers.</param>
-    public static async Task<TwoServers> StartAsync(DbType type, Action<IServiceCollection>? addServices = null)
+    public static async Task<TwoServers> StartAsync(InternalDbType type, Action<IServiceCollection>? addServices = null)
     {
         var database = new TestEngineDatabase(type);
         await database.MigrateAsync();

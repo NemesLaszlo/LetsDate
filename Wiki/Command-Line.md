@@ -16,8 +16,6 @@ depends on [how you installed it](Install.md). This command shows all the others
 
 | Way | Command |
 |---|---|
-| Windows, in a PowerShell that was started as administrator | `& 'C:\Program Files\LetsDate\LetsDate.exe' help` |
-| Linux | `sudo sh -c 'cd /var/lib/letsdate && runuser -u letsdate -- /opt/letsdate/LetsDate help'` |
 | Docker, in the folder `Docker` | `docker compose exec app dotnet LetsDate.dll help` |
 | Docker, while LetsDate is stopped | `docker compose run --rm app help` |
 | Kubernetes | `kubectl exec deployment/letsdate --namespace letsdate -- dotnet LetsDate.dll help` |
@@ -72,7 +70,6 @@ Many people begin with SQLite and move to a database server later:
 
    | Way | While LetsDate is stopped |
    |---|---|
-   | Windows, Linux | the command from the table above works as it is |
    | Docker | use the line with `docker compose run` |
    | Kubernetes | start the pod `letsdate-backup` as in steps 1 and 2 of [the backup](Upgrade-and-Backup.md#kubernetes), and write `letsdate-backup` in place of `deployment/letsdate` |
 
@@ -85,7 +82,7 @@ The photos are not in the database. They stay where they are, see [Move the file
 
 ### Another database than that of the settings
 
-`list`, `migrate`, `clear` and `populate` take `--db-type` (`Sqlite`, `Postgres`, `SqlServer`, `MySql`), `--db-connection-string` and `--db-schema`.
+`list`, `migrate`, `clear` and `populate` take `--db-type` (`Sqlite`, `MsSql`, `Postgres`, `MySql`), `--db-connection-string` and `--db-schema`.
 `copy` has them twice, as `--from-db-type` and `--to-db-type` and so on. What you leave out comes from the settings.
 
 ### SQL for somebody else

@@ -16,38 +16,38 @@ internal static class FileStoreFactory
     public static ICloudFileStorageManager Create(FileStoreType type, FileStorageSettings settings, string folder) => type switch
     {
         FileStoreType.Physical => new PhysicalFileStorage(new PhysicalFileStorageOptions { RootDirectoryPath = folder }),
-        FileStoreType.S3 => new AmazonS3FileStorageManager(new AmazonS3FileStorageManagerOptions
+        FileStoreType.AmazonS3 => new AmazonS3FileStorageManager(new AmazonS3FileStorageManagerOptions
         {
-            AccessKey = settings.S3.AccessKey,
-            SecretKey = settings.S3.SecretKey,
-            BucketName = settings.S3.Bucket,
-            BucketRegion = settings.S3.Region,
-            RootDirectoryPath = settings.S3.Folder
+            AccessKey = settings.AmazonS3.AccessKey,
+            SecretKey = settings.AmazonS3.SecretKey,
+            BucketName = settings.AmazonS3.BucketName,
+            BucketRegion = settings.AmazonS3.BucketRegion,
+            RootDirectoryPath = settings.AmazonS3.RootPath
         }),
         FileStoreType.AzureBlob => new AzureCloudFileStorageManager(new AzureCloudFileStorageManagerOptions
         {
             AccountName = settings.AzureBlob.AccountName,
             AccountKey = settings.AzureBlob.AccountKey,
-            ContainerName = settings.AzureBlob.Container,
-            Url = settings.AzureBlob.Endpoint,
-            RootDirectoryPath = settings.AzureBlob.Folder
+            ContainerName = settings.AzureBlob.ContainerName,
+            Url = settings.AzureBlob.Url,
+            RootDirectoryPath = settings.AzureBlob.RootPath
         }),
         FileStoreType.Minio => new MinioCloudFileStorageManager(new MinioCloudFileStorageManagerOptions
         {
-            HostAndPort = settings.Minio.Endpoint,
-            UseSSL = settings.Minio.UseSsl,
+            HostAndPort = settings.Minio.HostAndPort,
+            UseSSL = settings.Minio.UseSSL,
             AccessKey = settings.Minio.AccessKey,
             SecretKey = settings.Minio.SecretKey,
-            BucketName = settings.Minio.Bucket,
-            RootDirectoryPath = settings.Minio.Folder
+            BucketName = settings.Minio.BucketName,
+            RootDirectoryPath = settings.Minio.RootPath
         }),
         FileStoreType.GoogleCloudStorage => new GoogleCloudStorageFileStorageManager(new GoogleCloudStorageFileStorageManagerOptions
         {
-            BucketName = settings.GoogleCloudStorage.Bucket,
+            BucketName = settings.GoogleCloudStorage.BucketName,
             ClientEmail = settings.GoogleCloudStorage.ClientEmail,
             PrivateKey = settings.GoogleCloudStorage.PrivateKey,
             ProjectId = settings.GoogleCloudStorage.ProjectId,
-            RootDirectoryPath = settings.GoogleCloudStorage.Folder
+            RootDirectoryPath = settings.GoogleCloudStorage.RootPath
         }),
         FileStoreType.Box => new BoxCloudFileStorageManager(new BoxCloudFileStorageManagerOptions
         {
@@ -62,11 +62,11 @@ internal static class FileStoreFactory
         FileStoreType.SharePoint => new SharePointCloudFileStorageManager(new SharePointCloudFileStorageManagerOptions
         {
             SiteUrl = settings.SharePoint.SiteUrl,
-            DocumentLibraryName = settings.SharePoint.DocumentLibrary,
+            DocumentLibraryName = settings.SharePoint.DocumentLibraryName,
             TenantId = settings.SharePoint.TenantId,
             ClientId = settings.SharePoint.ClientId,
             ClientSecret = settings.SharePoint.ClientSecret,
-            WorkFolderPath = settings.SharePoint.Folder
+            WorkFolderPath = settings.SharePoint.RootPath
         }),
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
     };

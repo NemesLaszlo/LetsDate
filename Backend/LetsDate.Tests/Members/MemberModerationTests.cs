@@ -1,7 +1,7 @@
 using CommonLibraries;
 using LetsDate.Common.Authorization;
 using LetsDate.Common.Services.Transactions;
-using LetsDate.Database;
+using LetsDate.Common.Settings;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Members.DTOs;
 using LetsDate.Services.Members.Services.Members;
@@ -16,7 +16,7 @@ namespace LetsDate.Tests.Members;
 
 /// <summary>What moderators do with members, also while the member does something.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
-public sealed class MemberModerationTests(DbType type)
+public sealed class MemberModerationTests(InternalDbType type)
 {
     private TwoServers _servers = null!;
     private Browser _moderator = null!;

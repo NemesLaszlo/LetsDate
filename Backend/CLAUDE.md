@@ -16,10 +16,10 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 
 | Project | What |
 |---|---|
-| `LetsDate/` | The host. `Program.cs` puts the parts together, `ApiSetup.cs` decides how it answers, `SettingsCheck.cs` collects the checks at the start |
-| `Common/` | What more than one project needs: error codes, permissions, limits and settings, the accounts and transactions as the features see them, the data folder. No project of ours below it |
+| `LetsDate/` | The host. `Program.cs` puts the parts together, `Controllers/` has `/api/app`, and `Startup/` has what only the start needs: what to run (`StartupInfo`, `InitFlag`), the checks of the settings (`SettingsCheck`), the answers to errors (`ErrorAnswers`), the description of the API (`OpenApiSetup`), the hint for multi-node installations (`MultiNodeAdvice`) and the reason of a failed start (`StartFailure`) |
+| `Common/` | What more than one project needs: error codes, permissions, limits and settings, the accounts and transactions as the features see them. No project of ours below it |
 | `Database/` | `AppDb` with all tables, a class and a folder of migrations for each engine, the questions and interests of a new installation |
-| `Services.App/` | Health checks, `/api/app`, claims of scheduled jobs |
+| `Services.App/` | The application itself: `IAppService` (start time, instance, version, database, folder), `IAppInitService` (what is done once at the start), health checks, claims of scheduled jobs |
 | `Services.FileStorage/` | `IFileStore`: files in a folder or in one of six other stores |
 | `Services.Email/` | `IEmailSender`: mail over SMTP |
 | `Services.Members/` | Members, who sees whom, their profile and photos, likes, passes and blocks, the download of one's own data |
@@ -58,7 +58,7 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
 4. Add the interface and its tables to `Database/AppDb.cs`, and one line to `LetsDate/Program.cs`.
 5. Run `dotnet build`, which `dotnet ef` needs after a new project. Then create the migrations for all four engines, see
    [A changed table](#a-changed-table).
-6. New settings: a comment above each value in `LetsDate/appsettings.json`, and a check that `LetsDate/SettingsCheck.cs` calls.
+6. New settings: a comment above each value in `LetsDate/appsettings.json`, and a check that `LetsDate/Startup/SettingsCheck.cs` calls.
    `ReadSection` finds wrong forms, `CheckJob` also a wrong schedule. How a comment looks is under [Settings](#settings).
 7. Tests in `LetsDate.Tests/`. `TestEngines` runs a class on all four engines, `TestLogin` signs in, and `TestMembers` adds people to an application.
    `TwoServers` has two of them on one database, for what happens at the same moment, and `InterruptedTransactions` puts something between two steps
@@ -131,10 +131,11 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
 - **Readiness:** `AddReadyCheck` only for what a server can do nothing without, which is the database. Everything else that servers share is
   added with `AddOptionalReadyCheck`: if it took a server out, it would take all of them out at once.
 - **Comments in the code** say why, and what goes wrong otherwise. A warning in the log says what is wrong, what can happen and what to do.
-- **`Program.cs`** reads like a table of contents: command line, host, services, start, middleware and endpoints. Each line has a comment that
-  says what it adds, and why it is there if the order matters.
-- **Start:** everything that can fail before the first request is inside the `try` of `Program.cs`, with its `step`. It ends in one line, and the
-  stack trace is in the log at the level `Debug`.
+- **`Program.cs`** has three methods. `Main` reads the command line and decides what to run. `createApp` registers the services, each with one short
+  line above it. `initApp` does what comes before the first request, and adds the middleware. Which parts run is said by the flags of `StartupInfo`: a command
+  needs none of them. A helper that only the start needs is a class in `Startup/`.
+- **Start:** a failure before the first request ends in one line, `The application cannot start: ...`, and the exit code 1. The stack trace is in the log
+  at the level `Debug`. What is done once at the start belongs in `AppInitService`, unless it belongs to a project above `Services.App`.
 - **Time** comes from `TimeProvider`, so tests can move it.
 
 ## The API
@@ -174,10 +175,13 @@ The policy for `[Authorize]` follows from the enum. "Not one's own" cannot be sa
 
 `appsettings.json` is the guide for administrators: they can set everything up without any other page.
 
-- Above a section: what it is for. Above a value: `(Required)` or `(Optional)`, what it does, what it accepts, `Default:` and an example when
-  the form is not obvious.
-- A choice lists every value on a line of its own, `// - Redis: what it does and when to take it`, with `(default)` behind one of them.
-- `NOTE:` is for a condition, `WARNING:` for something that breaks or is unsafe. A value of a provider names the page of its portal.
+- Above a section: what it is for. Above a value, in one to three lines: what it does, what it accepts, and an example when the form is not obvious.
+- A choice has the line `Options:` and then every value on a line of its own, `// - Redis: what it does and when to take it`, with `(default)` behind one
+  of them.
+- `NOTE:` is for a condition, `WARNING:` for something that breaks or is unsafe. Where to find a value in the portal of a provider is in the wiki.
+- What a multi-node installation needs is said at the value: the same on every node, shared by all nodes, or one for each node.
+- The order: `ConnectionStrings`, `CacheSettings`, `FileStorage`, `HttpSettings`, `Swagger`, `Serilog`, `UseDetailedExceptions`, and then the features.
+- A relative path starts at the folder of the application, wherever it is started from.
 - Choices are names, not numbers. Secrets are empty. The class of the settings repeats the default and the unit.
 - The file has the form that an update writes: no empty lines, one value or entry in each line. Tests check this, the comments and the choices.
 
@@ -222,5 +226,5 @@ Every controller needs a login (`MapControllers().RequireAuthorization()`). Thes
 | `/hubs/{**rest}` | The same |
 | `/health/{**rest}` | The same |
 
-With a built frontend in `LetsDate/wwwroot/Frontend`, its files and its page for unknown paths are public too. `/openapi` and `/swagger` exist in
-Development only.
+With a built frontend in `LetsDate/wwwroot/Frontend`, its files and its page for unknown paths are public too. `/openapi` and `/swagger` exist
+only with `Swagger:Enabled`, which is on in Development.

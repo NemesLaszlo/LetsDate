@@ -17,9 +17,9 @@ This page says how to bring a new version of LetsDate, how to make a copy of the
 
 | | What | Where, as shipped |
 |---|---|---|
-| 1 | the database | `letsdate.db` in the data folder, and the files next to it whose names begin the same way |
-| 2 | the pictures | the folder `files` in the data folder |
-| 3 | your settings and passwords | not in the data folder. `appsettings.json`, `settings.env`, or your values and Secrets |
+| 1 | the database | `database.db` in the data folder, and the files next to it whose names begin the same way |
+| 2 | the pictures | the folder `FileStorage` in the data folder |
+| 3 | your settings and passwords | not in the data folder. `settings.env`, or your values and Secrets |
 
 The first two belong together. Best they are from the same moment, so stop LetsDate while you copy them.
 
@@ -36,33 +36,6 @@ Three rules:
 
 These commands are for LetsDate as shipped, with SQLite and the pictures in the data folder. With a database server or another file store, read
 [A database server or a cloud store](#a-database-server-or-a-cloud-store).
-
-### Windows
-
-In a PowerShell that was started as administrator. The first line makes a name with the date of today:
-
-```powershell
-$backup = "D:\Backup\LetsDate-$(Get-Date -Format yyyy-MM-dd)"
-New-Item -ItemType Directory $backup
-Stop-Service LetsDate
-Copy-Item -Recurse 'C:\ProgramData\LetsDate' "$backup\data"
-Copy-Item 'C:\Program Files\LetsDate\appsettings.json' $backup
-Start-Service LetsDate
-```
-
-Check who can read the folder `D:\Backup`. The copy does not have the narrow rights of the original.
-
-### Linux
-
-```bash
-sudo systemctl stop letsdate
-sudo tar -czf letsdate-backup.tar.gz -C / var/lib/letsdate opt/letsdate/appsettings.json
-sudo chmod 600 letsdate-backup.tar.gz
-sudo systemctl start letsdate
-```
-
-`tar` packs everything into one file, here in the folder in which you are. It also keeps the owners of the files. `chmod 600` makes sure that only
-root can read it.
 
 ### Docker
 
@@ -116,7 +89,7 @@ volume:
    kubectl wait --for=delete pod --selector app.kubernetes.io/instance=letsdate --namespace letsdate --timeout=60s
    kubectl apply --filename backup-pod.yaml --namespace letsdate
    kubectl wait --for=condition=Ready pod/letsdate-backup --namespace letsdate
-   kubectl exec letsdate-backup --namespace letsdate -- sh -c 'cd /data && tar -czf - letsdate.db* files' > letsdate-data.tar.gz
+   kubectl exec letsdate-backup --namespace letsdate -- sh -c 'cd /data && tar -czf - database.db* FileStorage' > letsdate-data.tar.gz
    ```
 
 3. Remove the pod and start LetsDate again:
@@ -146,8 +119,6 @@ Keep `my-values.yaml` with it, and the passwords from your Secrets in the place 
 
    | Way | Commands |
    |---|---|
-   | Windows | `./publish.ps1` in the folder `Backend\package`, copy the new folder to the server, and run `./service.ps1 install` there as administrator |
-   | Linux | `bash publish.sh linux-x64` in the folder `Backend/package`, copy the new folder to the server, and run `sudo bash service.sh install` there |
    | Docker | `bash run.sh` or `./run.ps1` in the folder `Docker` |
    | Kubernetes | build the image with a new tag, push it, write the tag into `my-values.yaml`, and run `helm upgrade letsdate ./letsdate --namespace letsdate --values my-values.yaml` in the folder `Docker/helm` |
 
@@ -156,8 +127,7 @@ Keep `my-values.yaml` with it, and the passwords from your Secrets in the place 
 LetsDate is away while the new version starts. This usually takes seconds, and longer when a large database has to be changed. Nobody has to sign in
 again.
 
-Your settings stay. On Windows and Linux, new settings are added to `appsettings.json` with their explanation, and before that LetsDate keeps a copy
-of the file next to it, `appsettings.json.backup.` with the date.
+Your settings stay. New ones have their defaults, and `Backend/LetsDate/appsettings.json` explains them.
 
 ## Go back to a backup
 
@@ -176,31 +146,6 @@ Do not start the old program with the new database, and do not start the new pro
 the last command below, the one that starts LetsDate, and install the old version instead. That starts it. For the next update after that, go back to
 the newest code first: `git checkout main`.
 
-### Back on Windows
-
-```powershell
-$backup = 'D:\Backup\LetsDate-2026-12-28'
-Stop-Service LetsDate
-Remove-Item -Recurse 'C:\ProgramData\LetsDate\*'
-Copy-Item -Recurse "$backup\data\*" 'C:\ProgramData\LetsDate'
-Copy-Item "$backup\appsettings.json" 'C:\Program Files\LetsDate'
-Start-Service LetsDate
-```
-
-On a new computer, install LetsDate first and then run these lines.
-
-### Back on Linux
-
-```bash
-sudo systemctl stop letsdate
-sudo find /var/lib/letsdate -mindepth 1 -delete
-sudo tar -xzf letsdate-backup.tar.gz -C /
-sudo systemctl start letsdate
-```
-
-On a new computer, install LetsDate first. If the user `letsdate` has another number there, give the files to it before the start:
-`sudo chown -R letsdate:letsdate /var/lib/letsdate`.
-
 ### Back with Docker
 
 In the folder `Docker`, with `letsdate-data.tar.gz` in it. The second line builds the image, and makes the volume if this is a new computer:
@@ -217,7 +162,7 @@ docker compose up --detach
 Stop LetsDate and start the pod as under [Kubernetes](#kubernetes), without the last line that packs the data. Then:
 
 ```bash
-kubectl exec letsdate-backup --namespace letsdate -- sh -c 'rm -rf /data/letsdate.db* /data/files'
+kubectl exec letsdate-backup --namespace letsdate -- sh -c 'rm -rf /data/database.db* /data/FileStorage'
 kubectl exec -i letsdate-backup --namespace letsdate -- tar -xzf - -C /data < letsdate-data.tar.gz
 ```
 
@@ -226,47 +171,41 @@ Remove the pod and start LetsDate again, as in the last step there. If you go ba
 
 ### Check it
 
-Sign in, and look at something that you know was there: a photo, or the last message of a chat. The folder `files` has to belong to the same backup as
+Sign in, and look at something that you know was there: a photo, or the last message of a chat. The folder `FileStorage` has to belong to the same backup as
 the database, otherwise pictures are missing.
 
 ## Move to another computer or another way
 
-The data is the same everywhere, so a backup from Windows also works with Docker.
+The data is the same everywhere, so a backup from Docker also works on Kubernetes.
 
 1. Make a backup, and leave the old LetsDate switched off. Two of them with the same data would go different ways from then on.
 2. Install LetsDate in the new place. Do not create an administrator, because yours is in the backup.
-3. Stop the new one, and put `letsdate.db` and the folder `files` into its data folder. [Where everything is](Install.md#where-everything-is) names it
+3. Stop the new one, and put `database.db` and the folder `FileStorage` into its data folder. [Where everything is](Install.md#where-everything-is) names it
    for each way. The commands under [Go back to a backup](#go-back-to-a-backup) do this.
-4. Bring your settings over by hand. In `appsettings.json` and in environment variables they have the same names, see [Settings](Install.md#settings).
-   Do not take over `DataFolder` and `HttpSettings:Urls`.
+4. Bring your settings over by hand. They have the same names everywhere, see [Settings](Settings.md).
 5. Start it, and look whether everything is there. Then let the name of your address lead to the new computer.
 
-For the backup of another way, pack the file in the form that the commands expect: `letsdate.db` and `files` at the top of `letsdate-data.tar.gz`,
+For the backup of another way, pack the file in the form that the commands expect: `database.db` and `FileStorage` at the top of `letsdate-data.tar.gz`,
 without a folder around them.
 
 To move from SQLite to a database server, see [Move to another database](Command-Line.md#move-to-another-database).
 
 ## When something goes wrong
 
-| What you see | What to do |
-|---|---|
-| After an update, the installation stops with `LetsDate cannot start` | the reason is above this line. Correct it and run the same command again. The old version is replaced already, so if you cannot correct it, [go back](#go-back-to-a-backup) |
-| `Backend/submodules/CommonLibraries is empty.`, or the build names missing types | `git submodule update --init` was left out |
-| `unable to open database file` after going back | the account of LetsDate may not read the files. Run `install` again on Windows, or the `chown` above on Linux |
-| `database disk image is malformed` | the copy was made while LetsDate was running, or an old file with the ending `-wal` was left next to it. Take the backup again, into an empty folder |
-| The form for the first administrator shows up after going back | LetsDate has an empty database. Stop it, and check whether `letsdate.db` is directly in the data folder |
+If LetsDate does not start after an update, the reason is in the log. Correct it and run the same command again. The old version is replaced already, so
+if you cannot correct it, [go back](#go-back-to-a-backup).
+
+[Troubleshooting](Troubleshooting.md#after-an-update-or-a-restore) says what else can happen after an update or after going back.
 
 ## In detail
 
 ### The database is updated by itself
 
-A new version brings the tables to its own form before it answers the first request. With several servers and a database server, one does it and the
-others wait. On Windows the script does it before the service starts, everywhere else LetsDate does it at its start:
+A new version brings the tables to its own form before it answers the first request. With several nodes and a database server, one does it and the
+[others wait](Several-Servers.md#database):
 
 | Way | How long it may take |
 |---|---|
-| Windows | as long as it needs |
-| Linux | 30 minutes, `TimeoutStartSec` in the service |
 | Docker | the script waits 5 minutes and then says that LetsDate does not answer. The update goes on, and `docker compose logs --follow` shows it |
 | Kubernetes | 10 minutes, the value `startSeconds` |
 
@@ -274,7 +213,7 @@ Raise the value before the update of a very large database, and do not stop Lets
 
 ### The files next to the database
 
-SQLite writes new entries into a file `letsdate.db-wal` first and moves them into the database later. A third file, `letsdate.db-shm`, belongs to it.
+SQLite writes new entries into a file `database.db-wal` first and moves them into the database later. A third file, `database.db-shm`, belongs to it.
 After a normal stop, both are usually gone. If they are there, they belong to the copy. A database file with the `-wal` file of another moment can be
 damaged, so empty the folder before you bring a backup back.
 
@@ -294,7 +233,7 @@ file, which does no harm. The other way around, the database would name a file t
 | What | When you have it |
 |---|---|
 | the certificate for the keys of the login, `LoginSettings:KeyCertificate` | without it, everybody has to sign in again after going back |
-| your own files next to the program, such as certificates | they are not in the data folder |
+| your own files, such as certificates | they are not in the data folder |
 | the settings of your proxy | they are not part of LetsDate |
 
 ### Several servers

@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using CommonLibraries;
 using LetsDate.Common.Services.Transactions;
-using LetsDate.Database;
+using LetsDate.Common.Settings;
 using LetsDate.Database.Services;
 using LetsDate.Services.Members.Models.Likes.DTOs;
 using LetsDate.Services.Members.Services.Notifications;
@@ -15,7 +15,7 @@ namespace LetsDate.Tests.Members;
 
 /// <summary>Who likes whom, who is told about it, and what nobody finds out.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
-public sealed class LikeTests(DbType type)
+public sealed class LikeTests(InternalDbType type)
 {
     private const int Races = 100;
 

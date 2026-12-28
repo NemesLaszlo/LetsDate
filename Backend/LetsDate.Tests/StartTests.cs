@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using LetsDate.Database;
+using LetsDate.Startup;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
@@ -29,8 +30,8 @@ public class StartTests
         Assert.That(ready.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await ready.Content.ReadAsStringAsync(), Is.EqualTo(
             """{"status":"Healthy","checks":{"database":"Healthy","cache":"Healthy","files":"Healthy"}}"""));
-        Assert.That(File.Exists(data.PathOf("letsdate.db")));
-        Assert.That(Directory.GetFileSystemEntries(data.PathOf("files")), Is.Empty, "the write check leaves nothing");
+        Assert.That(File.Exists(data.PathOf("database.db")));
+        Assert.That(Directory.GetFileSystemEntries(data.PathOf("FileStorage")), Is.Empty, "the write check leaves nothing");
     }
 
     [Test]
@@ -50,7 +51,7 @@ public class StartTests
         using var data = new TempFolder();
         await using var app = new TestApp(data.Path);
         var client = app.CreateClient();
-        Directory.Delete(data.PathOf("files"));
+        Directory.Delete(data.PathOf("FileStorage"));
         var ready = await client.GetAsync("/health/ready");
         Assert.That(ready.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await ready.Content.ReadAsStringAsync(), Is.EqualTo(
@@ -163,6 +164,14 @@ public class StartTests
     }
 
     [Test]
+    public async Task Details_of_an_exception_are_sent_only_when_it_is_switched_on()
+    {
+        await using var app = new TestApp(("UseDetailedExceptions", "true")) { AddServices = TestController.Add };
+        var text = await (await app.CreateClient().GetAsync("/api/test/broken")).Content.ReadAsStringAsync();
+        Assert.That(text, Does.Contain("\"details\":[\"InvalidOperationException: "));
+    }
+
+    [Test]
     public async Task An_endpoint_without_an_attribute_is_closed()
     {
         await using var app = new TestApp { AddServices = withLogin };
@@ -207,16 +216,15 @@ public class StartTests
     }
 
     [Test]
-    public async Task Addresses_that_do_not_count_are_named_in_a_warning()
+    public async Task The_ports_of_the_container_image_cause_no_warning()
     {
         var log = new ConcurrentQueue<string>();
-        await using var app = new TestApp(("HttpSettings:Urls:0", "http://127.0.0.1:0"), ("urls", "http://127.0.0.1:1"), ("http_ports", "8080"))
+        await using var app = new TestApp(("HttpSettings:Urls:0", "http://127.0.0.1:0"), ("http_ports", "8080"))
         {
             AddServices = withLog(log)
         };
         app.UseKestrel();
         app.CreateClient();
-        Assert.That(log.Where(line => line.Contains("http://127.0.0.1:1 ")), Has.One.Contains("are not used, because HttpSettings:Urls is set"));
         Assert.That(log, Has.None.Contains("HTTP_PORTS"), "every image of Microsoft sets it");
     }
 
@@ -261,10 +269,10 @@ public class StartTests
     }
 
     [Test]
-    public async Task The_description_of_the_API_is_there_in_development_only()
+    public async Task The_description_of_the_API_is_there_only_when_it_is_switched_on()
     {
-        await using var development = new TestApp { Environment = "Development" };
-        var client = development.CreateClient();
+        await using var described = new TestApp(("Swagger:Enabled", "true"));
+        var client = described.CreateClient();
         var document = JsonNode.Parse(await client.GetStringAsync("/openapi/v1.json"))!;
         var operation = document["paths"]!["/api/app"]!["get"]!;
         Assert.That(operation["operationId"]!.GetValue<string>(), Is.EqualTo("App_GetInfo"));
@@ -273,44 +281,46 @@ public class StartTests
         Assert.That(error["properties"]!.AsObject().Select(p => p.Key), Is.EquivalentTo(new[] { "requestId", "error", "message", "details" }));
         Assert.That(await client.GetStringAsync("/swagger/index.html"), Does.Contain("swagger-ui"));
 
-        await using var production = new TestApp();
-        Assert.That((await production.CreateClient().GetAsync("/openapi/v1.json")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That((await production.CreateClient().GetAsync("/swagger/index.html")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        await using var shipped = new TestApp();
+        Assert.That((await shipped.CreateClient().GetAsync("/openapi/v1.json")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await shipped.CreateClient().GetAsync("/swagger/index.html")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
     public async Task Contradictory_settings_refuse_the_start_with_a_sentence() =>
-        Assert.That(await failAsync(null, "--CacheSettings:Type=SqlServer", "--DatabaseSettings:Type=Postgres"), Is.EqualTo(new[]
+        Assert.That(await failAsync(null, "--CacheSettings:Type=SqlServer", "--ConnectionStrings:InternalDbType=Postgres"), Is.EqualTo(new[]
         {
-            "The application cannot start: DatabaseSettings:Type is \"Postgres\", but DatabaseSettings:ConnectionString is empty.",
+            "The application cannot start: ConnectionStrings:InternalDbType is \"Postgres\", but ConnectionStrings:InternalDb still names a file of SQLite.",
             "The application cannot start: CacheSettings:Type is \"SqlServer\", but it has to be one of InMemory, Redis."
         }));
 
     [Test]
     public async Task A_broken_settings_file_is_one_line()
     {
-        var lines = await failAsync("{ \"DataFolder\": ");
+        var lines = await failAsync("{ \"Swagger\": ");
         Assert.That(lines, Has.Length.EqualTo(1), string.Join("\n", lines));
-        Assert.That(lines[0], Does.StartWith("The application cannot start (settings): ").And.Contain("appsettings.json").And.Contain("LineNumber: 0"));
+        Assert.That(lines[0], Does.StartWith("The application cannot start: ").And.Contain("appsettings.json").And.Contain("LineNumber: 0"));
     }
 
-    [TestCase("services", "Loud", "Serilog:MinimumLevel:Default=Loud")]
-    [TestCase("file store", "appsettings.json", "FileStorage:Physical:Folder=../appsettings.json")]
-    [TestCase("database", "unable to open database file", "DatabaseSettings:ConnectionString=Data Source=missing/x.db")]
-    [TestCase("database", "127.0.0.1:1", "DatabaseSettings:Type=Postgres", "DatabaseSettings:ConnectionString=Host=127.0.0.1;Port=1;Password=hidden")]
-    [TestCase("database", "MySQL", "DatabaseSettings:Type=MySql", "DatabaseSettings:ConnectionString=Server=127.0.0.1;Port=1;Password=hidden")]
-    public async Task A_failure_at_the_start_is_one_line_with_its_step(string step, string reason, params string[] settings)
+    [TestCase("Loud", "Serilog:MinimumLevel:Default=Loud")]
+    [TestCase("appsettings.json", "FileStorage:Physical:RootPath=appsettings.json")]
+    [TestCase("unable to open database file", "ConnectionStrings:InternalDb=Data Source=missing/x.db")]
+    [TestCase("127.0.0.1:1", "ConnectionStrings:InternalDbType=Postgres", "ConnectionStrings:InternalDb=Host=127.0.0.1;Port=1;Password=hidden")]
+    [TestCase("MySQL", "ConnectionStrings:InternalDbType=MySql", "ConnectionStrings:InternalDb=Server=127.0.0.1;Port=1;Password=hidden")]
+    public async Task A_failure_at_the_start_is_one_line(string reason, params string[] settings)
     {
         var lines = await failAsync(null, [.. settings.Select(setting => $"--{setting}")]);
         Assert.That(lines, Has.Length.EqualTo(1), string.Join("\n", lines));
-        Assert.That(lines[0], Does.Contain($"The application cannot start ({step}): ").And.Contain(reason).And.Not.Contain("hidden"));
+        Assert.That(lines[0], Does.Contain("The application cannot start: ").And.Contain(reason).And.Not.Contain("hidden"));
     }
 
     [Test]
-    public async Task A_job_that_cannot_be_created_is_named()
+    public void A_job_that_cannot_be_created_is_named()
     {
         var log = new ConcurrentQueue<string>();
-        await using var app = new TestApp
+        using var folder = new TempFolder();
+        // Program has disposed the application when its start failed, and the host cannot be stopped a second time.
+        var app = new TestApp(folder.Path)
         {
             AddServices = services =>
             {
@@ -319,7 +329,7 @@ public class StartTests
             }
         };
         Assert.That(() => app.CreateClient(), Throws.Exception);
-        Assert.That(log, Has.One.EqualTo("The application cannot start (jobs): This job has no settings."));
+        Assert.That(log, Has.One.EqualTo("The application cannot start: This job has no settings."));
     }
 
     [Test]
@@ -329,7 +339,23 @@ public class StartTests
         other.Start();
         var lines = await failAsync(null, $"--HttpSettings:Urls:0=http://{other.LocalEndpoint}");
         Assert.That(lines, Has.Length.EqualTo(1), string.Join("\n", lines));
-        Assert.That(lines[0], Does.Contain("The application cannot start (addresses): ").And.Contain($"{other.LocalEndpoint}"));
+        Assert.That(lines[0], Does.Contain("The application cannot start: ").And.Contain($"{other.LocalEndpoint}"));
+    }
+
+    [TestCase(3)]
+    [TestCase(1, "ConnectionStrings:InternalDbType=Postgres", "CacheSettings:Type=redis")]
+    [TestCase(0, "ConnectionStrings:InternalDbType=Postgres", "CacheSettings:Type=Redis", "FileStorage:Type=Minio")]
+    public void Settings_that_a_second_node_cannot_work_with_are_named(int count, params string[] settings)
+    {
+        var log = new ConcurrentQueue<string>();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(settings.Select(setting => setting.Split('=')).Select(s => KeyValuePair.Create(s[0], (string?)s[1]))).Build();
+        MultiNodeAdvice.Log(config, new ListLoggerFactory(log), isKubernetes: true);
+        Assert.That(log, Has.Count.EqualTo(count).And.All.Contains("node"));
+
+        log.Clear();
+        MultiNodeAdvice.Log(config, new ListLoggerFactory(log), isKubernetes: false);
+        Assert.That(log, Has.Count.EqualTo(Math.Min(count, 1)).And.All.StartsWith("Before you add a second node"));
     }
 
     [Test]
@@ -360,7 +386,7 @@ public class StartTests
         using var folder = new TempFolder();
         var migrate = await runAsync(folder, "database", "migrations", "migrate");
         Assert.That(migrate.ExitCode, Is.Zero, migrate.Output);
-        Assert.That(File.Exists(folder.PathOf("data/letsdate.db")));
+        Assert.That(File.Exists(folder.PathOf("database.db")));
         var list = await runAsync(folder, "database", "migrations", "list");
         Assert.That(list.Output, Does.Contain("applied: yes").And.Not.Contain("applied: no"));
     }

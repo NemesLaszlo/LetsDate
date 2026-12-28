@@ -3,7 +3,6 @@ using CommonLibraries;
 using LetsDate.Common;
 using LetsDate.Common.Services.Transactions;
 using LetsDate.Common.Settings;
-using LetsDate.Database;
 using LetsDate.Services.Chat.Hubs;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Members.DTOs;
@@ -16,7 +15,7 @@ namespace LetsDate.Tests.Members;
 
 /// <summary>What members do with their own profile, from the registration on.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
-public sealed class OwnProfileTests(DbType type)
+public sealed class OwnProfileTests(InternalDbType type)
 {
     private TwoServers _servers = null!;
 

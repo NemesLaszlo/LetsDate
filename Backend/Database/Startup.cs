@@ -1,108 +1,121 @@
-using CommonLibraries;
 using LetsDate.Common;
 using LetsDate.Common.Services.Accounts;
 using LetsDate.Common.Services.Transactions;
+using LetsDate.Common.Settings;
 using LetsDate.Database.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace LetsDate.Database;
 
-public static class Startup
+public static class StartupExtensions
 {
-    private const string Section = "DatabaseSettings";
-    private const string TypeSetting = $"{Section}:Type";
-    private const string ConnectionSetting = $"{Section}:ConnectionString";
+    private const string Section = "ConnectionStrings";
+    private const string TypeSetting = $"{Section}:InternalDbType";
+    private const string ConnectionSetting = $"{Section}:InternalDb";
     private const string SchemaSetting = $"{Section}:Schema";
+    private const string MySqlVersionSetting = $"{Section}:MySqlServerVersion";
 
     /// <summary>
-    /// Registers <see cref="AppDb"/> for the engine in the section <c>DatabaseSettings</c>, the query of the accounts, and the transactions that
-    /// several features share.
+    /// Registers <see cref="AppDb"/> for the database in the section <c>ConnectionStrings</c>, the query of the accounts, and the
+    /// transactions that several features share.
     /// </summary>
-    public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration configuration, DataFolder data)
+    /// <returns>Which database it is.</returns>
+    public static DatabaseInfo AddDatabase(this IServiceCollection services, IConfiguration config)
     {
-        var type = configuration.ReadChoice<DbType>(TypeSetting, []);
-        var connectionString = configuration[ConnectionSetting] ?? "";
-        if (type == DbType.Sqlite)
-            connectionString = inDataFolder(connectionString, data);
-        var database = new DatabaseConnection(type, connectionString, configuration[SchemaSetting] is { Length: > 0 } schema ? schema : null);
-        services.AddSingleton(database).AddSingleton(data)
-            .AddScoped<IAccountQuery, AccountQuery>().AddScoped<ITransactionService, TransactionService>();
-        return type switch
+        var database = readConnection(config);
+        services.AddSingleton(database);
+        services.AddScoped<IAccountQuery, AccountQuery>();
+        services.AddScoped<ITransactionService, TransactionService>();
+
+        switch (database.Type)
         {
-            DbType.Sqlite => services.AddDbContext<AppDb, SqliteDb>(configure),
-            DbType.Postgres => services.AddDbContext<AppDb, PostgresDb>(configure),
-            DbType.SqlServer => services.AddDbContext<AppDb, SqlServerDb>(configure),
-            DbType.MySql => services.AddDbContext<AppDb, MySqlDb>(configure),
-            _ => throw new ArgumentOutOfRangeException(nameof(configuration), type, null)
-        };
-
-        void configure(DbContextOptionsBuilder options) => AppDbFactory.Configure(options, database);
-    }
-
-    // SQLite would start a relative path at the folder in which the application was started, and make a new, empty database there.
-    private static string inDataFolder(string connectionString, DataFolder data)
-    {
-        var parts = new SqliteConnectionStringBuilder(connectionString);
-        if (parts.DataSource.Length == 0)
-            parts.DataSource = "letsdate.db";
-        // These are no paths: a database in memory, an address, and a folder that the program names.
-        var isPath = parts.Mode != SqliteOpenMode.Memory && parts.DataSource != ":memory:" && !parts.DataSource.StartsWith('|')
-            && !parts.DataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
-        if (isPath)
-            parts.DataSource = Path.GetFullPath(parts.DataSource, data.Path);
-        return parts.ConnectionString;
+            case InternalDbType.Sqlite:
+                services.AddDbContext<AppDb, SqliteDb>(options => AppDbFactory.Configure(options, database));
+                break;
+            case InternalDbType.MsSql:
+                services.AddDbContext<AppDb, SqlServerDb>(options => AppDbFactory.Configure(options, database));
+                break;
+            case InternalDbType.Postgres:
+                services.AddDbContext<AppDb, PostgresDb>(options => AppDbFactory.Configure(options, database));
+                break;
+            case InternalDbType.MySql:
+                services.AddDbContext<AppDb, MySqlDb>(options => AppDbFactory.Configure(options, database));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(config), database.Type, null);
+        }
+        return describe(database);
     }
 
     /// <summary>What is wrong with the settings, one sentence each.</summary>
-    public static IEnumerable<string> CheckDatabaseSettings(IConfiguration configuration)
+    public static IEnumerable<string> CheckDatabaseSettings(IConfiguration config)
     {
         var problems = new List<string>();
-        var type = configuration.ReadChoice<DbType>(TypeSetting, problems);
+        config.ReadChoice<InternalDbType>(TypeSetting, problems);
         if (problems.Count > 0)
             return problems;
-        var because = $"{TypeSetting} is \"{type}\"";
-        if (type != DbType.Sqlite)
-            problems.Require(because, (ConnectionSetting, configuration[ConnectionSetting]));
-        if (type is DbType.Sqlite or DbType.MySql && !string.IsNullOrEmpty(configuration[SchemaSetting]))
+
+        var database = readConnection(config);
+        var because = $"{TypeSetting} is \"{database.Type}\"";
+        if (database.Type != InternalDbType.Sqlite)
+        {
+            problems.Require(because, (ConnectionSetting, database.ConnectionString));
+            if (isSqliteFile(database.ConnectionString))
+                problems.Add($"{because}, but {ConnectionSetting} still names a file of SQLite.");
+        }
+        if (database.Type is InternalDbType.Sqlite or InternalDbType.MySql && database.Schema != null)
             problems.Add($"{because}, which has no schemas, but {SchemaSetting} is set.");
-        if (problems.Count > 0 || string.IsNullOrEmpty(configuration[ConnectionSetting]))
+        if (database.MySqlServerVersion != null && !Version.TryParse(database.MySqlServerVersion, out _))
+            problems.Add($"{MySqlVersionSetting} has to be a version, such as 8.4.0.");
+        if (problems.Count > 0)
             return problems;
-        // Reads the connection string, and connects to nothing. A connection string of another engine fails here.
+
+        // This reads the connection string and connects to nothing. A connection string for another kind of database fails here.
         try
         {
-            using var db = AppDbFactory.Create(new(type, configuration[ConnectionSetting]!, null));
-            db.Database.GetDbConnection();
+            describe(database);
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException)
         {
-            // Its message names the unknown word, never a value.
+            // The message names the unknown word, never a value.
             problems.Add($"{because}, but {ConnectionSetting} cannot be read: {ex.Message}");
         }
         return problems;
     }
 
-    /// <summary>Creates the data folder for a SQLite database: SQLite creates its file, but no folder.</summary>
-    public static void PrepareDatabaseFolder(this IServiceProvider services)
+    private static DatabaseConnection readConnection(IConfiguration config)
     {
-        if (services.GetRequiredService<DatabaseConnection>().Type == DbType.Sqlite)
-            Directory.CreateDirectory(services.GetRequiredService<DataFolder>().Path);
+        var type = config.ReadChoice<InternalDbType>(TypeSetting, []);
+        var connectionString = config[ConnectionSetting] ?? "";
+        if (type == InternalDbType.Sqlite && connectionString.Length == 0)
+            connectionString = "Data Source=database.db";
+        return new(type, connectionString, valueOf(SchemaSetting), valueOf(MySqlVersionSetting));
+
+        string? valueOf(string setting) => string.IsNullOrEmpty(config[setting]) ? null : config[setting];
     }
 
-    /// <summary>Creates or updates the database. When several servers start together, one does it and the others wait.</summary>
-    public static async Task MigrateDatabaseAsync(this IServiceProvider services, ILogger log)
+    private static DatabaseInfo describe(DatabaseConnection database)
     {
-        services.PrepareDatabaseFolder();
-        await using var scope = services.CreateAsyncScope();
-        var database = scope.ServiceProvider.GetRequiredService<AppDb>().Database;
-        // Fails when the server is away or refuses the login; a missing database is fine. The lock would log a warning with a stack
-        // trace first, and then go on to the same failure. Entity Framework repeats a refused login at SQL Server for about a minute.
-        await database.GetService<IRelationalDatabaseCreator>().ExistsAsync();
-        await database.MigrateWithLockAsync(log);
+        using var db = AppDbFactory.Create(database);
+        var connection = db.Database.GetDbConnection();
+        // SQLite has one database in a file and calls it "main".
+        var name = database.Type == InternalDbType.Sqlite ? "" : connection.Database;
+        return new(database.Type, connection.DataSource, name);
+    }
+
+    // The settings ship with a file of SQLite. SQL Server would take its name for the name of a server, and look for that a long time.
+    private static bool isSqliteFile(string connectionString)
+    {
+        try
+        {
+            return new SqliteConnectionStringBuilder(connectionString).DataSource.Length > 0;
+        }
+        catch (ArgumentException) // it has words that SQLite does not know, such as a server or a user
+        {
+            return false;
+        }
     }
 }

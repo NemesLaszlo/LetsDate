@@ -1,4 +1,5 @@
 using CommonLibraries.AspNetCore.HostedJobs;
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Services.App.Settings;
 using LetsDate.Tests.Infrastructure;
@@ -14,7 +15,7 @@ public sealed class JobRunTests : IDisposable
     private readonly TempFolder _folder = new();
     private readonly TestClock _clock = new(new(2026, 3, 28, 2, 0, 0, TimeSpan.Zero));
 
-    private DatabaseConnection Database => new(DbType.Sqlite, $"Data Source={_folder.PathOf("test.db")}", null);
+    private DatabaseConnection Database => new(InternalDbType.Sqlite, $"Data Source={_folder.PathOf("test.db")}", null);
 
     [SetUp]
     public async Task Migrate()
@@ -86,7 +87,7 @@ public sealed class JobRunTests : IDisposable
 
     [Test]
     public void An_error_of_the_database_is_not_taken_for_a_lost_claim() =>
-        Assert.That(() => TestDatabase.JobRunsOf(new(DbType.Sqlite, $"Data Source={_folder.PathOf("empty.db")}", null), _clock)
+        Assert.That(() => TestDatabase.JobRunsOf(new(InternalDbType.Sqlite, $"Data Source={_folder.PathOf("empty.db")}", null), _clock)
             .TryClaimAsync("job", TimeSpan.FromHours(1), CancellationToken.None), Throws.Exception);
 
     private static List<string> find(params (string Name, string? Value)[] schedule)

@@ -138,12 +138,12 @@ the cluster, that lets only the ingress controller reach LetsDate.
 ## Change a setting
 
 Change `my-values.yaml` and run `helm upgrade` as above. LetsDate starts again with the new values. The most common ones have a name of their own in
-the chart, and all others go under `settings`, with the names of [`appsettings.json`](../Backend/LetsDate/appsettings.json):
+the chart, and all others go under `settings`, with the names from [Settings](Settings.md):
 
 ```yaml
 mail:
   host: smtp.example.com
-  senderAddress: no-reply@example.com
+  fromEmail: no-reply@example.com
 settings:
   Serilog:
     MinimumLevel:
@@ -156,8 +156,8 @@ settings:
 1. Write them into a file `secrets.env`, one in each line:
 
    ```
-   EmailSettings__User=letsdate
-   EmailSettings__Password=...
+   EmailSettings__SmtpUser=letsdate
+   EmailSettings__SmtpPassword=...
    ```
 
 2. Make the Secret, and delete the file:
@@ -197,31 +197,17 @@ kubectl delete pvc letsdate-data --namespace letsdate
 
 ## When something goes wrong
 
-These two say why LetsDate does not start. The sentences of LetsDate itself are on [When it does not start](Install.md#when-it-does-not-start):
+If Helm says `The chart refuses these values:`, nothing was changed. Below it is a line for each problem, with what to set instead.
+
+If a pod does not start, these two say why. The first one is about Kubernetes, the second about LetsDate:
 
 ```bash
 kubectl describe pods --selector app.kubernetes.io/instance=letsdate --namespace letsdate
 kubectl logs deployment/letsdate --namespace letsdate
 ```
 
-| What you see | What to do |
-|---|---|
-| `The chart refuses these values:` | nothing was changed. Below it is a line for each problem, with what to set instead |
-| `ErrImageNeverPull` | the image is not in the cluster. Load it as [above](#bring-the-image-into-the-cluster), or write your registry into `image.repository` |
-| `ImagePullBackOff` | the cluster cannot get the image from the registry: a wrong name or tag, or a missing login, see `image.pullSecrets` |
-| the pod stays `Pending` | often there is no storage for the volume. `kubectl get storageclass` shows what the cluster has. The value is `data.storageClass` |
-| after an update, the old version still runs | the tag was the same as before |
-| the chat connects again and again | the lines for your controller are missing, or with several servers the sticky sessions |
-
-Some of the lines behind `The chart refuses these values:`
-
-| The line begins with | Why |
-|---|---|
-| `replicas is 2, but database.type is Sqlite` | only one server can use this file |
-| `ingress.enabled is true, but publicUrl is empty` | LetsDate has to know its address |
-| `ingress.enabled is true, but trustedProxies is empty` | all visitors would look like one, and wrong passwords of one would lock out the others |
-| `mail.host is set, but publicUrl is empty` | the links in the mails begin with it |
-| `DatabaseSettings__ConnectionString is a secret` | it belongs into a Secret |
+[Troubleshooting](Troubleshooting.md#kubernetes) has the usual words of Kubernetes and of the chart, and
+[those of LetsDate itself](Troubleshooting.md#the-application-does-not-start).
 
 ## In detail
 
@@ -242,7 +228,7 @@ They are called like the installation, the first `letsdate` in `helm install`.
 | Value | Default | Description |
 |---|---|---|
 | `replicas` | `1` | the number of servers |
-| `database.type` | `Sqlite` | `Sqlite`, `Postgres`, `SqlServer` or `MySql`. The last three need `DatabaseSettings__ConnectionString` in a Secret |
+| `database.type` | `Sqlite` | `Sqlite`, `MsSql`, `Postgres` or `MySql`. The last three need `ConnectionStrings__InternalDb` in a Secret |
 | `cache.type` | `InMemory` | `InMemory` or `Redis` |
 | `files.type` | `Physical` | where the pictures are. `Physical` is the volume |
 | `data.size` | `10Gi` | the size of the volume. It can grow later if the storage allows it, and never shrink |
@@ -255,9 +241,12 @@ They are called like the installation, the first `letsdate` in `helm install`.
 
 ### Several servers
 
-They need a database server, Redis and a file store that all of them reach. The chart refuses values that do not fit together. It cannot see whether
-your ingress controller has sticky sessions, so check that yourself. [Several servers](Several-Servers.md) explains why, and `values.yaml` has the
-lines under `service.annotations` and `ingress.annotations`.
+They need a database server, Redis and a file storage that all of them reach. The chart refuses values that do not fit together, and
+[Several servers](Several-Servers.md#kubernetes) lists its reasons. It cannot see whether your ingress controller has sticky sessions, so check that
+yourself. `values.yaml` has the lines under `service.annotations` and `ingress.annotations`.
+
+With one pod and the values as shipped, the log has three warnings about a second node, such as
+`CacheSettings:Type InMemory supports a single node only`. They are for the day on which you raise `replicas`.
 
 ### What happens at a change
 

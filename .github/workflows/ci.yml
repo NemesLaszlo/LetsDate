@@ -84,7 +84,7 @@ jobs:
             curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors http://localhost:5100/health/ready
             kill "$pid" && wait "$pid"
           done
-          test -f "$RUNNER_TEMP/app/data/letsdate.db"
+          test -f "$RUNNER_TEMP/app/database.db"
           test -z "$(ls -A .)"
           # A backup means that the shipped settings do not have the form that an update writes.
           test -z "$(find "$RUNNER_TEMP/app" -name '*.backup.*')"
@@ -106,11 +106,11 @@ jobs:
             tests: Name~Postgres|Name~MySql
           - name: SQL Server
             servers: sqlserver
-            tests: Name~SqlServer
+            tests: Name~MsSql
           # All the other tests, so none is left out. A new one that needs a server of another group fails here, and then gets its place.
           - name: Redis, file stores and mail
             servers: redis minio azurite smtp4dev
-            tests: Name!~Postgres&Name!~MySql&Name!~SqlServer
+            tests: Name!~Postgres&Name!~MySql&Name!~MsSql
     env:
       LETSDATE_LIVE_TESTS: 1
     steps:
@@ -264,58 +264,6 @@ jobs:
           docker run --rm --network none --volume "$RUNNER_TEMP/objects:/objects:ro" --volume "$RUNNER_TEMP/rules:/rules:ro"
           ghcr.io/yannh/kubeconform:v0.8.0
           -strict -summary -schema-location /rules -kubernetes-version ${{ matrix.kubernetes }} /objects
-
-  service-linux:
-    name: Service on Linux
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: Backend/package
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: Backend/global.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: Frontend/package-lock.json
-      - run: bash publish.sh linux-x64
-      - run: sudo bash test.sh publish/linux-x64
-
-  service-windows:
-    name: Service on Windows (${{ matrix.shell }})
-    runs-on: windows-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        # Windows PowerShell 5.1, the only one that a new Windows Server has, and PowerShell 7. The runner is an administrator in both.
-        shell: [powershell, pwsh]
-    defaults:
-      run:
-        shell: ${{ matrix.shell }}
-        working-directory: Backend/package
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: Backend/global.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: Frontend/package-lock.json
-      - run: ./publish.ps1 win-x64
-      - run: ./test.ps1 publish/win-x64
 
   dependencies:
     name: Dependency review

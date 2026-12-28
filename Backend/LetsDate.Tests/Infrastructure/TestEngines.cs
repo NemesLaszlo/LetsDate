@@ -1,4 +1,4 @@
-using LetsDate.Database;
+using LetsDate.Common.Settings;
 using NUnit.Framework.Internal;
 
 namespace LetsDate.Tests.Infrastructure;
@@ -9,10 +9,10 @@ namespace LetsDate.Tests.Infrastructure;
 /// </summary>
 public static class TestEngines
 {
-    public static IEnumerable<TestFixtureData> All => Enum.GetValues<DbType>().Select(type =>
+    public static IEnumerable<TestFixtureData> All => Enum.GetValues<InternalDbType>().Select(type =>
     {
         var engine = new TestFixtureData(type);
-        if (type != DbType.Sqlite)
+        if (type != InternalDbType.Sqlite)
         {
             engine.Properties.Add(PropertyNames.Category, "Live");
             engine.Properties.Add(PropertyNames.Category, $"{type}");

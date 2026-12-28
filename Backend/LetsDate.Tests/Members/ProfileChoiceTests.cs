@@ -1,7 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using LetsDate.Common.Authorization;
-using LetsDate.Database;
+using LetsDate.Common.Settings;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Members.DTOs;
 using LetsDate.Services.Members.Models.Profile.DTOs;
@@ -11,7 +11,7 @@ namespace LetsDate.Tests.Members;
 
 /// <summary>The answers and interests of a member, and what an administrator does with the lists meanwhile.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
-public sealed class ProfileChoiceTests(DbType type)
+public sealed class ProfileChoiceTests(InternalDbType type)
 {
     private const int Races = 100;
 

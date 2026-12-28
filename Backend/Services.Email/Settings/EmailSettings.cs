@@ -20,23 +20,23 @@ public enum EmailEncryption
 public class EmailSettings
 {
     /// <summary>The SMTP server. Default: empty, no mail is sent.</summary>
-    public string Host { get; set; } = "";
+    public string SmtpHost { get; set; } = "";
 
     /// <summary>The port of the server. Default: 587.</summary>
-    public int Port { get; set; } = 587;
+    public int SmtpPort { get; set; } = 587;
 
     /// <summary>Default: <see cref="EmailEncryption.Auto"/>.</summary>
     public EmailEncryption Encryption { get; set; }
 
     /// <summary>The login at the server. Default: empty, none.</summary>
-    public string User { get; set; } = "";
+    public string SmtpUser { get; set; } = "";
 
-    /// <summary>The password of that login. Required with <see cref="User"/>.</summary>
-    public string Password { get; set; } = "";
+    /// <summary>The password of that login. Required with <see cref="SmtpUser"/>.</summary>
+    public string SmtpPassword { get; set; } = "";
 
-    /// <summary>The address that people see as the sender. Required with <see cref="Host"/>.</summary>
-    public string SenderAddress { get; set; } = "";
+    /// <summary>The address that people see as the sender. Required with <see cref="SmtpHost"/>.</summary>
+    public string FromEmail { get; set; } = "";
 
     /// <summary>The name next to that address. Default: empty here, <c>LetsDate</c> in <c>appsettings.json</c>.</summary>
-    public string SenderName { get; set; } = "";
+    public string FromName { get; set; } = "";
 }

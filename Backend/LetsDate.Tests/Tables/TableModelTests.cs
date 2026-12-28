@@ -1,3 +1,4 @@
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Services.Safety.Models.Reports;
 using Microsoft.EntityFrameworkCore;
@@ -7,12 +8,12 @@ using Microsoft.EntityFrameworkCore.Metadata;
 namespace LetsDate.Tests.Tables;
 
 /// <summary>What the tables look like. The migrations fit them, which <see cref="DatabaseTests"/> checks.</summary>
-[TestFixture(DbType.Sqlite, "Data Source=x.db")]
-[TestFixture(DbType.Postgres, "Host=x")]
-[TestFixture(DbType.SqlServer, "Server=x")]
-[TestFixture(DbType.MySql, "Server=x")]
+[TestFixture(InternalDbType.Sqlite, "Data Source=x.db")]
+[TestFixture(InternalDbType.Postgres, "Host=x")]
+[TestFixture(InternalDbType.MsSql, "Server=x")]
+[TestFixture(InternalDbType.MySql, "Server=x")]
 [Parallelizable(ParallelScope.All)]
-public sealed class TableModelTests(DbType type, string connection)
+public sealed class TableModelTests(InternalDbType type, string connection)
 {
     private IReadOnlyList<IEntityType> _tables = null!;
 

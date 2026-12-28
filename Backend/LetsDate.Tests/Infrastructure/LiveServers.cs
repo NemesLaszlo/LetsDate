@@ -1,4 +1,4 @@
-using LetsDate.Database;
+using LetsDate.Common.Settings;
 
 namespace LetsDate.Tests.Infrastructure;
 
@@ -15,11 +15,11 @@ public static class LiveServers
             Assert.Ignore("Set LETSDATE_LIVE_TESTS=1 to run the tests that need real servers.");
     }
 
-    public static string ConnectionTo(DbType type, string database) => type switch
+    public static string ConnectionTo(InternalDbType type, string database) => type switch
     {
-        DbType.Postgres => $"Host=127.0.0.1;Port=31432;Username=postgres;Password=LetsDate_1;Database={database}",
-        DbType.SqlServer => $"Server=127.0.0.1,31433;User Id=sa;Password=LetsDate_1;TrustServerCertificate=true;Database={database}",
-        DbType.MySql => $"Server=127.0.0.1;Port=31306;User ID=root;Password=LetsDate_1;Database={database}",
+        InternalDbType.Postgres => $"Host=127.0.0.1;Port=31432;Username=postgres;Password=LetsDate_1;Database={database}",
+        InternalDbType.MsSql => $"Server=127.0.0.1,31433;User Id=sa;Password=LetsDate_1;TrustServerCertificate=true;Database={database}",
+        InternalDbType.MySql => $"Server=127.0.0.1;Port=31306;User ID=root;Password=LetsDate_1;Database={database}",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
     };
 }

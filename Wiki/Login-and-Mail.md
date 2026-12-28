@@ -252,10 +252,10 @@ Ask your mail provider for the values for **SMTP**, the language in which progra
 Then enter them and restart LetsDate:
 
 ```
-EmailSettings__Host=smtp.example.com
-EmailSettings__User=letsdate@example.com
-EmailSettings__Password=...
-EmailSettings__SenderAddress=letsdate@example.com
+EmailSettings__SmtpHost=smtp.example.com
+EmailSettings__SmtpUser=letsdate@example.com
+EmailSettings__SmtpPassword=...
+EmailSettings__FromEmail=letsdate@example.com
 HttpSettings__PublicUrl=https://letsdate.example.com
 ```
 
@@ -264,13 +264,13 @@ without it, except in the environment `Development`.
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `EmailSettings:Host` | text | empty | The mail server. Empty: no mails |
-| `EmailSettings:Port` | number | `587` | `465` is for servers that are encrypted from the start |
+| `EmailSettings:SmtpHost` | text | empty | The mail server. Empty: no mails |
+| `EmailSettings:SmtpPort` | number | `587` | `465` is for servers that are encrypted from the start |
 | `EmailSettings:Encryption` | choice | `Auto` | `Auto`, `StartTls`, `Tls` or `None`, see [Encryption of the mail](#encryption-of-the-mail) |
-| `EmailSettings:User` | text | empty | The login at the server. Empty for a server that needs none |
-| `EmailSettings:Password` | text | empty | Required with `User`. A secret |
-| `EmailSettings:SenderAddress` | text | empty | Required with `Host`. The address people see as the sender |
-| `EmailSettings:SenderName` | text | `LetsDate` | The name next to it. Members see it in their mailbox, and so does everybody who looks over their shoulder |
+| `EmailSettings:SmtpUser` | text | empty | The login at the server. Empty for a server that needs none |
+| `EmailSettings:SmtpPassword` | text | empty | Required with `SmtpUser`. A secret |
+| `EmailSettings:FromEmail` | text | empty | Required with `SmtpHost`. The address people see as the sender |
+| `EmailSettings:FromName` | text | `LetsDate` | The name next to it. Members see it in their mailbox, and so does everybody who looks over their shoulder |
 
 They apply after a restart.
 
@@ -286,7 +286,7 @@ They apply after a restart.
 | What you see | Why, and what to do |
 |---|---|
 | No mail arrives, and the log says that the login was refused | Wrong user or password. Many providers need an app password |
-| The log says that the sender was refused | `SenderAddress` has to be an address that this login may use |
+| The log says that the sender was refused | `FromEmail` has to be an address that this login may use |
 | No answer from the server | The port is wrong, or a firewall is in between. Many hosting companies block port 25 |
 | Mails arrive in the spam folder | The domain of the sender does not say that this server may send for it. Ask whoever looks after the domain for the entries SPF, DKIM and DMARC |
 | No mail arrives, and the log says nothing | There is no account with this name or address, or it is disabled. LetsDate does not tell on the page |
@@ -362,7 +362,7 @@ nobody in, because the secret of a session is missing. To encrypt them, give eve
 
 | Value | What it does |
 |---|---|
-| `Auto` | Port 465: encrypted from the start. Other ports: begins without and switches to encryption. Only when no `User` is set does it also send to a server that offers no encryption |
+| `Auto` | Port 465: encrypted from the start. Other ports: begins without and switches to encryption. Only when no `SmtpUser` is set does it also send to a server that offers no encryption |
 | `StartTls` | Begins without encryption and switches to it before anything is sent. No mail if the server does not offer it |
 | `Tls` | Encrypted from the start, usually on port 465 |
 | `None` | No encryption. The login and the mails can be read on the way. Only for a server in the same private network |

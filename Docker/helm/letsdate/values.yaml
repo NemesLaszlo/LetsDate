@@ -37,7 +37,7 @@ image:
 
 # (Optional) The number of servers. Each one is a pod in Kubernetes. Default: 1
 # NOTE: The chart refuses more than one with SQLite, with the cache in memory, or with a volume for one node. Several servers need:
-# - database.type: Postgres, SqlServer or MySql
+# - database.type: MsSql, Postgres or MySql
 # - cache.type: Redis
 # - files.type: a store in the cloud, or Physical together with data.accessMode ReadWriteMany
 # - sticky sessions in the ingress controller, see "service.annotations"
@@ -61,10 +61,10 @@ trustedProxies: []
 database:
   # (Optional) The database to use. Possible values:
   # - Sqlite (default): a file in the volume. Nothing to install, for one server
-  # - Postgres: PostgreSQL. For several servers, or when you have one already
-  # - SqlServer: Microsoft SQL Server or Azure SQL. The same
+  # - MsSql: Microsoft SQL Server or Azure SQL. For several servers, or when you have one already
+  # - Postgres: PostgreSQL. The same
   # - MySql: MySQL. The same
-  # NOTE: The last three need DatabaseSettings__ConnectionString, see "secrets".
+  # NOTE: The last three need ConnectionStrings__InternalDb, see "secrets".
   type: Sqlite
 
 # The cache keeps what was read lately. With several servers, it also carries the news of the chat from one to the other
@@ -79,13 +79,13 @@ cache:
 files:
   # (Optional) The store to use. Possible values, each with the settings that it needs:
   # - Physical (default): a folder in the volume. For one server, or several with data.accessMode ReadWriteMany
-  # - S3: Amazon S3. Bucket, Region; in a Secret AccessKey, SecretKey
-  # - AzureBlob: Azure Blob Storage. AccountName, Container; in a Secret AccountKey
-  # - Minio: MinIO, and other servers that speak the protocol of S3. Endpoint, Bucket; in a Secret AccessKey, SecretKey
-  # - GoogleCloudStorage: Google Cloud Storage. Bucket; in a Secret ClientEmail, PrivateKey, or none of the two with "serviceAccountName"
+  # - AzureBlob: Azure Blob Storage. AccountName, ContainerName; in a Secret AccountKey
+  # - AmazonS3: Amazon S3. BucketName, BucketRegion; in a Secret AccessKey, SecretKey
+  # - Minio: MinIO, and other servers that speak the protocol of S3. HostAndPort, BucketName; in a Secret AccessKey, SecretKey
   # - Box: a folder in Box. RootFolderId; in a Secret ClientId, ClientSecret, EnterpriseId, PublicKeyId, PrivateKey, Passphrase
-  # - SharePoint: a document library. SiteUrl, DocumentLibrary, TenantId, ClientId; in a Secret ClientSecret
-  # NOTE: "settings" and "secrets" show where they go, with S3 as the example.
+  # - SharePoint: a document library. SiteUrl, DocumentLibraryName, TenantId, ClientId; in a Secret ClientSecret
+  # - GoogleCloudStorage: Google Cloud Storage. BucketName; in a Secret ClientEmail, PrivateKey, or none of the two with "serviceAccountName"
+  # NOTE: "settings" and "secrets" show where they go, with AmazonS3 as the example.
   # WARNING: The files do not move when this changes. Copy them first, with the same folders and names.
   type: Physical
 
@@ -112,7 +112,7 @@ data:
   existingClaim: ""
 
 # The mail server. Without one the application works, and does without mail
-# NOTE: The login at the server is EmailSettings__User and EmailSettings__Password, see "secrets".
+# NOTE: The login at the server is EmailSettings__SmtpUser and EmailSettings__SmtpPassword, see "secrets".
 mail:
   # (Optional) The SMTP server. Default: empty, no mail is sent. Example: smtp.example.com
   # NOTE: Needs "publicUrl", because there are links in the mails.
@@ -126,9 +126,9 @@ mail:
   # - None: no encryption. WARNING: The password and the mails can be read on the way
   encryption: Auto
   # (Required) when "host" is set. The address that people see as the sender. Example: no-reply@example.com
-  senderAddress: ""
+  fromEmail: ""
   # (Optional) The name next to that address. Default: LetsDate
-  senderName: LetsDate
+  fromName: LetsDate
 
 chat:
   # The ways the browser and the server can talk. The browser takes the best one that works, so leave all three on unless a proxy in front
@@ -145,28 +145,28 @@ chat:
 # (Optional) All other settings of the application, with the names and levels of Backend/LetsDate/appsettings.json, which explains them.
 # Default: empty, what that file says. Example:
 #   settings:
-#     DatabaseSettings:
+#     ConnectionStrings:
 #       Schema: letsdate
 #     FileStorage:
-#       S3:
-#         Bucket: letsdate-files
-#         Region: eu-central-1
+#       AmazonS3:
+#         BucketName: letsdate-files
+#         BucketRegion: eu-central-1
 #     LoginSettings:
 #       OAuthSettings:
 #         Google:
 #           Enabled: true
-# NOTE: What has a value of its own in this file, such as DatabaseSettings.Type, is refused here.
+# NOTE: What has a value of its own in this file, such as ConnectionStrings.InternalDbType, is refused here.
 settings: {}
 
 # (Optional) The names of Secrets with passwords and keys, a list. You create them, the chart only names them. Default: empty.
 # Example: [letsdate-secrets]
 # Each key of a Secret is the name of a setting, with two underscores for each level. Write them into a file secrets.env, one in each line:
-#   DatabaseSettings__ConnectionString=Host=db.example.com;Database=letsdate;Username=...;Password=...
+#   ConnectionStrings__InternalDb=Host=db.example.com;Database=letsdate;Username=...;Password=...
 #   CacheSettings__RedisCacheSettings__Configuration=redis.example.com:6380,password=...,ssl=true
-#   FileStorage__S3__AccessKey=...
-#   FileStorage__S3__SecretKey=...
-#   EmailSettings__User=...
-#   EmailSettings__Password=...
+#   FileStorage__AmazonS3__AccessKey=...
+#   FileStorage__AmazonS3__SecretKey=...
+#   EmailSettings__SmtpUser=...
+#   EmailSettings__SmtpPassword=...
 #   LoginSettings__OAuthSettings__Google__AppId=...
 #   LoginSettings__OAuthSettings__Google__AppSecret=...
 # Then make the Secret, and delete the file:
@@ -177,7 +177,7 @@ secrets: []
 # (Optional) Single settings from a Secret with other keys, such as one that a tool made together with the database. A list in the form of
 # Kubernetes. Default: empty. Example:
 #   env:
-#     - name: DatabaseSettings__ConnectionString
+#     - name: ConnectionStrings__InternalDb
 #       valueFrom:
 #         secretKeyRef:
 #           name: letsdate-database

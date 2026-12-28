@@ -2,13 +2,11 @@
 
   <PropertyGroup>
     <!-- What the application writes while it runs from this folder is not part of the project. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);data/**;logs/**;appsettings.json.backup.*</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);database.db*;FileStorage/**;Logs/**;appsettings.json.backup.*</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
   </ItemGroup>
 

@@ -1,4 +1,4 @@
-using LetsDate.Database;
+using LetsDate.Common.Settings;
 using LetsDate.Services.Members.Models.Discover;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Members.DTOs;
@@ -11,7 +11,7 @@ namespace LetsDate.Tests.Members;
 
 /// <summary>Whom Discover shows, whom it leaves out, and that a pass stays private.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
-public sealed class DiscoverTests(DbType type)
+public sealed class DiscoverTests(InternalDbType type)
 {
     private TwoServers _servers = null!;
     private int _added;

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CommonLibraries;
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Services.Members.Models.Blocks;
 using LetsDate.Services.Members.Models.Members;
@@ -13,7 +14,7 @@ namespace LetsDate.Tests.Members;
 
 /// <summary>Whom the list has for each filter, and in which order. Ada, a woman in Hungary, looks for the others.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
-public sealed class MemberListTests(DbType type)
+public sealed class MemberListTests(InternalDbType type)
 {
     private readonly Dictionary<Guid, string> _names = [];
     private TwoServers _servers = null!;

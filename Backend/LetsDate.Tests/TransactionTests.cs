@@ -3,6 +3,7 @@ using CommonLibraries;
 using LetsDate.Common;
 using LetsDate.Common.Services.Accounts;
 using LetsDate.Common.Services.Transactions;
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Tests.Infrastructure;
 using LetsDate.Tests.Tables;
@@ -14,7 +15,7 @@ namespace LetsDate.Tests;
 
 /// <summary>What several services store together, and what happens after it.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
-public sealed class TransactionTests(DbType type)
+public sealed class TransactionTests(InternalDbType type)
 {
     private readonly ConcurrentQueue<string> _log = [];
     private TestEngineDatabase _database = null!;
