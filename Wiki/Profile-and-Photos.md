@@ -82,8 +82,9 @@ If one of the nine is missing on your page, an administrator has switched it off
 **Answers.** Pick a question from the list, for example "A place I would go back to tomorrow", and answer it in up to 150 characters. The page counts
 down what is left. You can have up to 3 answers, and you decide their order.
 
-An administrator can change a question or take it off the list. Your answer keeps the question as it was when you answered, because an answer under a
-different question could say something you never meant. You can keep it or remove it. A question that is off the list cannot be picked again.
+A question can be changed or taken off the list by the people who run the site. Your answer keeps the question as it was when you answered, because
+an answer under a different question could say something you never meant. You can keep it or remove it. A question that is off the list cannot be
+picked again.
 
 **Interests.** Pick up to 5, such as "Board games" or "Hiking". Others can filter by them. An interest that was taken off the list stays on your
 profile until you remove it.
@@ -118,7 +119,8 @@ The server does not trust what arrives, because a file can be something else tha
 from what it sees. A phone hides more in a photo than the picture, for example where it was taken and with which phone. The new files have none of
 that.
 
-Then a moderator decides. Only an approved photo is shown to others. Moderators do not decide about their own photos.
+Then a moderator decides. Only an approved photo is shown to others. Moderators do not decide about their own photos. Who is needed at each step is
+on [Permissions](Permissions.md#the-way-of-a-photo).
 
 There is no secret web address that would open your photo for anybody who has it. LetsDate checks for every single picture who is asking. If you block
 somebody, your photos are closed for them from that moment on, also when they kept the address.
@@ -146,8 +148,10 @@ These can be changed on the page Administration > Settings, without a restart:
 - **The number of photos**, 1 to 12. If you lower it, nobody loses a photo. Members above the new number cannot add one until they are below it.
 - **The nine short facts**, each on or off. A fact that is off is not asked, not shown and not a filter. What members entered stays in the database,
   is still in their download, and is back when you switch the fact on again.
-- **Questions and interests.** You can add, reword and switch them off. You cannot delete them, because profiles use them. LetsDate comes with 20
-  questions and 40 interests.
+
+**Questions and interests** have a page of their own, Administration > Questions and interests. You can add, reword and switch them off. You cannot
+delete them, because profiles use them. LetsDate comes with 20 questions and 40 interests. The page also opens for somebody who is not an
+administrator and has the permission with the same name, see [Permissions](Permissions.md).
 
 ## In detail
 
@@ -182,7 +186,7 @@ Step 4 comes before the picture is opened. A small file can hold a picture that 
 
 | State | Who gets the file | Counts toward the limit |
 |---|---|---|
-| `Pending` | the owner and moderators | yes |
+| `Pending` | the owner, and people with the permission "Approve photos" | yes |
 | `Approved` | everybody who can see the member | yes |
 | `Rejected` | nobody, the files are deleted | no |
 

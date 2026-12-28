@@ -11,24 +11,26 @@ What members read about blocking and reporting is on [Safety](Safety.md).
 - [Reports](#reports)
 - [Members](#members)
 - [What you cannot do, and why](#what-you-cannot-do-and-why)
-- [What only administrators do](#what-only-administrators-do)
+- [What needs another permission](#what-needs-another-permission)
 - [In detail](#in-detail)
 
 ## Who is who
 
-| Role | What it can do |
+| Permission | What you can do with it here |
 |---|---|
-| Member | use LetsDate |
-| Moderator | approve and reject photos, settle reports, suspend members and clear their texts |
-| Administrator | all of that, and manage accounts, questions, settings and the technical pages |
+| Approve photos | see new photos, approve and reject them |
+| Moderator | all of that, settle reports, suspend members and clear their texts |
+| Administrator | all of that, also for one's own photos and for people who hold a permission |
 
-An administrator gives the role on the page Administration > Users. A moderator does not need a profile. Without one, you see the moderation pages and
-the line "Complete your profile to use the member pages".
+An administrator gives them on the page Administration > Users, see [Permissions](Permissions.md). On this page, "moderator" is somebody who has one
+of the three. With "Approve photos" alone, only the part about photos is for you.
+
+You do not need a profile for this work. Without one, you see the moderation pages and the line "Complete your profile to use the member pages".
 
 ## What is waiting
 
 Your own picture, which opens the menu, shows a mark while photos or reports wait. The menu has the entry "Moderation" with three pages: Photos,
-Reports and Members. All three work on a phone.
+Reports and Members. All three work on a phone. With "Approve photos" alone you see only Photos, and the mark counts only photos.
 
 ## Photos
 
@@ -106,39 +108,45 @@ The people they wrote with are not told. They see a closed conversation, the sam
   needed to judge a photo or a report.
 - **You do not see a report that you made or that is about you.** It is in no list and no number. Another moderator has to look at it, and an
   administrator can do that too.
-- **You cannot suspend yourself, another moderator or an administrator,** or clear their texts. Only an administrator can do this to a moderator or
-  administrator, and never to themselves.
+- **You cannot suspend yourself, or anybody who holds a permission,** such as another moderator, or clear their texts. Only an administrator can do
+  this, and never to themselves.
 
 If you also use LetsDate as a member, you see on the member pages what every member sees, such as who is online.
 
-## What only administrators do
+## What needs another permission
 
-The menu has the entry "Administration" with these pages:
+The menu entry "Administration" has these pages. Each one has a permission of its own, and an administrator can open all of them:
 
-| Page | For |
-|---|---|
-| Users | see the accounts with user name and email address, give and take roles, disable an account, make a link for a new password, delete an account |
-| Audit | read who approved, rejected, suspended or changed something |
-| API errors, Log files | find out why something failed |
-| Status | see whether the servers, the chat, the file store and mail work |
-| Settings | change the photo approval, the limits, the parts of the profile, the questions and the interests |
+| Page | For | Permission |
+|---|---|---|
+| Users | see the accounts with user name and email address | See users |
+| | disable an account, make a link for a new password, delete an account | Manage users |
+| | give and take permissions | Administrator |
+| Audit | read who approved, rejected, suspended or changed something | Audit |
+| API errors | find out why a request failed | API errors |
+| Log files | read what the servers noted | Log files |
+| Status | see whether the servers, the chat, the file store and mail work | Status |
+| Questions and interests | edit what members choose from | Questions and interests |
+| Settings | change the photo approval, the limits and the parts of the profile | Administrator |
 
 **Suspend, disable or delete?** They sound alike and are not:
 
 | | Suspend | Disable | Delete |
 |---|---|---|---|
-| Who does it | moderators and administrators | administrators | administrators, or the person |
+| Permission | Moderator | Manage users | Manage users, or the person does it |
 | Others see the person | no | no | no |
 | The person can sign in | yes, to one page with the reason | no | no |
 | The person can download their data | yes | no, they have to ask you | no |
 | What is deleted | nothing | nothing | almost everything, see [Privacy](Privacy.md#delete-your-account) |
 | Can be undone | yes | yes | no |
 
+For somebody who holds a permission, each of the three needs an administrator.
+
 Suspend is the usual step, because the person learns why and keeps the way to their data. The last administrator cannot be deleted, so there is always
 one left.
 
 When somebody with a disabled account asks for their data, suspend them first and then enable the account. They can sign in and download it, and
-other members still do not see them.
+other members still do not see them. This takes "Moderator" and "Manage users", or an administrator.
 
 ## In detail
 
@@ -159,11 +167,11 @@ Entries hold ids, and the page looks up the names when somebody reads it. After 
 
 ### Requests
 
-All below `/api/moderation`, for moderators and administrators:
+All below `/api/moderation`. The summary and the photos need the permission `PhotoModerator`, everything else `Moderator`:
 
 | Request | For |
 |---|---|
-| `GET /summary` | the numbers of waiting photos and open reports |
+| `GET /summary` | the numbers of waiting photos and open reports. The second one only with `Moderator` |
 | `GET /photos` | photos by `state` (`Pending` if you name none), oldest first |
 | `GET /photos/{id}/{size}` | the file: `thumb`, `card` or `full` |
 | `POST /photos/{id}/approve`, `POST /photos/{id}/reject` | decide; rejecting needs a `reason` |
@@ -172,8 +180,8 @@ All below `/api/moderation`, for moderators and administrators:
 | `GET /members`, `GET /members/{id}` | search with `search` and `state`; one member |
 | `POST /members/{id}/clear-texts`, `PUT /members/{id}/suspended` | clear the texts; suspend and lift with `suspended`; suspending needs a `reason` |
 
-A decision that somebody else has made already answers `AlreadySettled`. Suspending or clearing yourself, or a moderator or administrator as a
-moderator, answers `Forbidden`, and so does a moderator's decision about their own photo. A missing reason answers `InvalidInput`. A report that is
-about you or by you answers `NotFound`.
+A decision that somebody else has made already answers `AlreadySettled`. Suspending or clearing yourself answers `Forbidden`. Without `SuperAdmin`,
+the same goes for somebody who holds more than `Public`, and for a decision about your own photo. A missing reason answers `InvalidInput`. A report
+that is about you or by you answers `NotFound`.
 
 When a member deletes the account, open reports about them are closed as `AccountDeleted`.

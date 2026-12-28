@@ -105,7 +105,7 @@ When a moderator suspends you, others no longer see you, and your conversations 
 one page with the reason. There you can download your data, delete your account or sign out. When a moderator lifts the suspension, everything is
 there as before.
 
-An administrator can also disable an account. Then you cannot sign in at all. If you want your data or want it deleted, ask the people who run the
+An account can also be disabled. Then you cannot sign in at all. If you want your data or want it deleted, ask the people who run the
 site.
 
 ## Before you meet somebody

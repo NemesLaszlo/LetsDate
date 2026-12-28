@@ -42,7 +42,7 @@ the site have set a link to it, it is at the bottom of every page.
 | Whether you are online, when you were last active | yes | yes | no |
 | Birth date | yes | no, only the age | no, only the age |
 | User name | yes | no | yes |
-| Email address | yes | no | no; administrators see it on their page Users |
+| Email address | yes | no | no; people with the permission "See users" see it on the page Users |
 | Whom you like | yes | only the person you like | no |
 | Whom you passed | only while Discover offers "Undo", and in your download | no | no |
 | Whom you blocked | yes | no | no |
@@ -103,6 +103,9 @@ Moderators need to see enough to decide about photos and reports:
 - how many reports about you are open and closed,
 - reports, with the name of the person who made them.
 
+With the permission "Approve photos" alone, somebody sees your photos with your names, and nothing else of this list. See
+[Permissions](Permissions.md).
+
 **A report of a message holds a copy** of this message and the five before it, with who wrote what and when. So up to six messages of a conversation
 can be read by moderators, also some that you wrote, when the other person reports one of yours. They can open the picture of the reported message,
 not the pictures of the others. They cannot open the conversation.
@@ -116,17 +119,18 @@ Moderators do not see likes, passes, blocks, who writes to whom, your email addr
 
 ## What administrators see
 
-Administrators can do everything moderators can. In addition they have these pages:
+Administrators can do everything moderators can. In addition they have these pages. Each page has a permission of its own, so an administrator can
+let somebody read the audit, for example, and nothing else. See [Permissions](Permissions.md).
 
-- **Users.** Accounts with user name, email address and roles.
-- **Audit.** What moderators and administrators did, such as "photo approved" or "account disabled", and some events of accounts, such as a new
+- **Users.** Accounts with user name, email address and permissions.
+- **Audit.** What the people with a permission did, such as "photo approved" or "account disabled", and some events of accounts, such as a new
   account or a sign-in that was stopped after too many wrong passwords. Likes, passes, blocks, conversations and messages are never in it.
 - **API errors and log files.** Technical notes for finding out why something failed.
 
 **What the errors can tell.** When a request of yours fails, LetsDate notes the time, the kind of the error, your account and the address of the
-request. When you pass, like or block somebody, the other person is not part of the address. So no entry says whom it was about, whether it worked or
-not. Other addresses do hold the id of what you asked for. If you open a profile that is gone in the meantime, an administrator can see which profile
-it was.
+request. When you pass, like or block somebody, the other person is not part of the address. So no entry says whom it was about, whether it worked
+or not. Other addresses do hold the id of what you asked for. If you open a profile that is gone in the meantime, whoever reads the errors can see
+which profile it was.
 
 **What the log files can tell.** As shipped they hold what the application does, and warnings, and not every request. An administrator can raise the
 level to search for a problem. Then the addresses of requests that work are in them, too, and they tell which profiles, photos and conversations were
@@ -256,7 +260,7 @@ try again.
 | 4 | `Report`, made by the person | `ReporterId` emptied, their entries taken out of `Snapshot`; for a message also `MessageId`. `Reason` and `Text` stay |
 | 5 | `Report`, about the person | `ReportedMemberId`, `PhotoId`, `MessageId` and `Snapshot` emptied; an open one is closed as `AccountDeleted` |
 | 6 | `Photo`, `Member` | deleted |
-| 7 | the account | deleted with its logins, roles, links and sessions |
+| 7 | the account | deleted with its logins, permissions, links and sessions |
 
 The files are deleted right after that. The transaction leaves a list of the folders to remove. If the server stops at this moment, the hourly job
 works through the list. Open pages of this account lose their connection on every server.
@@ -268,7 +272,7 @@ error entries and log files.
 
 Time, status, error code, message, method, path without the part after the question mark, account id, server and request id. No text that somebody
 typed, and no IP address. Entries are written for signed-in people when a request fails or is refused, and for visitors only when the server itself
-has a fault. A request that is refused because the sign-in or the role is missing leaves none.
+has a fault. A request that is refused because the sign-in or the permission is missing leaves none.
 
 ### The settings
 

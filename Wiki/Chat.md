@@ -366,7 +366,7 @@ is open and visible, and otherwise every 30 seconds. It sends with the requests 
 ### When a session ends
 
 A session is the time between signing in and signing out. The server checks the session of a connection at every call, and every 30 seconds for all
-open connections. When you sign out, change the password, lose a role, are disabled by an administrator or delete the account, the connections of
+open connections. When you sign out, change the password, lose a permission, are disabled or delete the account, the connections of
 the ended sessions are closed within that time, on every server. The time is the setting `LoginSettings:SessionCheckInterval`.
 
 Chatting counts as using the application, so nobody is signed out in the middle of a long conversation.
