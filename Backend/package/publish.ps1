@@ -11,6 +11,9 @@ that folder then installs it as a service, which starts together with the comput
 The result is in publish/<system> next to this script. The server needs the ASP.NET Core Runtime 10 and no other tool. With -SelfContained it
 does not even need that, but then fixes for .NET only arrive when you build and install again.
 
+For an update, run "git pull" and "git submodule update --init" first, then this again. Without the second command, the build takes the
+libraries of the old version.
+
 This computer needs the .NET SDK 10 and Node.js 24.15 or newer. publish.sh does the same for Bash.
 
 If Windows does not allow scripts: powershell -ExecutionPolicy Bypass -File publish.ps1
