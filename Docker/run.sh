@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds LetsDate and starts it in a container. The same command brings an update after a "git pull"; the data stays.
+# Builds LetsDate and starts it in a container. For an update, run "git pull" and
+# "git submodule update --init" first, then this again; the data stays.
 #
 #   bash run.sh           LetsDate, for real use         compose.yaml
 #   bash run.sh demo      a demo with invented people    compose.demo.yaml

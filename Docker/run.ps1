@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-Builds LetsDate and starts it in a container. The same command brings an update after a "git pull"; the data stays.
+Builds LetsDate and starts it in a container. For an update, run "git pull" and
+"git submodule update --init" first, then this again; the data stays.
 
 .DESCRIPTION
   ./run.ps1           LetsDate, for real use         compose.yaml
