@@ -1,0 +1,25 @@
+# What Traefik does with the requests in compose.cluster.yaml: all of them go to one of the two servers.
+http:
+  routers:
+    letsdate:
+      rule: PathPrefix(`/`)
+      service: letsdate
+
+  services:
+    letsdate:
+      loadBalancer:
+        servers:
+          - url: http://server-1:8080
+          - url: http://server-2:8080
+        # Sticky sessions: the cookie says which server a browser had first, and it stays there. A live connection exists on one server only.
+        sticky:
+          cookie:
+            name: letsdate-server
+            httpOnly: true
+            sameSite: lax
+            # With HTTPS, "secure: true" belongs here too.
+        # Every 2 seconds: who can answer? A server that stops or has lost its database says no, and gets no more requests.
+        healthCheck:
+          path: /health/ready
+          interval: 2s
+          timeout: 2s
