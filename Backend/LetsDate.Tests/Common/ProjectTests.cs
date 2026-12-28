@@ -1,7 +1,7 @@
 using System.Xml.Linq;
 using LetsDate.Tests.Infrastructure;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Common;
 
 /// <summary>Which project uses which. A feature uses those below it and never one above, otherwise nobody could tell what a change touches.</summary>
 [Parallelizable(ParallelScope.All)]

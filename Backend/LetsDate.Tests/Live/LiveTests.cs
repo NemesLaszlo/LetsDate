@@ -6,7 +6,9 @@ using LetsDate.Services.Chat.Hubs;
 using LetsDate.Services.Chat.Models.Live.DTOs;
 using LetsDate.Services.Email.Services;
 using LetsDate.Services.FileStorage.Services;
+using LetsDate.Tests.Files;
 using LetsDate.Tests.Infrastructure;
+using LetsDate.Tests.Tables;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 

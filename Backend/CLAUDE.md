@@ -40,8 +40,9 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 | `Settings/` | the settings of the project (`<Name>Settings`) and its fixed limits (`<Name>Limits`). In `Common/` only the limits that several features use |
 | `Jobs/`, `Filters/`, `Hubs/`, `Authorization/` | scheduled jobs, filters, hubs, permissions |
 
-The namespace is that of the folder. A project with several areas registers each one in `Services/<Area>/<Area>Registration.cs`, and its `Startup.cs`
-calls them. The solution shows the projects in the same order: Common, Services, Tests, submodules.
+The namespace is that of the folder. `Startup.cs` has the class `StartupExtensions`: `Add<Name>` registers everything of the project in groups, with a
+comment above each, and `Check<Name>Settings` says what is wrong with its settings. The solution shows the projects in the same order: Common, Services,
+Tests, submodules.
 
 A project uses only those below it, and a test has the list. When a feature needs something from one above it, it owns an interface with a stand-in that
 does nothing, and the other one registers the real thing later: `IMemberNotifier` and `IConversationGate` belong to the members, and the chat takes them over.
@@ -61,9 +62,9 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
 6. New settings: a class in `Settings/`, which `Add<Name>` binds, a comment above each value in `LetsDate/appsettings.json`, and
    `Check<Name>Settings` in `Startup.cs`, which `LetsDate/Startup/SettingsCheck.cs` calls. `CheckSection` finds wrong forms and broken rules,
    `CheckJob` a wrong schedule. How a comment looks is under [Settings](#settings).
-7. Tests in `LetsDate.Tests/`. `TestEngines` runs a class on all four engines, `TestLogin` signs in, and `TestMembers` adds people to an application.
-   `TwoServers` has two of them on one database, for what happens at the same moment, and `InterruptedTransactions` puts something between two steps
-   of one request.
+7. Tests in `LetsDate.Tests/`, in a folder for the area. `TestEngines` runs a class on all four engines, `TestLogin` signs in, and `TestMembers` adds
+   people to an application. `TwoServers` has two of them on one database, for what happens at the same moment, and `InterruptedTransactions` puts
+   something between two steps of one request.
    Each endpoint gets a line in `Api/EndpointTable.cs`, and a public one also in [Public endpoints](#public-endpoints).
 
 ## Patterns

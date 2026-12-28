@@ -3,7 +3,7 @@ using LetsDate.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Start;
 
 public class ReadinessTests
 {

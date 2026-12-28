@@ -1,6 +1,6 @@
 using LetsDate.Tests.Infrastructure;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Start;
 
 /// <summary>The published application, which has a template of its settings and is often started from another folder.</summary>
 public class PublishedTests

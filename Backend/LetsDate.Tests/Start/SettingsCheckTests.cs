@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Serilog.Events;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Start;
 
 [Parallelizable(ParallelScope.All)]
 public class SettingsCheckTests

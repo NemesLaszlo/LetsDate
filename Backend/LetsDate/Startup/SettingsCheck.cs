@@ -33,9 +33,9 @@ internal static class SettingsCheck
         .. checkCache(configuration),
         .. Services.FileStorage.StartupExtensions.CheckFileStorageSettings(configuration),
         .. Services.Email.StartupExtensions.CheckEmailSettings(configuration),
-        .. Services.Members.Startup.CheckMemberSettings(configuration),
-        .. Services.Chat.Startup.CheckChatSettings(configuration),
-        .. Services.Safety.Startup.CheckSafetySettings(configuration),
+        .. Services.Members.StartupExtensions.CheckMemberSettings(configuration),
+        .. Services.Chat.StartupExtensions.CheckChatSettings(configuration),
+        .. Services.Safety.StartupExtensions.CheckSafetySettings(configuration),
         .. Services.DemoData.StartupExtensions.CheckDemoDataSettings(configuration, environment)
     ];
 

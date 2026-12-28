@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MimeKit;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Email;
 
 [Parallelizable(ParallelScope.All)]
 public class EmailTests

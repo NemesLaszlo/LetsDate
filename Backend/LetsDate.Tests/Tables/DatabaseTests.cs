@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Tables;
 
 [Parallelizable(ParallelScope.All)]
 public class DatabaseTests

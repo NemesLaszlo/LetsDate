@@ -7,7 +7,7 @@ using LetsDate.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Files;
 
 [Parallelizable(ParallelScope.All)]
 public class FileStoreTests

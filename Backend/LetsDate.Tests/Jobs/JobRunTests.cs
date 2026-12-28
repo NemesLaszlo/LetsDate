@@ -6,7 +6,7 @@ using LetsDate.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Jobs;
 
 [Parallelizable(ParallelScope.All)]
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]

@@ -6,12 +6,11 @@ using LetsDate.Common.Services.Transactions;
 using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Tests.Infrastructure;
-using LetsDate.Tests.Tables;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Tables;
 
 /// <summary>What several services store together, and what happens after it.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]

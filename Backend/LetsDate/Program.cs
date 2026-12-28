@@ -9,7 +9,6 @@ using LetsDate.Services.App;
 using LetsDate.Services.App.Services.AppInit;
 using LetsDate.Services.App.Services.Health;
 using LetsDate.Services.Chat;
-using LetsDate.Services.Chat.Hubs;
 using LetsDate.Services.DemoData;
 using LetsDate.Services.Email;
 using LetsDate.Services.FileStorage;

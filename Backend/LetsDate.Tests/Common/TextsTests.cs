@@ -1,6 +1,6 @@
 using LetsDate.Common.Models;
 
-namespace LetsDate.Tests;
+namespace LetsDate.Tests.Common;
 
 public sealed class TextsTests
 {
