@@ -83,9 +83,18 @@ spec:
             {{- end }}
             - configMapRef:
                 name: {{ .Release.Name }}
-          {{- with .Values.env }}
+          {{- if or .Values.env .Values.logs.existingClaim }}
           env:
+            {{- if .Values.logs.existingClaim }}
+            # The name of the pod is in the name of its log file, so the pods do not write into the same one.
+            - name: SERVER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            {{- end }}
+            {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           securityContext:
             # No special rights, no way to get them, and no writing except into the folders under volumeMounts.
@@ -97,6 +106,10 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/data
+            {{- if .Values.logs.existingClaim }}
+            - name: logs
+              mountPath: /app/data/Logs
+            {{- end }}
             # Uploads on their way and other temporary files. ASPNETCORE_TEMP and TMPDIR in the image name this folder.
             - name: temp
               mountPath: /tmp/letsdate
@@ -145,6 +158,11 @@ spec:
           emptyDir:
             sizeLimit: 1Gi
           {{- end }}
+        {{- with .Values.logs.existingClaim }}
+        - name: logs
+          persistentVolumeClaim:
+            claimName: {{ . }}
+        {{- end }}
         # A folder on the node, empty at the start and gone with the pod.
         - name: temp
           emptyDir:

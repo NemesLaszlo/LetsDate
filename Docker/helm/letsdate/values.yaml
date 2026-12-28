@@ -195,6 +195,15 @@ env: []
 #         Path: /etc/letsdate/letsdate-key/key.pfx
 secretFiles: []
 
+# The log files, for the page Administration > Log files. Each server writes its own, and shows those that are in its folder
+logs:
+  # (Optional) The name of a PersistentVolumeClaim that you created, for the log files of all servers. Each file has the name of its pod.
+  # Default: empty, the log files are gone with the pod.
+  # NOTE: Only needed for several servers, so that each can show the files of all. It has to be able to do ReadWriteMany then, and the user
+  # with the number 1654 has to be able to write there. "kubectl logs" shows the log without it, too.
+  # NOTE: A pod deletes its own old files, and nobody those of pods that are gone. Delete them from time to time.
+  existingClaim: ""
+
 # The address of the application inside the cluster
 service:
   # (Optional) Who can reach it. Possible values:

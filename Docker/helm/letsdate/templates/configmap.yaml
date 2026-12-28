@@ -12,7 +12,12 @@ data:
   CacheSettings__Type: {{ .Values.cache.type }}
   FileStorage__Type: {{ .Values.files.type }}
   # The log of a pod is in "kubectl logs". Its file is in the folder for temporary files: pods that share the volume cannot share a file.
+  # In a volume for the log files, each file has the name of its pod.
+  {{- if .Values.logs.existingClaim }}
+  Serilog__WriteTo__1__Args__path: /app/data/Logs/log-%SERVER_NAME%-.txt
+  {{- else }}
   Serilog__WriteTo__1__Args__path: /tmp/letsdate/Logs/log-.txt
+  {{- end }}
   Serilog__WriteTo__1__Args__fileSizeLimitBytes: "50000000"
   Serilog__WriteTo__1__Args__retainedFileCountLimit: "5"
   {{- with .Values.publicUrl }}

@@ -225,7 +225,9 @@ application:
   Serilog__WriteTo__1__Args__path=/mnt/letsdate/logs/node-1/log-.txt
   ```
 
-- **Kubernetes**: nothing to do. The log of each pod is in `kubectl logs`, and its file is in a folder that belongs to this pod alone.
+- **Kubernetes**: nothing to do. The log of each pod is in `kubectl logs`, and its file is in a folder that belongs to this pod alone and is gone with
+  it. If the files should stay, make a volume and write the name of its claim into `logs.existingClaim`. It has to be able to do `ReadWriteMany`, and
+  the user with the number 1654 has to be able to write there. Each file has the name of its pod. Delete those of pods that are gone from time to time.
 
 When you look for the reason of a problem, look at the logs of all nodes. A request is in the log of the node that answered it. The first line of each
 start names the computer: `LetsDate 2.0.0 starts on node-1, instance ...`.

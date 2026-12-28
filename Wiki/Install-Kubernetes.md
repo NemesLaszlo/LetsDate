@@ -234,6 +234,7 @@ They are called like the installation, the first `letsdate` in `helm install`.
 | `data.size` | `10Gi` | the size of the volume. It can grow later if the storage allows it, and never shrink |
 | `data.storageClass` | empty | the kind of storage. SQLite needs a disk and breaks on a network share |
 | `data.accessMode` | `ReadWriteOnce` | `ReadWriteMany` for several servers that share the volume |
+| `logs.existingClaim` | empty | a volume of yours for the log files of all servers, see [Several servers](Several-Servers.md#a-log-folder-for-each-node) |
 | `resources` | 100m, 256Mi, at most 1Gi | processor and memory that are kept free, and the most memory it gets |
 | `startSeconds` | `600` | how long a start may take. Raise it before the update of a very large database |
 
