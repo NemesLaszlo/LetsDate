@@ -126,7 +126,7 @@ site.
 permissions any more. Have at least two administrators, so that one is left when the other is ill or has forgotten the password.
 
 **If nobody can sign in as administrator any more,** somebody with access to the server runs the command `accounts make-admin` with the user name of
-an account. This account is an administrator from then on.
+an account. This account is an administrator from then on, see [Command line](Command-Line.md#when-no-administrator-is-left).
 
 ## The way of a photo
 

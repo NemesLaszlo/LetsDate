@@ -244,7 +244,7 @@ The data is the same everywhere, so a backup from Windows also works with Docker
 For the backup of another way, pack the file in the form that the commands expect: `letsdate.db` and `files` at the top of `letsdate-data.tar.gz`,
 without a folder around them.
 
-To move from SQLite to a database server, use the command `database copy`, see [Commands](Install.md#commands).
+To move from SQLite to a database server, see [Move to another database](Command-Line.md#move-to-another-database).
 
 ## When something goes wrong
 

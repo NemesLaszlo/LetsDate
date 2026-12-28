@@ -168,30 +168,8 @@ names begin with `letsdate.db`. They belong to the database.
 
 ### Commands
 
-Moving to another database and a few other things are done with a command. A command is the program with some words behind it. It uses the settings of
-the installation, does its work and ends. This one shows all of them:
-
-| Way | Command |
-|---|---|
-| Windows, in a PowerShell that was started as administrator | `& 'C:\Program Files\LetsDate\LetsDate.exe' help` |
-| Linux | `sudo sh -c 'cd /var/lib/letsdate && runuser -u letsdate -- /opt/letsdate/LetsDate help'` |
-| Docker, in the folder `Docker` | `docker compose exec app dotnet LetsDate.dll help` |
-| Kubernetes | `kubectl exec deployment/letsdate --namespace letsdate -- dotnet LetsDate.dll help` |
-
-In place of `help` you write the command. `--help` behind a command explains it.
-
-| Command | What it does |
-|---|---|
-| `database migrations list` | shows the changes of the tables, and which of them this database has |
-| `database migrations migrate` | brings the tables to the latest version. LetsDate does this by itself at every start |
-| `database migrations script` | shows the SQL, for a company in which somebody has to approve it |
-| `database copy` | copies all data to another database, also of another kind. **It deletes what is in the target** |
-| `database clear` | **deletes all rows** |
-| `accounts make-admin anna` | makes the account `anna` an administrator, see [Permissions](Permissions.md) |
-
-`copy` and `clear` do nothing until you add `--accept-data-loss`. Stop LetsDate before you run one of them, and make a
-[backup](Upgrade-and-Backup.md). With Docker, a stopped LetsDate needs `docker compose run --rm app` in place of
-`docker compose exec app dotnet LetsDate.dll`.
+Moving to another database, a lost administrator and a few other things are done with a command. [Command line](Command-Line.md#how-to-run-a-command)
+says how to run one in each kind of installation, and what there is.
 
 ## Sources
 

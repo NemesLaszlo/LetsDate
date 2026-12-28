@@ -36,6 +36,8 @@ start again where nobody else can reach it.
 | How do others reach LetsDate? | [Open it for others](Install.md#open-it-for-others) |
 | Who helps you? Give a second person the permission "Administrator", so that one is left when you are away. Others get only what they need. | [Permissions](Permissions.md) |
 | Who looks at new photos and at reports? | [Moderation](Moderation.md) |
+| How do people get a new password, or sign in with Google? | [Login and mail](Login-and-Mail.md) |
+| What protects the data, and what is my part? | [Security](Security.md) |
 | How do I make a copy of the data? | [Upgrade and backup](Upgrade-and-Backup.md) |
 
 ## Check that it worked
@@ -57,8 +59,8 @@ Nobody can register. When two people send the form at the same moment, one becom
 ### When no administrator is left
 
 The form does not come back, because otherwise somebody could take over an old installation. A command on the server makes an existing account an
-administrator: `accounts make-admin` with the user name. [Commands](Install.md#commands) says how to run it.
+administrator, see [When no administrator is left](Command-Line.md#when-no-administrator-is-left).
 
 ### Demo data
 
-The people of the [demo](Install-Docker.md#look-around-first-the-demo) do not count as a first administrator. Somebody still has to fill in the form.
+The people of the [demo](Demo-Data.md) do not count as a first administrator. Somebody still has to fill in the form.
