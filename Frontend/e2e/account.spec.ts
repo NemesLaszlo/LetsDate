@@ -37,6 +37,17 @@ testPages([
     fixed: true,
   },
   {
+    name: 'part-country-list',
+    path: '/complete-profile',
+    heading: 'Complete your profile',
+    scenario: { user: 'anna', incomplete: true, permissions: [] },
+    open: async (page) => {
+      await page.getByRole('combobox', { name: 'Country' }).pressSequentially('un');
+      await expect(page.getByRole('option')).toHaveCount(3);
+    },
+    fixed: true,
+  },
+  {
     name: 'part-delete-account',
     path: '/account',
     heading: 'Your account',
@@ -51,7 +62,12 @@ async function fillDetails(page: Page): Promise<void> {
   await page.getByRole('combobox', { name: 'Gender' }).click();
   await page.getByRole('option', { name: 'Female', exact: true }).click();
   await page.getByLabel('City').fill('Eger');
-  await page.getByLabel('Country').fill('Hungary');
+  const country = page.getByRole('combobox', { name: 'Country' });
+  await country.pressSequentially('hung');
+  await expect(page.getByRole('option', { name: 'Hungary' })).toBeVisible();
+  // The one that was searched for, without an arrow key
+  await country.press('Enter');
+  await expect(country).toHaveValue('Hungary');
 }
 
 test('signs in and returns to the page that was asked for', async ({ page }) => {

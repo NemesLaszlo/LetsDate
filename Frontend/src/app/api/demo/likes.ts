@@ -12,7 +12,7 @@ export class DemoLikesApi extends LikesApi {
     return answerData(() => {
       const found = others
         .filter(isVisible)
-        .filter((one) => list === 'liked-by' || one.liked)
+        .filter((one) => list === 'liked-by' || one.likedByMe)
         .filter((one) => list === 'liked' || one.likesMe);
       return pageOf(found, page, 12);
     });
@@ -20,7 +20,7 @@ export class DemoLikesApi extends LikesApi {
 
   setLiked(memberId: string, liked: boolean): Observable<void> {
     return answer(() => {
-      visiblePerson(memberId).liked = liked;
+      visiblePerson(memberId).likedByMe = liked;
     });
   }
 }

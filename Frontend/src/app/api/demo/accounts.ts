@@ -1,6 +1,6 @@
 import type { Permission } from '../../core/permissions';
 import { UserAccount } from '../users-api';
-import { me, others } from './people';
+import { me, others, portraitOf } from './people';
 import { stored } from './permissions';
 
 interface DemoAccount extends UserAccount {
@@ -28,11 +28,11 @@ const given = new Map<string, Permission[]>([
 ]);
 
 export function accounts(): DemoAccount[] {
-  const [mine, ...members] = [me, ...others].map(({ id, userName, knownAs, photoUrl }) => ({
-    id,
-    userName,
-    displayName: knownAs,
-    photoUrl,
+  const [mine, ...members] = [me, ...others].map((person) => ({
+    id: person.id,
+    userName: person.userName,
+    displayName: person.knownAs,
+    photoUrl: portraitOf(person),
     hasProfile: true,
   }));
   const withoutProfile = staff.map(([userName], index) => ({

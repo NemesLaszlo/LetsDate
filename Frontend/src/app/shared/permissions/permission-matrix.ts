@@ -72,7 +72,7 @@ const withoutText = 'Other';
     }
     .row {
       display: grid;
-      padding: 0.625rem 0.75rem 0.625rem 0;
+      padding-right: 0.75rem;
     }
     .name {
       font-weight: 500;

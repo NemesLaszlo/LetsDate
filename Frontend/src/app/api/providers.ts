@@ -5,6 +5,7 @@ import { DemoLikesApi } from './demo/likes';
 import { DemoMembersApi } from './demo/members';
 import { DemoMessagesApi } from './demo/messages';
 import { DemoModerationApi } from './demo/moderation';
+import { DemoPhotosApi } from './demo/photos';
 import { DemoProfileApi } from './demo/profile';
 import { DemoSafetyApi } from './demo/safety';
 import { DemoUsersApi } from './demo/users';
@@ -12,6 +13,7 @@ import { LikesApi } from './likes-api';
 import { MembersApi } from './members-api';
 import { MessagesApi } from './messages-api';
 import { ModerationApi } from './moderation-api';
+import { PhotosApi } from './photos-api';
 import { ProfileApi } from './profile-api';
 import { SafetyApi } from './safety-api';
 import { UsersApi } from './users-api';
@@ -26,6 +28,7 @@ export function provideApis(): Provider[] {
     { provide: MembersApi, useClass: DemoMembersApi },
     { provide: LikesApi, useClass: DemoLikesApi },
     { provide: SafetyApi, useClass: DemoSafetyApi },
+    { provide: PhotosApi, useClass: DemoPhotosApi },
     { provide: ProfileApi, useClass: DemoProfileApi },
     { provide: MessagesApi, useClass: DemoMessagesApi },
     { provide: ModerationApi, useClass: DemoModerationApi },

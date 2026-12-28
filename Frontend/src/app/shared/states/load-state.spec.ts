@@ -29,6 +29,7 @@ describe('LoadState', () => {
   it.each<[ErrorKind, string, boolean]>([
     ['offline', 'No connection to the server', true],
     ['server', 'This page could not be loaded', true],
+    ['unavailable', 'Not available at the moment', true],
     ['notFound', 'Not found', false],
     ['forbidden', 'No permission', false],
   ])('shows the error "%s"', (kind, heading, canRetry) => {

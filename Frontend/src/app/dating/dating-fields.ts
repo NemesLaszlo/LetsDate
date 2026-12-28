@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
-import { FieldTree } from '@angular/forms/signals';
+import { FieldTree, FormField } from '@angular/forms/signals';
+import { CountryField } from '../shared/country/country-field';
 import { DateField } from '../shared/form/date-field';
 import { SelectField } from '../shared/form/select-field';
 import { TextField } from '../shared/form/text-field';
@@ -8,7 +9,7 @@ import { DatingDetails, genders, latestBirthDate } from './dating-details';
 /** The profile fields that registration and "complete your profile" ask for. */
 @Component({
   selector: 'app-dating-fields',
-  imports: [DateField, SelectField, TextField],
+  imports: [CountryField, DateField, FormField, SelectField, TextField],
   template: `
     <app-text-field label="Name others see" autocomplete="given-name" [field]="details().knownAs" />
     <div class="pair">
@@ -23,7 +24,7 @@ import { DatingDetails, genders, latestBirthDate } from './dating-details';
     </div>
     <div class="pair">
       <app-text-field label="City" autocomplete="address-level2" [field]="details().city" />
-      <app-text-field label="Country" autocomplete="country-name" [field]="details().country" />
+      <app-country-field label="Country" [formField]="details().country" />
     </div>
   `,
   styles: `

@@ -109,6 +109,11 @@ html {
       container-elevation-shadow: var(--app-popup-shadow),
     )
   );
+  @include mat.autocomplete-overrides(
+    (
+      container-elevation-shadow: var(--app-popup-shadow),
+    )
+  );
   @include mat.datepicker-overrides(
     (
       calendar-container-elevation-shadow: var(--app-popup-shadow),
@@ -276,6 +281,14 @@ mat-icon svg {
 mat-form-field {
   width: 100%;
 }
+// The box stays beside the first line of its text, also when there are more lines.
+mat-checkbox .mat-internal-form-field {
+  align-items: start;
+
+  > .mat-internal-form-field-label {
+    padding-block: 0.625rem;
+  }
+}
 // "All" would be a little narrower than a finger, and three choices too wide for the narrow column on a tablet.
 .mat-button-toggle {
   min-width: $control-height;
@@ -308,15 +321,34 @@ mat-form-field {
 .mat-mdc-icon-button > mat-icon {
   display: block;
 }
-// On phones, messages appear above the navigation.
+// On phones, messages appear above the navigation. The empty space around them must not catch the finger that is meant for it.
 @media (max-width: 719.98px) {
   .mat-mdc-snack-bar-container {
     margin-bottom: 68px !important;
   }
 }
+.cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
+  pointer-events: none;
+
+  > .mat-mdc-snack-bar-container {
+    pointer-events: auto;
+  }
+}
 // Material only keeps buttons apart that are direct neighbors.
 mat-dialog-actions app-submit-button {
   margin-left: 0.5rem;
+}
+// A dialog stays above the on-screen keyboard. When there is little room, its content scrolls between the title and the buttons.
+.cdk-global-overlay-wrapper {
+  top: var(--app-visible-top);
+  height: var(--app-visible-height);
+}
+.cdk-overlay-pane.mat-mdc-dialog-panel {
+  max-height: calc(var(--app-visible-height) - 2rem);
+}
+mat-dialog-container form {
+  // Its parts take part in the layout of the dialog.
+  display: contents;
 }
 mat-hint {
   color: var(--mat-sys-on-surface-variant);

@@ -10,6 +10,7 @@ import {
   people,
   person,
   Person,
+  portraitOf,
   visiblePerson,
 } from './people';
 import { answer, answerData, scenario } from './scenario';
@@ -109,7 +110,7 @@ export class DemoMessagesApi extends MessagesApi {
           return {
             id: conversationId(other),
             knownAs: other.knownAs,
-            photoUrl: isVisible(other) ? other.photoUrl : null,
+            photoUrl: isVisible(other) ? portraitOf(other) : null,
             online: isVisible(other) && other.online,
             lastText: last.text,
             lastAt: last.sentAt,
@@ -130,12 +131,12 @@ export class DemoMessagesApi extends MessagesApi {
   thread(id: string): Observable<Thread> {
     return answerData(() => {
       const other = partner(id);
-      const { userName, knownAs, lastActive } = other;
+      const { userName, knownAs, lastActiveAt: lastActive } = other;
       return {
         id,
         memberId: other.id,
         knownAs,
-        photoUrl: isVisible(other) ? other.photoUrl : null,
+        photoUrl: isVisible(other) ? portraitOf(other) : null,
         online: isVisible(other) && other.online,
         lastActive,
         writing: blockedByMe.has(userName)

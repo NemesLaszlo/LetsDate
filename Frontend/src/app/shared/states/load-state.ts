@@ -9,6 +9,7 @@ const headings: Partial<Record<AppError['kind'], [string, string]>> = {
   offline: ['No connection to the server', 'offline'],
   notFound: ['Not found', 'search'],
   forbidden: ['No permission', 'error'],
+  unavailable: ['Not available at the moment', 'error'],
 };
 
 /**

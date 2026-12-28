@@ -3,8 +3,8 @@ import { countFilters, defaultQuery, readQuery, writeQuery } from './member-quer
 describe('member query', () => {
   it('reads the address', () => {
     expect(
-      readQuery({ gender: 'female', minAge: '25', maxAge: '40', orderBy: 'created', page: '3' }),
-    ).toEqual({ gender: 'female', minAge: 25, maxAge: 40, orderBy: 'created', page: 3 });
+      readQuery({ gender: 'Female', minAge: '25', maxAge: '40', orderBy: 'created', page: '3' }),
+    ).toEqual({ gender: 'Female', minAge: 25, maxAge: 40, orderBy: 'created', page: 3 });
   });
 
   it('replaces nonsense by the defaults', () => {
@@ -33,6 +33,6 @@ describe('member query', () => {
 
   it('counts the filters, the two ages as one', () => {
     expect(countFilters(defaultQuery)).toBe(0);
-    expect(countFilters({ ...defaultQuery, gender: 'male', minAge: 30, maxAge: 40 })).toBe(2);
+    expect(countFilters({ ...defaultQuery, gender: 'Male', minAge: 30, maxAge: 40 })).toBe(2);
   });
 });

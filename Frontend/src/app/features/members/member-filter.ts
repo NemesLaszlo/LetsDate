@@ -48,7 +48,9 @@ const ageText = `Enter an age from ${minimumAge} to ${maximumAge}.`;
     }
     @media (min-width: 720px) {
       form {
-        grid-template-columns: 8.5rem 5.75rem 5.75rem auto;
+        grid-template-columns: 8.5rem 6.5rem 6.5rem auto;
+        // Narrow, so that the button for the order fits beside it on a tablet
+        column-gap: 0.5rem;
         justify-content: start;
       }
       .wide {

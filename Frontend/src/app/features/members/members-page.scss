@@ -16,7 +16,6 @@
 }
 @media (min-width: 720px) {
   .tools {
-    flex-wrap: nowrap;
     align-items: start;
   }
   .filter-toggle {
@@ -25,6 +24,7 @@
   .filter {
     display: block;
     order: 0;
-    flex: 1;
+    flex: 1 0 auto;
+    width: auto;
   }
 }

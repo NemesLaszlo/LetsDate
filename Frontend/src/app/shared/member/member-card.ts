@@ -3,15 +3,16 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { MemberSummary } from '../../api/members-api';
+import { PhotoUrlPipe } from '../photo-url';
 import { Picture } from '../picture';
 import { RelativeTimePipe } from '../relative-time';
 
 /** One member in a list. All of the card leads to the page of the member, except the two buttons. */
 @Component({
   selector: 'app-member-card',
-  imports: [MatIcon, MatIconButton, Picture, RelativeTimePipe, RouterLink],
+  imports: [MatIcon, MatIconButton, PhotoUrlPipe, Picture, RelativeTimePipe, RouterLink],
   template: `
-    <app-picture [url]="member().photoUrl" [name]="member().knownAs" />
+    <app-picture [url]="member().mainPhotoId | photoUrl: 'card'" [name]="member().knownAs" />
     <div class="body">
       <h2>
         <a [routerLink]="['/members', member().id]">{{ member().knownAs }}, {{ member().age }}</a>
@@ -21,19 +22,19 @@ import { RelativeTimePipe } from '../relative-time';
         @if (member().online) {
           Online now
         } @else {
-          <span class="muted">Active {{ member().lastActive | relativeTime }}</span>
+          <span class="muted">Active {{ member().lastActiveAt | relativeTime }}</span>
         }
       </p>
       <div class="buttons">
         <button
           matIconButton
           type="button"
-          [class.liked]="member().liked"
-          [attr.aria-pressed]="member().liked"
+          [class.liked]="member().likedByMe"
+          [attr.aria-pressed]="member().likedByMe"
           [attr.aria-label]="'Like ' + member().knownAs"
-          (click)="likedChange.emit(!member().liked)"
+          (click)="likedChange.emit(!member().likedByMe)"
         >
-          <mat-icon [svgIcon]="member().liked ? 'like-fill' : 'like'" />
+          <mat-icon [svgIcon]="member().likedByMe ? 'like-fill' : 'like'" />
         </button>
         <button
           matIconButton

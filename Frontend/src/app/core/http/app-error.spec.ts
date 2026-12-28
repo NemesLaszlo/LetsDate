@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { AppError, ErrorKind, toAppError } from './app-error';
+import { errorText, errorTexts } from './error-texts';
 
 const response = (status: number, error: unknown = null) =>
   toAppError(new HttpErrorResponse({ status, error }));
@@ -12,6 +13,7 @@ describe('toAppError', () => {
     [403, 'forbidden'],
     [404, 'notFound'],
     [409, 'conflict'],
+    [413, 'invalid'],
     [418, 'unexpected'],
     [422, 'invalid'],
     [429, 'tooMany'],
@@ -23,15 +25,43 @@ describe('toAppError', () => {
     expect(error.message).not.toBe('');
   });
 
-  it('takes the text, the fields and the request from the body of the server', () => {
+  it('has its own text for a code, and that of the server for one that it does not know', () => {
+    const error = response(409, { error: 'PhotoLimitReached', message: 'Limit: 6.' });
+    expect(error.code).toBe('PhotoLimitReached');
+    expect(error.text).toBe(errorTexts.PhotoLimitReached);
+
+    const newer = response(400, { error: 'SomethingNew', message: 'Not on Sundays.' });
+    expect(newer.code).toBeNull();
+    expect(newer.text).toBe('Not on Sundays.');
+  });
+
+  it('tells a service that is away from a server that is away', () => {
+    const error = response(503, { requestId: 'abc', error: 'FileStoreUnavailable' });
+    expect(error.kind).toBe('unavailable');
+    expect(error.text).toBe(`${errorTexts.FileStoreUnavailable} Request: abc`);
+    // A proxy in front of the server has no code of ours.
+    expect(response(503, { error: 'Service Unavailable' }).kind).toBe('offline');
+  });
+
+  it.each<[number, boolean]>([
+    [400, false],
+    [401, false],
+    [403, false],
+    [404, false],
+    [409, false],
+    [413, false],
+    [429, false],
+    [418, true],
+    [500, true],
+  ])('names the request after the status %i: %s', (status, named) => {
+    expect(response(status, { requestId: 'abc' }).text.includes('Request: abc')).toBe(named);
+  });
+
+  it('reads the texts for single fields', () => {
     const error = response(400, {
-      requestId: 'abc',
       error: 'InvalidInput',
-      message: 'The user name is taken.',
       details: { UserName: ['Taken.', 'Too short.'], email: 'Not valid.', other: 5 },
     });
-    expect(error.message).toBe('The user name is taken.');
-    expect(error.requestId).toBe('abc');
     expect(error.fields).toEqual({ userName: 'Taken.', email: 'Not valid.' });
   });
 
@@ -51,5 +81,17 @@ describe('toAppError', () => {
     expect(toAppError(error)).toBe(error);
     expect(toAppError(new Error('wrapped', { cause: error }))).toBe(error);
     expect(toAppError('text').kind).toBe('unexpected');
+  });
+});
+
+describe('errorText', () => {
+  it('has a sentence for every code', () => {
+    for (const [code, text] of Object.entries(errorTexts)) {
+      expect(text, code).toMatch(/^[A-Z].*\.$/);
+    }
+  });
+
+  it.each([null, '', 'constructor', 'SomethingNew'])('has none for %j', (code) => {
+    expect(errorText(code)).toBeUndefined();
   });
 });

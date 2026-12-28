@@ -1,12 +1,14 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, FormRoot, maxLength, required } from '@angular/forms/signals';
+import { apply, form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ProfileApi, ProfileTexts } from '../../api/profile-api';
 import { CanLeave } from '../../core/guards';
 import { Session } from '../../core/session';
+import { placeRules } from '../../dating/dating-details';
+import { CountryField } from '../../shared/country/country-field';
 import { ConfirmService } from '../../shared/dialog/confirm.service';
 import { FormError } from '../../shared/form/form-error';
 import { submission } from '../../shared/form/submission';
@@ -17,19 +19,15 @@ import { Tab, TabBar, tabOrFirst } from '../../shared/tab-bar';
 import { Toasts } from '../../shared/toasts';
 import { ProfilePhotos } from './profile-photos';
 
-const longText = 2000;
-const empty: ProfileTexts = {
-  introduction: '',
-  lookingFor: '',
-  interests: '',
-  city: '',
-  country: '',
-};
+const longest = 300;
+const empty: ProfileTexts = { aboutMe: '', city: '', country: '' };
 
 @Component({
   selector: 'app-profile-page',
   imports: [
+    CountryField,
     FormError,
+    FormField,
     FormRoot,
     LoadState,
     MatButton,
@@ -65,11 +63,8 @@ export class ProfilePage implements CanLeave {
   protected readonly form = form(
     this.model,
     (path) => {
-      for (const text of [path.introduction, path.lookingFor, path.interests]) {
-        maxLength(text, longText, { message: `Use at most ${longText} characters.` });
-      }
-      required(path.city, { message: 'Enter your city.' });
-      required(path.country, { message: 'Enter your country.' });
+      maxLength(path.aboutMe, longest, { message: `Use at most ${longest} characters.` });
+      apply(path, placeRules);
     },
     {
       submission: submission(async (value: ProfileTexts) => {
@@ -90,8 +85,8 @@ export class ProfilePage implements CanLeave {
     // Fills the form once. The profile is loaded again when a photo changes, and that must not replace what was typed.
     effect(() => {
       if (!this.profile.hasValue() || untracked(this.saved)) return;
-      const { introduction, lookingFor, interests, city, country } = this.profile.value();
-      const texts = { introduction, lookingFor, interests, city, country };
+      const { aboutMe, city, country } = this.profile.value();
+      const texts = { aboutMe, city, country };
       this.saved.set(texts);
       this.model.set(texts);
     });

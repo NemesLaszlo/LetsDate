@@ -1,6 +1,7 @@
-import { FieldState } from '@angular/forms/signals';
-
-type WithErrors = Pick<FieldState<unknown>, 'errors'>;
+/** A field of a form, or a control that gets the errors from its field. */
+interface WithErrors {
+  errors(): readonly { message?: string }[];
+}
 
 /**
  * The text under a field. Browsers and the calendar add errors of their own that have no text and may come first, so the

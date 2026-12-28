@@ -25,7 +25,7 @@ describe.each([
     expect(isoDay(parseDay('1/1/1990')!)).toBe('1990-01-01');
     expect(isoDay(parseDay('1990-12-31')!)).toBe('1990-12-31');
     const details = { knownAs: 'Vera', birthDate: parseDay('4/23/1990'), city: '', country: '' };
-    expect(toOwnFields({ ...details, gender: 'female' })).toMatchObject({
+    expect(toOwnFields({ ...details, gender: 'Female' })).toMatchObject({
       birthDate: '1990-04-23',
     });
   });

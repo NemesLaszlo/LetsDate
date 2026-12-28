@@ -16,6 +16,6 @@ export class PreferredGender {
 
   readonly gender = computed<Gender | undefined>(() => {
     if (!this.profile.hasValue()) return undefined;
-    return this.profile.value().gender === 'female' ? 'male' : 'female';
+    return this.profile.value().gender === 'Female' ? 'Male' : 'Female';
   });
 }

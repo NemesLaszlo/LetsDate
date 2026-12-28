@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MemberSummary } from '../../api/members-api';
+import { PhotosApi } from '../../api/photos-api';
 import { registerIcons } from '../icons';
 import { MemberCard } from './member-card';
 
@@ -9,16 +10,18 @@ const mark: MemberSummary = {
   knownAs: 'Mark',
   age: 34,
   city: 'Budapest',
-  country: 'Hungary',
-  photoUrl: null,
+  country: 'HU',
+  mainPhotoId: null,
   online: true,
-  lastActive: new Date(),
-  liked: false,
+  lastActiveAt: new Date(),
+  likedByMe: false,
 };
 
 describe('MemberCard', () => {
   function show(member: MemberSummary) {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: PhotosApi, useValue: {} }],
+    });
     TestBed.runInInjectionContext(registerIcons);
     const fixture = TestBed.createComponent(MemberCard);
     fixture.componentRef.setInput('member', member);
@@ -36,7 +39,7 @@ describe('MemberCard', () => {
   });
 
   it.each([true, false])('asks for the opposite when liked is %s', (liked) => {
-    const card = show({ ...mark, liked });
+    const card = show({ ...mark, likedByMe: liked });
     const button = card.element.querySelector<HTMLElement>('[aria-label="Like Mark"]');
     expect(button?.getAttribute('aria-pressed')).toBe(String(liked));
     button?.click();

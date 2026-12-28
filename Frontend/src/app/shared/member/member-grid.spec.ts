@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { LikesApi } from '../../api/likes-api';
 import { MessagesApi } from '../../api/messages-api';
+import { PhotosApi } from '../../api/photos-api';
 import { AppError } from '../../core/http/app-error';
 import { registerIcons } from '../icons';
 import { Toasts } from '../toasts';
@@ -19,6 +20,7 @@ describe('MemberGrid', () => {
         provideRouter([]),
         { provide: LikesApi, useValue: { setLiked } },
         { provide: MessagesApi, useValue: {} },
+        { provide: PhotosApi, useValue: {} },
         { provide: Toasts, useValue: { failed } },
       ],
     });
@@ -27,8 +29,9 @@ describe('MemberGrid', () => {
     const mark = {
       id: 'm2',
       knownAs: 'Mark',
-      lastActive: new Date(),
-      liked: false,
+      mainPhotoId: null,
+      lastActiveAt: new Date(),
+      likedByMe: false,
     };
     fixture.componentRef.setInput('members', [mark]);
     fixture.detectChanges();

@@ -62,12 +62,6 @@ interface Chosen {
     </form>
   `,
   styles: `
-    // The title and the buttons stay, only the list between them scrolls.
-    form {
-      display: flex;
-      flex-direction: column;
-      max-height: inherit;
-    }
     // Shows that there is more above or below.
     mat-dialog-content {
       padding-bottom: 1rem;

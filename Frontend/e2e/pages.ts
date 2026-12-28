@@ -37,6 +37,8 @@ export function testPages(pages: readonly TestedPage[]): void {
           await expectNothingCutOff(page);
           await expectAccessible(page, tested.skippedRules);
           if (test.info().project.use.hasTouch) await expectTouchTargets(page);
+          // The colors make no difference for the width.
+          if (theme === 'light') await expectRoomForWiderText(page);
           expect(errors).toEqual([]);
         });
 
@@ -72,30 +74,75 @@ async function showEverything(page: Page): Promise<void> {
 }
 
 async function expectNoSidewaysScroll(page: Page): Promise<void> {
-  const tooWide = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(tooWide).toBe(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    )
+    .toBe(0);
 }
 
 /** A text that does not fit ends with "…". Anything else that is wider than its frame is cut off by mistake. */
 async function expectNothingCutOff(page: Page): Promise<void> {
-  const cutOff = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('app-root *, .cdk-overlay-container *')]
-      .filter((element) => {
-        const { overflowX, textOverflow } = getComputedStyle(element);
-        return (
-          ['hidden', 'clip'].includes(overflowX) &&
-          textOverflow !== 'ellipsis' &&
-          element.scrollWidth > element.clientWidth + 1 &&
-          !element.closest(
-            '.visually-hidden, .cdk-visually-hidden, .mat-ripple, mat-progress-spinner',
-          )
-        );
-      })
-      .map((element) => `${element.tagName}.${element.className}`),
-  );
-  expect(cutOff).toEqual([]);
+  const cutOff = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('app-root *, .cdk-overlay-container *')]
+        .filter((element) => {
+          const { overflowX, textOverflow } = getComputedStyle(element);
+          return (
+            ['hidden', 'clip'].includes(overflowX) &&
+            textOverflow !== 'ellipsis' &&
+            element.scrollWidth > element.clientWidth + 1 &&
+            !element.closest(
+              '.visually-hidden, .cdk-visually-hidden, .mat-ripple, mat-progress-spinner',
+            )
+          );
+        })
+        .map((element) => `${element.tagName}.${element.className}`),
+    );
+  // A slow computer may still be at the layout of the last change.
+  await expect.poll(cutOff).toEqual([]);
+}
+
+/**
+ * The system font of another computer can have wider letters, and people can choose more space between them. The layout has to
+ * hold with the spacing that WCAG names for it (1.4.12).
+ */
+async function expectRoomForWiderText(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    // Not a <style> element, which the Content-Security-Policy of the page does not allow.
+    const wider = new CSSStyleSheet();
+    wider.replaceSync('* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }');
+    document.adoptedStyleSheets.push(wider);
+  });
+  await expectNoSidewaysScroll(page);
+  await expectNothingCutOff(page);
+  const spilled = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('button, a, li, label, [role="option"]')]
+        .filter((element) => element.checkVisibility() && element.clientWidth > 0)
+        .filter((element) => {
+          const { right } = element.getBoundingClientRect();
+          const text = document.createRange();
+          // Marks at a corner stand over the edge on purpose.
+          const words = [...element.querySelectorAll('*'), element].flatMap((part) =>
+            part.closest('app-badge, .visually-hidden, .cdk-visually-hidden')
+              ? []
+              : [...part.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE),
+          );
+          return words.some((node) => {
+            text.selectNode(node);
+            const isCut =
+              getComputedStyle(node.parentElement ?? element).textOverflow === 'ellipsis';
+            return !isCut && text.getBoundingClientRect().right > right + 1;
+          });
+        })
+        .map(
+          (element) => `${element.tagName}.${element.className} "${element.textContent?.trim()}"`,
+        ),
+    );
+  await expect.poll(spilled).toEqual([]);
 }
 
 async function expectAccessible(page: Page, skippedRules: string[] = []): Promise<void> {
@@ -114,52 +161,53 @@ async function expectAccessible(page: Page, skippedRules: string[] = []): Promis
  * what a finger really meets there. Links inside a sentence are as high as the line, which WCAG allows.
  */
 async function expectTouchTargets(page: Page): Promise<void> {
-  const tooSmall = await page.evaluate(() => {
-    const needed = 44;
-    const pressable = 'a[href], button, input, textarea, [role="combobox"], [role="option"]';
-    const meets = (element: Element, x: number, y: number) => {
-      const hit = document.elementFromPoint(x, y);
-      if (!hit) return false;
-      // Something that lies above the page for a moment, such as a toast
-      const [above, own] = [hit, element].map((one) => one.closest('.cdk-overlay-container'));
-      if (above && !own) return true;
-      const field = element.closest('mat-form-field, mat-checkbox');
-      return element.contains(hit) || (field?.contains(hit) ?? false);
-    };
-    /** How many pixels belong to the element on the line through this point. */
-    const wide = (element: Element, x: number, y: number, stepX: number, stepY: number) => {
-      const reach = (sign: number) => {
-        let steps = 0;
-        while (
-          steps < needed &&
-          meets(element, x + sign * steps * stepX, y + sign * steps * stepY)
-        ) {
-          steps++;
-        }
-        return steps;
+  const tooSmall = () =>
+    page.evaluate(() => {
+      const needed = 44;
+      const pressable = 'a[href], button, input, textarea, [role="combobox"], [role="option"]';
+      const meets = (element: Element, x: number, y: number) => {
+        const hit = document.elementFromPoint(x, y);
+        if (!hit) return false;
+        // Something that lies above the page for a moment, such as a toast
+        const [above, own] = [hit, element].map((one) => one.closest('.cdk-overlay-container'));
+        if (above && !own) return true;
+        const field = element.closest('mat-form-field, mat-checkbox');
+        return element.contains(hit) || (field?.contains(hit) ?? false);
       };
-      // The middle counts twice, which makes up for the half pixels at the edges.
-      return reach(1) + reach(-1);
-    };
-    return [...document.querySelectorAll<HTMLElement>(pressable)]
-      .filter((element) => {
-        if (!element.checkVisibility() || element.closest('p, .visually-hidden, .skip'))
-          return false;
-        // Away from the edges, where a bar or the end of a scrolling area would cover a part of it
-        element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-        const box = element.getBoundingClientRect();
-        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-        // Outside of the window, or behind a dialog
-        if (box.top < 0 || box.bottom > innerHeight || !meets(element, x, y)) return false;
-        return wide(element, x, y, 1, 0) < needed || wide(element, x, y, 0, 1) < needed;
-      })
-      .map((element) => {
-        const { width, height } = element.getBoundingClientRect();
-        const name = element.getAttribute('aria-label') ?? element.textContent?.trim();
-        return `${element.tagName} "${name}" ${Math.round(width)}x${Math.round(height)}`;
-      });
-  });
-  expect(tooSmall).toEqual([]);
+      /** How many pixels belong to the element on the line through this point. */
+      const wide = (element: Element, x: number, y: number, stepX: number, stepY: number) => {
+        const reach = (sign: number) => {
+          let steps = 0;
+          while (
+            steps < needed &&
+            meets(element, x + sign * steps * stepX, y + sign * steps * stepY)
+          ) {
+            steps++;
+          }
+          return steps;
+        };
+        // The middle counts twice, which makes up for the half pixels at the edges.
+        return reach(1) + reach(-1);
+      };
+      return [...document.querySelectorAll<HTMLElement>(pressable)]
+        .filter((element) => {
+          if (!element.checkVisibility() || element.closest('p, .visually-hidden, .skip'))
+            return false;
+          // Away from the edges, where a bar or the end of a scrolling area would cover a part of it
+          element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+          const box = element.getBoundingClientRect();
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          // Outside of the window, or behind a dialog
+          if (box.top < 0 || box.bottom > innerHeight || !meets(element, x, y)) return false;
+          return wide(element, x, y, 1, 0) < needed || wide(element, x, y, 0, 1) < needed;
+        })
+        .map((element) => {
+          const { width, height } = element.getBoundingClientRect();
+          const name = element.getAttribute('aria-label') ?? element.textContent?.trim();
+          return `${element.tagName} "${name}" ${Math.round(width)}x${Math.round(height)}`;
+        });
+    });
+  await expect.poll(tooSmall).toEqual([]);
 }
 
 /**

@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ModerationApi, OpenWork, PhotoToReview } from '../moderation-api';
-import { isVisible, others } from './people';
+import { drawings, isVisible, others } from './people';
 import { answer, answerData, scenario } from './scenario';
 
 @Injectable()
@@ -10,7 +10,12 @@ export class DemoModerationApi extends ModerationApi {
     .filter(isVisible)
     .filter((one) => one.photos.length > 1)
     .slice(0, 5)
-    .map(({ id, knownAs, photos }) => ({ ...photos[1], memberId: id, knownAs }));
+    .map(({ id: memberId, knownAs, photos: [, { id }] }) => ({
+      id,
+      url: drawings.get(id) ?? '',
+      memberId,
+      knownAs,
+    }));
 
   openWork(): Observable<OpenWork> {
     return answer(() => ({

@@ -15,6 +15,13 @@ import { AppInfo } from '../core/app-info';
       gap: 0.625rem;
       font-weight: 600;
       color: var(--mat-sys-on-surface);
+      min-width: 0;
+    }
+    // Administrators choose the name.
+    span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
   `,
 })

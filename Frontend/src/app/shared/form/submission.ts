@@ -1,9 +1,10 @@
+import { WritableSignal } from '@angular/core';
 import { FieldTree, FormSubmitOptions } from '@angular/forms/signals';
 import { toAppError } from '../../core/http/app-error';
 
 /**
  * How every form is sent. Errors of the server go to their fields, others to the form (`<app-form-error>`), and an
- * invalid form gets the focus on its first wrong field.
+ * invalid form gets the focus on its first wrong field. After an error of the server, the same values can be sent again.
  *
  *     readonly form = form(this.model, rules, { submission: submission((value) => this.api.save(value)) });
  */
@@ -11,8 +12,19 @@ export function submission<T extends object>(
   send: (value: T) => Promise<unknown>,
 ): FormSubmitOptions<T, unknown> {
   return {
+    // Angular would count an error of the server as a wrong value, and send nothing until something is typed.
+    ignoreValidators: 'all',
     action: async (form) => {
       const tree = form as unknown as FieldTree<T>;
+      const wrong = tree()
+        .errorSummary()
+        .find(({ kind }) => kind !== 'server');
+      if (wrong) {
+        wrong.fieldTree().focusBoundControl();
+        return undefined;
+      }
+      // A new value, also an equal one, takes away the error of the last time.
+      (tree().value as WritableSignal<T>).update((value) => ({ ...value }));
       try {
         await send(tree().value());
         return undefined;
@@ -25,7 +37,6 @@ export function submission<T extends object>(
         return known.length > 0 ? known : { kind: 'server', message };
       }
     },
-    onInvalid: (form) => form().errorSummary()[0]?.fieldTree().focusBoundControl(),
   };
 }
 

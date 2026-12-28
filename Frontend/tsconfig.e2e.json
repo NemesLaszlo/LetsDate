@@ -1,0 +1,9 @@
+// The browser tests, which run in Node and in the page. `npm run typecheck` is the only command that checks their types.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["e2e/**/*.ts", "playwright*.config.ts"]
+}

@@ -1,0 +1,91 @@
+<div class="card">
+  @if (member(); as one) {
+    <app-profile-photo
+      [member]="one"
+      [photoId]="one.mainPhotoId"
+      [number]="1"
+      [reportable]="reportable()"
+      (blocked)="blocked.emit()"
+    />
+  }
+  <!-- The heading stays the same element while the data arrives, because the focus is on it. -->
+  <header [class.visually-hidden]="!member()">
+    <div class="name">
+      <ng-content select="h1, h2" />
+      @if (member()?.likesMe) {
+        <p class="likes-me small"><mat-icon svgIcon="like-fill" />Likes you</p>
+      }
+    </div>
+    @if (member(); as one) {
+      <p class="place muted">{{ place() }}</p>
+      <p class="small" [class.online]="one.online">
+        @if (one.online) {
+          Online now
+        } @else {
+          <span class="muted">Active {{ one.lastActiveAt | relativeTime }}</span>
+        }
+      </p>
+    }
+  </header>
+  <ng-content select="[profileActions]" />
+</div>
+
+@if (member(); as one) {
+  <div class="about">
+    @if (facts().length > 0) {
+      <ul class="chips" role="list" aria-label="Short facts">
+        @for (fact of facts(); track fact.part) {
+          <li>
+            <mat-icon [svgIcon]="'fact-' + fact.part" />
+            <span>
+              <span [class.visually-hidden]="!fact.needsLabel">{{ fact.label }}: </span>
+              {{ fact.text }}
+            </span>
+          </li>
+        }
+      </ul>
+    }
+
+    @for (block of blocks(); track $index) {
+      @if (block.kind === 'answer') {
+        <section class="panel answer">
+          <h2 class="small muted">{{ block.answer.question }}</h2>
+          <p>{{ block.answer.answer }}</p>
+        </section>
+      } @else {
+        <div class="photos">
+          @for (photo of block.photos; track photo.id) {
+            <app-profile-photo
+              [member]="one"
+              [photoId]="photo.id"
+              [number]="photo.number"
+              [reportable]="reportable()"
+              (blocked)="blocked.emit()"
+            />
+          }
+        </div>
+      }
+    }
+
+    @if (one.aboutMe) {
+      <section class="panel text">
+        <h2 class="small muted">About me</h2>
+        <p>{{ one.aboutMe }}</p>
+      </section>
+    }
+    @if (one.interests.length > 0) {
+      <section class="interests">
+        <h2 class="small muted">Interests</h2>
+        <ul class="chips" role="list">
+          @for (interest of one.interests; track interest) {
+            <li>{{ interest }}</li>
+          }
+        </ul>
+      </section>
+    }
+    @if (saysNothing()) {
+      <p class="panel nothing muted">{{ one.knownAs }} has not written anything yet.</p>
+    }
+    <p class="small muted">Member since {{ one.createdAt | date: 'MMMM y' }}</p>
+  </div>
+}

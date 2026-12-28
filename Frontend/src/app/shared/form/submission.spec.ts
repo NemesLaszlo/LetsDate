@@ -40,7 +40,7 @@ describe('submission', () => {
       .map((one) => one.textContent?.trim())
       .filter(Boolean);
     const formError = element.querySelector('app-form-error')?.textContent?.trim();
-    return { element, errors, formError };
+    return { fixture, element, errors, formError };
   }
 
   beforeEach(() => {
@@ -76,6 +76,16 @@ describe('submission', () => {
     const { errors, formError } = await submit();
     expect(errors).toEqual([]);
     expect(formError).toBe('No.');
+  });
+
+  it('sends the same values again after an error of the server', async () => {
+    send.mockRejectedValueOnce(new AppError('server'));
+    const { fixture, element, formError } = await submit();
+    expect(formError).toContain('The server has a problem.');
+    element.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(element.querySelector('app-form-error')?.textContent?.trim()).toBe('');
   });
 
   it('names the request when the server failed', async () => {

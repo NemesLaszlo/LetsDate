@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject } from 'rxjs';
+import { PhotosApi } from '../../api/photos-api';
 import { ProfileApi } from '../../api/profile-api';
 import { Session } from '../../core/session';
 import { ConfirmService } from '../../shared/dialog/confirm.service';
@@ -16,14 +17,13 @@ describe('ProfilePage', () => {
     setMainPhoto.mockClear();
     const profile = {
       id: 'm1',
-      introduction: 'Hello',
-      lookingFor: '',
-      interests: '',
+      aboutMe: 'Hello',
       city: 'Szeged',
-      country: 'Hungary',
+      country: 'HU',
+      mainPhotoId: 'p1',
       photos: [
-        { id: 'p1', url: '/1.jpg', isMain: true, isApproved: true },
-        { id: 'p2', url: '/2.jpg', isMain: false, isApproved: true },
+        { id: 'p1', state: 'Approved' },
+        { id: 'p2', state: 'Approved' },
       ],
     };
     const save = vi.fn<ProfileApi['save']>(() => saved);
@@ -32,6 +32,7 @@ describe('ProfilePage', () => {
       providers: [
         provideRouter([]),
         { provide: ProfileApi, useValue: { get, save, setMainPhoto } },
+        { provide: PhotosApi, useValue: { url: (id: string) => `/${id}.jpg` } },
         { provide: Session, useValue: { user: () => ({ id: 'm1' }), refresh } },
         { provide: ConfirmService, useValue: { ask: () => Promise.resolve(false) } },
       ],
@@ -82,7 +83,7 @@ describe('ProfilePage', () => {
     await type('Pécs');
     element.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     await settle();
-    expect(save.mock.lastCall?.[0].city).toBe('Pécs');
+    expect(save.mock.lastCall?.[0]).toEqual({ aboutMe: 'Hello', city: 'Pécs', country: 'HU' });
     await type('Pécsvárad');
     answer.next();
     answer.complete();

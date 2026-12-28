@@ -12,7 +12,7 @@ export const defaultQuery: MemberQuery = {
   page: 1,
 };
 
-const genders: readonly MemberQuery['gender'][] = ['female', 'male', 'all'];
+const genders: readonly MemberQuery['gender'][] = ['Female', 'Male', 'all'];
 
 /** What the address says, as text. */
 export type QueryTexts = Partial<Record<keyof MemberQuery, string>>;

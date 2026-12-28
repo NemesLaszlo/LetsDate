@@ -1,12 +1,12 @@
 import { AppError } from '../../core/http/app-error';
 import type { Gender } from '../../dating/dating-details';
-import { Member, Photo } from '../members-api';
-import { drawPlace, drawPortrait, Portrait } from './portraits';
+import { OwnMember, OwnPhoto } from '../profile-api';
+import { Portrait } from './portraits';
+import { photosOf, profileOf } from './profiles';
 
-export interface Person extends Member {
+/** The user name and the photos that wait for approval stay in the demo; `visible` in members.ts leaves them out. */
+export interface Person extends OwnMember {
   userName: string;
-  /** Likes the signed-in user. */
-  likesMe: boolean;
 }
 
 type Row = [
@@ -28,19 +28,19 @@ const day = 24 * 60 * minute;
 const rows: Row[] = [
   [
     'anna',
-    'female',
+    'Female',
     31,
     'Szeged',
-    'Hungary',
+    'HU',
     0,
     { skin: 'light', hair: 'bob', hairColor: 'chestnut', clothes: 'navy', background: 'stone' },
   ],
   [
     'mark',
-    'male',
+    'Male',
     34,
     'Budapest',
-    'Hungary',
+    'HU',
     0,
     {
       skin: 'fair',
@@ -53,19 +53,19 @@ const rows: Row[] = [
   ],
   [
     'julia',
-    'female',
+    'Female',
     29,
     'Vienna',
-    'Austria',
+    'AT',
     4,
     { skin: 'light', hair: 'long', hairColor: 'blond', clothes: 'rust', background: 'sage' },
   ],
   [
     'daniel',
-    'male',
+    'Male',
     38,
     'Graz',
-    'Austria',
+    'AT',
     0,
     {
       skin: 'tan',
@@ -78,46 +78,46 @@ const rows: Row[] = [
   ],
   [
     'nora',
-    'female',
+    'Female',
     27,
     'Prague',
-    'Czechia',
+    'CZ',
     0,
     { skin: 'brown', hair: 'curly', hairColor: 'black', clothes: 'sand', background: 'slate' },
   ],
   [
     'peter',
-    'male',
+    'Male',
     45,
     'Brno',
-    'Czechia',
+    'CZ',
     95,
     { skin: 'fair', hair: 'crop', hairColor: 'gray', clothes: 'navy', background: 'stone' },
   ],
   [
     'elena',
-    'female',
+    'Female',
     36,
     'Bratislava',
-    'Slovakia',
+    'SK',
     180,
     { skin: 'tan', hair: 'bun', hairColor: 'black', clothes: 'white', background: 'sage' },
   ],
   [
     'samuel',
-    'male',
+    'Male',
     30,
     'Berlin',
-    'Germany',
+    'DE',
     0,
     { skin: 'dark', hair: 'crop', hairColor: 'black', clothes: 'rust', background: 'sky' },
   ],
   [
     'klara',
-    'female',
+    'Female',
     41,
     'Munich',
-    'Germany',
+    'DE',
     420,
     {
       skin: 'light',
@@ -130,28 +130,28 @@ const rows: Row[] = [
   ],
   [
     'adam',
-    'male',
+    'Male',
     26,
     'Warsaw',
-    'Poland',
+    'PL',
     1500,
     { skin: 'light', hair: 'curly', hairColor: 'chestnut', clothes: 'gray', background: 'slate' },
   ],
   [
     'sofia',
-    'female',
+    'Female',
     33,
     'Ljubljana',
-    'Slovenia',
+    'SI',
     2900,
     { skin: 'fair', hair: 'long', hairColor: 'brown', clothes: 'navy', background: 'stone' },
   ],
   [
     'thomas',
-    'male',
+    'Male',
     52,
     'Salzburg',
-    'Austria',
+    'AT',
     4300,
     {
       skin: 'fair',
@@ -164,38 +164,38 @@ const rows: Row[] = [
   ],
   [
     'mira',
-    'female',
+    'Female',
     24,
     'Zagreb',
-    'Croatia',
+    'HR',
     5800,
     { skin: 'brown', hair: 'bun', hairColor: 'brown', clothes: 'rust', background: 'sky' },
   ],
-  ['gabriel', 'male', 35, 'Cluj-Napoca', 'Romania', 7300, null],
+  ['gabriel', 'Male', 35, 'Cluj-Napoca', 'RO', 7300, null],
   [
     'lena',
-    'female',
+    'Female',
     38,
     'Hamburg',
-    'Germany',
+    'DE',
     9000,
     { skin: 'light', hair: 'side', hairColor: 'blond', clothes: 'gray', background: 'clay' },
   ],
   [
     'oliver',
-    'male',
+    'Male',
     29,
     'Copenhagen',
-    'Denmark',
+    'DK',
     11000,
     { skin: 'light', hair: 'short', hairColor: 'auburn', clothes: 'navy', background: 'sage' },
   ],
   [
     'amara',
-    'female',
+    'Female',
     32,
     'Vienna',
-    'Austria',
+    'AT',
     14000,
     {
       skin: 'dark',
@@ -208,71 +208,52 @@ const rows: Row[] = [
   ],
   [
     'david',
-    'male',
+    'Male',
     43,
     'Budapest',
-    'Hungary',
+    'HU',
     18000,
     { skin: 'tan', hair: 'side', hairColor: 'gray', clothes: 'white', background: 'slate' },
   ],
 ];
 
-const introductions = [
-  'I work as a landscape architect and spend most weekends outside, usually on a bike or with a sketchbook.\n\nI like quiet mornings, good bread and people who ask a second question.',
-  'Teacher during the week, amateur cook on Sundays. I moved here two years ago and still find streets I have never walked.',
-  'I repair old radios, play the viola badly and read far too many crime novels. Ask me about any of the three.',
-];
-const lookingFor = [
-  'Somebody curious, who likes to plan a trip as much as going on it. Age and distance matter less than a good conversation.',
-  'A calm person with a sense of humor. I would like to start with a coffee and see where it goes.',
-];
-const interests = [
-  'Cycling, drawing, markets, documentaries, learning Italian',
-  'Cooking, long walks, board games, choir',
-  'Radios, chamber music, hiking, crime novels',
-];
+/** The addresses of all photos by their ids. */
+export const drawings = new Map<string, string>();
+
+/** Everybody else is called like their user name. */
+const longName = new Map([['david', 'David-Alexander von Hohenberg-Lindenthal the Elder']]);
 
 function toPerson(
   [userName, gender, age, city, country, minutes, portrait]: Row,
   index: number,
 ): Person {
-  const photoUrl = portrait && drawPortrait(portrait);
-  const photos: Photo[] = photoUrl
-    ? [
-        { id: `${userName}-1`, url: photoUrl, isMain: true, isApproved: true },
-        {
-          id: `${userName}-2`,
-          url: drawPlace('#c9d3d8', '#7f8f88', '#5d6f66'),
-          isMain: false,
-          isApproved: true,
-        },
-        {
-          id: `${userName}-3`,
-          url: drawPlace('#e2cdb9', '#a37f68', '#7a5d4c'),
-          isMain: false,
-          isApproved: userName !== 'anna',
-        },
-      ]
-    : [];
+  const photos = photosOf(userName, portrait).map((drawing, number): OwnPhoto => {
+    const id = `${userName}-${number + 1}`;
+    drawings.set(id, drawing);
+    return { id, state: userName === 'anna' && number === 2 ? 'Pending' : 'Approved' };
+  });
   return {
     id: `m${index + 1}`,
     userName,
-    knownAs: userName.charAt(0).toUpperCase() + userName.slice(1),
+    knownAs: longName.get(userName) ?? userName.charAt(0).toUpperCase() + userName.slice(1),
     gender,
     age,
     city,
     country,
-    photoUrl,
+    mainPhotoId: photos[0]?.id ?? null,
     photos,
     online: minutes === 0,
-    lastActive: new Date(started - minutes * minute),
-    created: new Date(Date.now() - (30 + ((index * 53) % 400)) * day),
-    introduction: introductions[index % introductions.length],
-    lookingFor: lookingFor[index % lookingFor.length],
-    interests: interests[index % interests.length],
-    liked: ['mark', 'samuel', 'nora'].includes(userName),
+    lastActiveAt: new Date(started - minutes * minute),
+    createdAt: new Date(started - (30 + ((index * 53) % 400)) * day),
+    likedByMe: ['mark', 'samuel', 'nora'].includes(userName),
     likesMe: ['mark', 'adam', 'gabriel', 'nora'].includes(userName),
+    ...profileOf(userName, index),
   };
+}
+
+/** The address of the main photo, for the areas that have no ids of photos yet. */
+export function portraitOf({ mainPhotoId }: Person): string | null {
+  return (mainPhotoId && drawings.get(mainPhotoId)) ?? null;
 }
 
 export const people: Person[] = rows.map(toPerson);

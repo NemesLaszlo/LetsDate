@@ -2,37 +2,39 @@ import { Component, inject, input, output } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { Observable } from 'rxjs';
-import { Photo } from '../../api/members-api';
-import { ProfileApi } from '../../api/profile-api';
+import { OwnMember, OwnPhoto, ProfileApi } from '../../api/profile-api';
 import { OneAtATime } from '../../core/one-at-a-time';
 import { Session } from '../../core/session';
 import { ConfirmService } from '../../shared/dialog/confirm.service';
+import { PhotoUrlPipe } from '../../shared/photo-url';
 import { StatePanel } from '../../shared/states/state-panel';
 import { Toasts } from '../../shared/toasts';
 
 /** The photos of the signed-in user. Uploading and cropping come with the photo endpoints. */
 @Component({
   selector: 'app-profile-photos',
-  imports: [MatButton, MatIcon, MatIconButton, StatePanel],
+  imports: [MatButton, MatIcon, MatIconButton, PhotoUrlPipe, StatePanel],
   template: `
-    @if (photos().length > 0) {
+    @if (profile().photos.length > 0) {
       <ul role="list">
-        @for (photo of photos(); track photo.id) {
+        @for (photo of profile().photos; track photo.id) {
           <li class="panel">
             <img
-              [src]="photo.url"
+              [src]="photo.id | photoUrl: 'card'"
               [alt]="'Your photo ' + ($index + 1)"
-              [class.waiting]="!photo.isApproved"
+              [class.waiting]="photo.state !== 'Approved'"
             />
             <div class="row">
-              @if (photo.isMain) {
+              @if (photo.id === profile().mainPhotoId) {
                 <span class="small">Main photo</span>
-              } @else if (!photo.isApproved) {
-                <span class="small muted">Waiting for approval</span>
+              } @else if (photo.state !== 'Approved') {
+                <span class="small muted">
+                  {{ photo.state === 'Rejected' ? 'Not approved' : 'Waiting for approval' }}
+                </span>
               } @else {
                 <button matButton type="button" (click)="makeMain(photo)">Make main</button>
               }
-              @if (!photo.isMain) {
+              @if (photo.id !== profile().mainPhotoId) {
                 <button
                   matIconButton
                   type="button"
@@ -86,14 +88,14 @@ export class ProfilePhotos {
   private readonly session = inject(Session);
   private readonly once = new OneAtATime();
 
-  readonly photos = input.required<Photo[]>();
+  readonly profile = input.required<Pick<OwnMember, 'photos' | 'mainPhotoId'>>();
   readonly changed = output();
 
-  protected makeMain(photo: Photo): void {
+  protected makeMain(photo: OwnPhoto): void {
     this.run(photo, () => this.api.setMainPhoto(photo.id), 'This is your main photo now');
   }
 
-  protected async delete(photo: Photo): Promise<void> {
+  protected async delete(photo: OwnPhoto): Promise<void> {
     const confirmed = await this.confirm.ask({
       title: 'Delete this photo?',
       text: 'It is removed for everybody and cannot be brought back.',
@@ -103,7 +105,7 @@ export class ProfilePhotos {
     if (confirmed) this.run(photo, () => this.api.deletePhoto(photo.id), 'Photo deleted');
   }
 
-  private run({ id }: Photo, start: () => Observable<void>, done: string): void {
+  private run({ id }: OwnPhoto, start: () => Observable<void>, done: string): void {
     this.once.run(id, start).subscribe({
       next: () => {
         // The bar at the top shows the main photo too.

@@ -1,13 +1,12 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Member } from '../members-api';
-import { ProfileApi, ProfileTexts } from '../profile-api';
+import { OwnMember, OwnPhoto, ProfileApi, ProfileTexts } from '../profile-api';
 import { me } from './people';
 import { answer, answerData, scenario } from './scenario';
 
 @Injectable()
 export class DemoProfileApi extends ProfileApi {
-  get(): Observable<Member> {
+  get(): Observable<OwnMember> {
     return answerData(() => ({ ...me, photos: scenario().empty ? [] : [...me.photos] }));
   }
 
@@ -19,8 +18,10 @@ export class DemoProfileApi extends ProfileApi {
 
   setMainPhoto(id: string): Observable<void> {
     return answer(() => {
-      me.photos = me.photos.map((photo) => ({ ...photo, isMain: photo.id === id }));
-      me.photoUrl = me.photos.find((photo) => photo.isMain)?.url ?? null;
+      // The first photo is the main one.
+      const isMain = (photo: OwnPhoto) => photo.id === id;
+      me.photos = [...me.photos.filter(isMain), ...me.photos.filter((photo) => !isMain(photo))];
+      me.mainPhotoId = id;
     });
   }
 

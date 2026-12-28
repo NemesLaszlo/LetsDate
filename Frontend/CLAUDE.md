@@ -14,6 +14,7 @@ Node `^24.15` or `>=26`. Run them in this folder.
 | `npm run build`                        | production build in `dist/`; it must not print a warning                                                                                                  |
 | `npm test`                             | unit tests (Vitest, `src/**/*.spec.ts`)                                                                                                                   |
 | `npm run lint`, `npm run format:check` | ESLint without a single warning, Prettier (`npm run format` writes)                                                                                       |
+| `npm run typecheck`                    | the types of the browser tests; `npm run build` and `npm test` check those of the application                                                             |
 | `npm run e2e`                          | Playwright against `dist/`, so **build first**. It uses port 4211; the variable `PORT` changes it for a second run at the same time                       |
 | `npm run screenshots`                  | every page in light and dark; the folder is in `SCREENSHOTS`, default `test-results/screenshots`                                                          |
 
@@ -49,9 +50,13 @@ and the start page are in `core/app-info.ts` and nowhere else, except the `<titl
   title belongs to a page that calls `PageTitle.set`, such as the one of a member. Filters, page numbers and tabs live in the address, so
   that a reload and the back button work.
 - Forms are Signal Forms: `form(model, rules, { submission: submission(send) })` with `[formRoot]`. `submission` puts the errors of
-  the server at their fields and the others into `<app-form-error>`.
+  the server at their fields and the others into `<app-form-error>`, and lets the same values be sent again after an error.
+- A style for `button` in a component also reaches the buttons inside of its `<mat-menu>`. Give the button that opens the menu a class.
 - Pages see one kind of error, `AppError` (`core/http/app-error.ts`). The interceptor makes it out of every failed request and ends the
   session after a 401. Show it with `<app-load-state>` or `toasts.failed(error)`; do not write `catch` blocks that show their own text.
+- The server names each error with a code (`Backend/Common/ErrorCode.cs`). A new one gets an entry in `api/error-code.ts` and its sentence in
+  `core/http/error-texts.ts`, which wins over the text of the server. The number of the request is only shown for errors that nobody
+  can put right on the page. A 503 with a code means that a service is down, and one without a code that the server is.
 - Addresses have ids, not names: `/members/:id`, `/messages/:conversationId`.
 - Ids that the browser makes come from `newId()`. `crypto.randomUUID` is missing without HTTPS.
 - A day, such as a date of birth, is a `Date` at midnight **local** time. `parseDay` reads it and `isoDay` writes "1990-04-23" for the
@@ -96,26 +101,30 @@ Everybody who is signed in has `Public`. Pages about members ask for a profile w
 
 ## Shared parts
 
-| Part                                                                                                         | Use                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `matButton="filled"`                                                                                         | the one main action of a view. Others are `outlined` or plain. Add the class `danger` when something is deleted                                       |
-| `<app-submit-button [busy]="form().submitting()">`                                                           | sends a form; it cannot be pressed twice and keeps the focus. `danger` for deleting                                                                   |
-| `<app-text-field>`, `<app-number-field>`, `<app-select-field>`, `<app-date-field>`, `<app-date-range-field>` | a labeled field with its error text: `label`, `[field]`, and `hint`, `[rows]`, `type`, `[choices]` where they make sense                              |
-| `ConfirmService.ask({ title, text, confirm, danger })`                                                       | asks before something is lost; resolves to `true` or `false`                                                                                          |
-| `Toasts.done(text)`, `Toasts.failed(error)`                                                                  | a short message. A success disappears, an error stays until it is closed                                                                              |
-| `<app-load-state [of]="resource">`                                                                           | loading, offline, not found, no permission and error with "Try again". It shows nothing when there is data                                            |
-| `<app-state-panel heading text icon>`                                                                        | an empty state, with a button inside when there is something to do                                                                                    |
-| `<app-picture [url] [name] [alt]>`                                                                           | the square photo of a person, or the first letter of the name                                                                                         |
-| `<app-badge [count]>`                                                                                        | a number that wants attention; with the class `corner` at the corner of an icon or a picture                                                          |
-| `<button mat-menu-item appChoice [chosen]>`                                                                  | one of several choices in a menu, with a check mark                                                                                                   |
-| `SignOut.run()`, `Likes.set(id, liked, show)`, `OpenConversation.with(id)`                                   | the same action behind every button that offers it                                                                                                    |
-| `<app-avatar [name] [photoUrl] [online] [size]>`                                                             | photo or first letter, with the online mark                                                                                                           |
-| `<app-member-grid [members]>`, `<app-member-card>`, `<app-photo-grid>`                                       | members with the like button, photos                                                                                                                  |
-| `<app-paginator [page] [pageSize] [total]>`                                                                  | changes `?page=` by itself, leads from a page past the end to the last one, and is hidden when everything fits on one page. Show it while `total > 0` |
-| `<app-permission-matrix [available] [formField]>`                                                            | the permissions as checkboxes in groups. Ticking one ticks what it includes, unticking one unticks what includes it                                   |
-| `stayOpenWhile(() => busy())`                                                                                | in the constructor of a dialog that must not be closed while it saves                                                                                 |
-| `<app-tab-bar label [tabs] [selected]>`                                                                      | tabs in the query parameter `tab`; `tabOrFirst` reads it                                                                                              |
-| `<mat-icon svgIcon="name">`                                                                                  | an icon from the list in `shared/icons.ts`; or from the `routes.ts` of the feature                                                                    |
+| Part                                                                                                         | Use                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `matButton="filled"`                                                                                         | the one main action of a view. Others are `outlined` or plain. Add the class `danger` when something is deleted                                                                                                                          |
+| `<app-submit-button [busy]="form().submitting()">`                                                           | sends a form; it cannot be pressed twice and keeps the focus. `danger` for deleting                                                                                                                                                      |
+| `<app-text-field>`, `<app-number-field>`, `<app-select-field>`, `<app-date-field>`, `<app-date-range-field>` | a labeled field with its error text: `label`, `[field]`, and `hint`, `[rows]`, `type`, `[choices]` where they make sense                                                                                                                 |
+| `ConfirmService.ask({ title, text, confirm, danger })`                                                       | asks before something is lost; resolves to `true` or `false`                                                                                                                                                                             |
+| `Toasts.done(text)`, `Toasts.failed(error)`                                                                  | a short message. A success disappears, an error stays until it is closed                                                                                                                                                                 |
+| `<app-load-state [of]="resource">`                                                                           | loading, offline, not found, no permission and error with "Try again". It shows nothing when there is data                                                                                                                               |
+| `<app-state-panel heading text icon>`                                                                        | an empty state, with a button inside when there is something to do                                                                                                                                                                       |
+| `<app-picture [url] [name] [alt]>`                                                                           | the square photo of a person, or the first letter of the name. `id \| photoUrl: 'card'` gives the address of a photo; the sizes are `thumb`, `card` and `full`                                                                           |
+| `<app-badge [count]>`                                                                                        | a number that wants attention; with the class `corner` at the corner of an icon or a picture                                                                                                                                             |
+| `<button mat-menu-item appChoice [chosen]>`                                                                  | one of several choices in a menu, with a check mark                                                                                                                                                                                      |
+| `SignOut.run()`, `Likes.set(id, liked, show)`, `Blocks.ask(member)`, `OpenConversation.with(id)`             | the same action behind every button that offers it                                                                                                                                                                                       |
+| `Reports.open(subject, blockable)`                                                                           | the dialog that reports a member, a photo or a message. `blockable` is the id of a person who can be blocked as well, otherwise the box "Also block this person" is missing. `true` means blocked: the person is gone, so leave the page |
+| `<app-avatar [name] [photoUrl] [online] [size]>`                                                             | photo or first letter, with the online mark                                                                                                                                                                                              |
+| `<app-member-grid [members]>`, `<app-member-card>`                                                           | members with the like button                                                                                                                                                                                                             |
+| `<app-profile-view [member] [reportable] (blocked)>`                                                         | a whole profile. The page puts the heading and, with the attribute `profileActions`, the buttons between the tags; `nameAndAge(member)` is the heading                                                                                   |
+| `<app-member-menu [member] (blocked)>`                                                                       | the menu with "Block" and "Report" beside the buttons of a member                                                                                                                                                                        |
+| `<app-paginator [page] [pageSize] [total]>`                                                                  | changes `?page=` by itself, leads from a page past the end to the last one, and is hidden when everything fits on one page. Show it while `total > 0`                                                                                    |
+| `<app-country-field label [formField]>`                                                                      | a country, found by typing. The form has its two letters; `countryName(code)` is the name                                                                                                                                                |
+| `<app-permission-matrix [available] [formField]>`                                                            | the permissions as checkboxes in groups. Ticking one ticks what it includes, unticking one unticks what includes it                                                                                                                      |
+| `stayOpenWhile(() => busy())`                                                                                | in the constructor of a dialog that must not be closed while it saves                                                                                                                                                                    |
+| `<app-tab-bar label [tabs] [selected]>`                                                                      | tabs in the query parameter `tab`; `tabOrFirst` reads it                                                                                                                                                                                 |
+| `<mat-icon svgIcon="name">`                                                                                  | an icon from the list in `shared/icons.ts`; or from the `routes.ts` of the feature. A shared part that only some features load brings its own (`shared/profile-view/profile-icons.ts`)                                                   |
 
 ## Look
 
@@ -157,6 +166,8 @@ Rules the real implementation has to keep:
   all that a permission includes, not only the direct ones.
 - The last administrator stays one. The server refuses the change with a sentence, which the dialog shows.
 - Members never get the user name of somebody else, because people sign in with it.
+- `Member.photos` has only the approved photos, and `Member.facts` only what is filled in and not switched off by the administrators.
+- A member who was blocked, or who blocked, is `notFound` for the other one, also in lists, likes and reports.
 - `MemberQuery.gender` is missing when the address does not name one. The server then lists the other gender than that of the user.
 
 Messages that are not stored yet are in `features/messages/outbox.ts`, not in the page, so that they survive a change of the page. It sends
@@ -166,7 +177,9 @@ one at a time in each conversation. A message leaves it when the loaded conversa
 
 - A shared part has a unit test, and so has logic with cases. Material parts are used through their harnesses.
 - The browser tests are in `e2e/<feature>.spec.ts`. `testPages([...])` checks each page of its list for the heading, errors in the console,
-  sideways scrolling, texts that are cut off, accessibility (axe) and the size of everything that can be pressed, in both themes and at the four sizes: 360x740,
-  768x1024 and 1024x768 with touch, 1440x900 with a mouse. `open` shows a menu or a dialog first.
+  sideways scrolling, texts that are cut off, accessibility (axe) and the size of everything that can be pressed, in both themes and at
+  the four sizes: 360x740, 768x1024 and 1024x768 with touch, 1440x900 with a mouse. `open` shows a menu or a dialog first. The layout is
+  measured once more with wider letters, because the system font is a different one on every computer.
+- Messages that disappear by themselves stay for a minute in the browser tests (`useScenario`).
 - One rule is switched off for one check: `region` while a menu is open, because Material puts menus at the end of the document.
 - Look at the screenshots after a visual change. The tests do not see that something is ugly.

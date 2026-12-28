@@ -19,6 +19,8 @@ export interface Scenario {
   hang?: boolean;
   /** Messages cannot be sent. */
   failSending?: boolean;
+  /** Nobody can be blocked. */
+  failBlocking?: boolean;
   /** The signed-in user has no profile yet. */
   incomplete?: boolean;
   /** Other permissions for the signed-in user than those of the account. An empty list is an ordinary member. */

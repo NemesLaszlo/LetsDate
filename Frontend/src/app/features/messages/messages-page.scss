@@ -80,7 +80,7 @@ app-badge {
 @media (min-width: 720px) {
   :host {
     display: grid;
-    grid-template-columns: clamp(15rem, 32%, 22rem) minmax(0, 1fr);
+    grid-template-columns: clamp(18rem, 32%, 22rem) minmax(0, 1fr);
     overflow: hidden;
     height: calc(var(--app-visible-height) - var(--app-bar) - 4rem);
     min-height: 18rem;

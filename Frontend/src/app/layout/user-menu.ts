@@ -108,10 +108,17 @@ import { Area, areas, moderation, openPages } from './areas';
       position: relative;
       display: flex;
     }
-    @media (max-width: 719.98px) {
+    // Below this width, the room is needed for the navigation and the state of the connection.
+    @media (max-width: 959.98px) {
       .name {
         display: none;
       }
+    }
+    .name {
+      max-width: 12rem;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
   `,
 })
