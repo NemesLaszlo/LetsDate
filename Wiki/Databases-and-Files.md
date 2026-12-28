@@ -120,7 +120,7 @@ and delete there, and nobody else needs any. In a container, the folder has to b
 
 ## A store in the cloud
 
-Every value marked "secret" is better given as an environment variable or through the secret store of your platform. `Folder` is always optional. It
+Every value marked "secret" is better given as an environment variable or through the secret store of your platform. `RootPath` is always optional. It
 is a folder in the store, such as `letsdate/files`, and empty means the top.
 
 **Keep the store private.** Browsers never go there. LetsDate reads the file and passes it on.
@@ -303,5 +303,5 @@ deletes the folder. If the store does not answer, a job that runs every hour doe
 
 ### Several servers
 
-SQLite is for one server. Several servers need one of the other three, and every server must reach the same file store, see
-[Several servers](Several-Servers.md).
+SQLite is for one node. Several nodes need one of the other three, and every node must reach the same file storage, see
+[Several servers](Several-Servers.md#database).

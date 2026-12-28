@@ -90,8 +90,8 @@ EmailSettings__FromEmail=no-reply@example.com
 EmailSettings__SmtpPassword='pa$$word#1'
 ```
 
-Two underscores stand for each level, see [Settings](Install.md#settings). A value with `$` or `#` needs single quotes around it, otherwise Docker
-changes it. The file [`appsettings.json`](../Backend/LetsDate/appsettings.json) explains all settings. Then start LetsDate again with the new values:
+Two underscores stand for each level, see [Settings](Settings.md). A value with `$` or `#` needs single quotes around it, otherwise Docker
+changes it. [Settings](Settings.md) lists all of them. Then start LetsDate again with the new values:
 
 ```bash
 docker compose up --detach
@@ -157,16 +157,14 @@ Make a backup first. [Upgrade and backup](Upgrade-and-Backup.md) has the command
 
 ## When something goes wrong
 
-These sentences come from the scripts. The sentences of LetsDate itself are on [When it does not start](Install.md#when-it-does-not-start).
+`run.sh` and `run.ps1` say in a sentence what is missing, and show the end of the log when LetsDate does not start. This shows more of it:
 
-| What you see | What to do |
-|---|---|
-| `Docker with Compose is not installed.` | install it, or only the Compose plugin if you have Docker already |
-| `Docker does not answer. Start Docker, and check that you may use it: docker info` | start Docker Desktop, or `sudo systemctl start docker`. On Linux, only root and the group `docker` may use it |
-| `Backend/submodules/CommonLibraries is empty.` | run `git submodule update --init` in the folder `LetsDate` |
-| `The image was not built. The reason is above. Nothing was started or changed.` | often a download that failed. Run it again |
-| `LetsDate does not answer. The end of its log is above.` | the reason is in these lines. Docker starts it again and again until you run the command that the script shows |
-| the port is already in use | another program has 5100. Choose [another port](#change-a-setting) |
+```bash
+docker compose logs --tail 100
+```
+
+[Troubleshooting](Troubleshooting.md#docker) has the sentences of the scripts, and
+[those of LetsDate itself](Troubleshooting.md#the-application-does-not-start).
 
 ## In detail
 
@@ -204,7 +202,7 @@ change the version there and build again.
 
 ### Other files in the folder
 
-`compose.cluster.yaml` starts two servers with everything they need, see [Try it on one computer](Several-Servers.md#try-it-on-one-computer). The
+`compose.cluster.yaml` starts two nodes with everything they need, see [Try it on one computer](Several-Servers.md#try-it-on-one-computer). The
 folder `helm` is for [Kubernetes](Install-Kubernetes.md).
 
 ## Sources

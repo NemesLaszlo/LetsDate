@@ -286,7 +286,7 @@ They apply after a restart.
 | What you see | Why, and what to do |
 |---|---|
 | No mail arrives, and the log says that the login was refused | Wrong user or password. Many providers need an app password |
-| The log says that the sender was refused | `SenderAddress` has to be an address that this login may use |
+| The log says that the sender was refused | `FromEmail` has to be an address that this login may use |
 | No answer from the server | The port is wrong, or a firewall is in between. Many hosting companies block port 25 |
 | Mails arrive in the spam folder | The domain of the sender does not say that this server may send for it. Ask whoever looks after the domain for the entries SPF, DKIM and DMARC |
 | No mail arrives, and the log says nothing | There is no account with this name or address, or it is disabled. LetsDate does not tell on the page |
@@ -362,7 +362,7 @@ nobody in, because the secret of a session is missing. To encrypt them, give eve
 
 | Value | What it does |
 |---|---|
-| `Auto` | Port 465: encrypted from the start. Other ports: begins without and switches to encryption. Only when no `User` is set does it also send to a server that offers no encryption |
+| `Auto` | Port 465: encrypted from the start. Other ports: begins without and switches to encryption. Only when no `SmtpUser` is set does it also send to a server that offers no encryption |
 | `StartTls` | Begins without encryption and switches to it before anything is sent. No mail if the server does not offer it |
 | `Tls` | Encrypted from the start, usually on port 465 |
 | `None` | No encryption. The login and the mails can be read on the way. Only for a server in the same private network |

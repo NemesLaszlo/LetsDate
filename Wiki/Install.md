@@ -28,7 +28,9 @@ A **container** is a program that runs shut off from the rest of the computer, w
 Nobody publishes a finished image of LetsDate. You build it from the source code, and each guide says how. If you find an image of this
 name on the internet, it is from somebody else.
 
-One server is enough for most installations. For more than one, read [Several servers](Several-Servers.md).
+One node, which means one running LetsDate, is enough for most installations. For more than one, read [Several servers](Several-Servers.md).
+
+If many people will use it, read [Planning](Planning.md) first. It helps to choose the database, the place of the photos and the proxy.
 
 ## What you need
 
@@ -101,26 +103,20 @@ Then open the page in a browser. In the log, the last line of a start is "The ap
 
 ## When it does not start
 
-LetsDate says in one line why it cannot start, and then ends. Each guide says where the log is. The line begins with "The application cannot start":
+LetsDate says in one line why it cannot start, and then ends. The line begins with "The application cannot start" and names the setting or the reason:
 
-| What the line says | What to do |
+```
+The application cannot start: CacheSettings:Type is "SqlServer", but it has to be one of InMemory, Redis.
+```
+
+This shows the log:
+
+| Way | Command |
 |---|---|
-| `The application cannot start: ConnectionStrings:InternalDbType is "Postgres", but ConnectionStrings:InternalDb still names a file of SQLite.` | a setting is missing or wrong, and the line names it. There is a line for each problem |
-| `The application cannot start: CacheSettings:Type is "SqlServer", but it has to be one of InMemory, Redis.` | a typing error, or a value that does not exist. The line lists those that do |
-| a line with `appsettings.json` and `LineNumber` | the file is not valid JSON. Often a comma or a quotation mark is missing. The number counts from 0, so look one line further down. A backslash is written twice |
-| a line with `Access to the path ... is denied` | a folder for the files cannot be created or written. The account that runs LetsDate needs the right to write there |
-| a line with the words of a database, such as `Failed to connect` or `unable to open database file` | the database does not answer, refuses the login, or its file cannot be opened. |
-| a line with `address already in use` or `Failed to bind to address` | another program uses the port already, or the account may not use it. Choose another port |
+| Docker, in the folder `Docker` | `docker compose logs --tail 100` |
+| Kubernetes | `kubectl logs deployment/letsdate --namespace letsdate` |
 
-These lines are warnings or notes. LetsDate starts all the same:
-
-| What the log says | Meaning |
-|---|---|
-| `The cache does not answer, and the application starts without it.` | Redis is away. See [When something is away](Several-Servers.md#when-something-is-away) |
-| `Before you add a second node, look at these settings: ...` | nothing to do with one server. With several, see [Several servers](Several-Servers.md#set-it-up) |
-| `appsettings.json is read-only. New settings have their defaults until the file is updated` | normal in a container |
-
-If the line is not enough, set `Serilog:MinimumLevel:Default` to `Debug` for one start. The log then has all details of the failure.
+[Troubleshooting](Troubleshooting.md#the-application-does-not-start) has these lines with what to do, and those that are no problem.
 
 ## In detail
 
@@ -130,10 +126,7 @@ All settings are in the file `Backend/LetsDate/appsettings.json`, with an explan
 a program gets when it starts: `EmailSettings__SmtpPort=465` is the value `SmtpPort` in the section `EmailSettings`. With Docker, it goes into the file
 `settings.env`. On Kubernetes, it goes into your values or into a Secret.
 
-In the name of a variable, two underscores stand for each level. The entries of a list are numbered from 0: `HttpSettings__TrustedProxies__0`. A
-variable comes before the file. In this wiki, `EmailSettings:SmtpPort` is the short form.
-
-Every change needs a restart of LetsDate.
+Every change needs a restart of LetsDate. [Settings](Settings.md) says more about the names, and lists all of them with their options and defaults.
 
 ### Where everything is
 
@@ -151,7 +144,7 @@ there can be two more files whose names begin with `database.db`. They belong to
 |---|---|
 | `http://localhost:5100` | LetsDate with Docker |
 | `http://localhost:5101` | the demo with Docker |
-| `http://localhost:5110` to `5113` | [two servers on one computer](Several-Servers.md#try-it-on-one-computer), for trying |
+| `http://localhost:5110` to `5113` | [two nodes on one computer](Several-Servers.md#try-it-on-one-computer), for trying |
 | port 8080 | LetsDate inside a container |
 
 ### Commands

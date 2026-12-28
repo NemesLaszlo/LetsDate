@@ -182,7 +182,7 @@ The data is the same everywhere, so a backup from Docker also works on Kubernete
 2. Install LetsDate in the new place. Do not create an administrator, because yours is in the backup.
 3. Stop the new one, and put `database.db` and the folder `FileStorage` into its data folder. [Where everything is](Install.md#where-everything-is) names it
    for each way. The commands under [Go back to a backup](#go-back-to-a-backup) do this.
-4. Bring your settings over by hand. They have the same names everywhere, see [Settings](Install.md#settings).
+4. Bring your settings over by hand. They have the same names everywhere, see [Settings](Settings.md).
 5. Start it, and look whether everything is there. Then let the name of your address lead to the new computer.
 
 For the backup of another way, pack the file in the form that the commands expect: `database.db` and `FileStorage` at the top of `letsdate-data.tar.gz`,
@@ -192,20 +192,17 @@ To move from SQLite to a database server, see [Move to another database](Command
 
 ## When something goes wrong
 
-| What you see | What to do |
-|---|---|
-| After an update, `run.sh` or `run.ps1` stops with `LetsDate does not answer` | the reason is above this line. Correct it and run the same command again. The old version is replaced already, so if you cannot correct it, [go back](#go-back-to-a-backup) |
-| `Backend/submodules/CommonLibraries is empty.`, or the build names missing types | `git submodule update --init` was left out |
-| `unable to open database file` after going back | the files belong to another user. They have to belong to the number 1654, the user of LetsDate in the container |
-| `database disk image is malformed` | the copy was made while LetsDate was running, or an old file with the ending `-wal` was left next to it. Take the backup again, into an empty folder |
-| The form for the first administrator shows up after going back | LetsDate has an empty database. Stop it, and check whether `database.db` is directly in the data folder |
+If LetsDate does not start after an update, the reason is in the log. Correct it and run the same command again. The old version is replaced already, so
+if you cannot correct it, [go back](#go-back-to-a-backup).
+
+[Troubleshooting](Troubleshooting.md#after-an-update-or-a-restore) says what else can happen after an update or after going back.
 
 ## In detail
 
 ### The database is updated by itself
 
-A new version brings the tables to its own form before it answers the first request. With several servers and a database server, one does it and the
-others wait:
+A new version brings the tables to its own form before it answers the first request. With several nodes and a database server, one does it and the
+[others wait](Several-Servers.md#database):
 
 | Way | How long it may take |
 |---|---|
