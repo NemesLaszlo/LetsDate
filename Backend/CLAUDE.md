@@ -61,7 +61,8 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
 6. New settings: a comment above each value in `LetsDate/appsettings.json`, and a check that `LetsDate/SettingsCheck.cs` calls.
    `ReadSection` finds wrong forms, `CheckJob` also a wrong schedule. How a comment looks is under [Settings](#settings).
 7. Tests in `LetsDate.Tests/`. `TestEngines` runs a class on all four engines, `TestLogin` signs in, and `TestMembers` adds people to an application.
-   `TwoServers` has two of them on one database, for what happens at the same moment.
+   `TwoServers` has two of them on one database, for what happens at the same moment, and `InterruptedTransactions` puts something between two steps
+   of one request.
    Each endpoint gets a line in `Api/EndpointTable.cs`, and a public one also in [Public endpoints](#public-endpoints).
 
 ## Patterns
@@ -80,8 +81,8 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
 - **Texts that a moderator cleared** stay cleared. Whoever changes texts sends the `revision` of the page along, and `TakeOwnForTextsAsync` answers
   `ProfileChanged` when the page is older than the last clearing.
 - **Lists of members** can pass thousands of rows, so the indexes of `Member` for the two orders also have the columns of the filters. A new filter needs its
-  column there. Two more things keep SQL Server from a plan that takes seconds: the offset is a constant and no parameter, and Discover sorts by
-  an expression. `MemberListSpeedTests` has both and says why.
+  column there. Two more things keep SQL Server from a plan that takes seconds: the offset is a constant and no parameter (`MemberReader`), and
+  Discover sorts by an expression (`DiscoverService`). Ask for anything more only for the members of the page.
 - **DTOs** are named `<Entity>DTO` when they go out, `<Action><Entity>DTO` when they come in, and `Query<Entity>DTO` for a filter. Entities never leave a controller.
 - **Text of people** is plain text with `[StringLength]` and `[PlainText]`, which refuses control characters. Store it with `Texts.OneLine`, or with
   `Texts.Lines` when it can have several.
@@ -92,7 +93,12 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
   the first administrator has no profile. The hub asks `ICurrentMember` at every call. Both then call `IMemberActivity.NoteAsync`, which writes the last
   activity every five minutes at most. Only for the person who is signed in: nobody is active because somebody else opens their profile.
 - **Who sees whom:** start at `IMemberVisibility.VisibleToAsync(viewerId)` in every query that shows a member or something of one. Who is missing there
-  answers 404 `NotFound`, the same as somebody who does not exist: nobody may find out that they were blocked.
+  answers 404 `NotFound`, the same as somebody who does not exist: nobody may find out that they were blocked. Whoever does something with another member
+  starts with `EnsureVisibleAsync`.
+- **Likes, passes and blocks** are rows that can be there once: add them with `RowOnce.AddOnceAsync`, which says whether this call did it. Doing or undoing
+  something twice is no error. No answer, count, order or message may depend on the passes of somebody else.
+- **Whether a like is mutual** is read after its own commit. Before that, two likes at the same moment do not see each other. Only the call that added the row
+  tells the other one with `IMemberNotifier.MatchedAsync`, so nobody is told twice about the same like.
 - **Whom somebody searches for** is made of a `MemberFilterDTO` by `MemberFilter`, for the list and for Discover.
 - **What moderators do with a member** goes through `IMemberModerationService`, which joins the transaction of the caller. It checks inside the transaction that the
   member is not the moderator, and that only an administrator touches an account with a permission.
@@ -189,7 +195,7 @@ done
 A test fails when an engine has no migration for the latest tables. `LetsDate.Tests/Tables/` has the keys, indexes and foreign keys as lists: change them
 together with the table, and give a new table a row in `TestRows.OneOfEach`. `TableRulesTests` and `DatabaseCommandTests` run on SQLite, and with
 `LETSDATE_LIVE_TESTS=1` on the engines whose servers run. With `LETSDATE_SPEED_TESTS=1`,
-`MemberListSpeedTests` measures the list and Discover with 100,000 members.
+`MemberListSpeedTests` measures the list, Discover and the likes with 100,000 members.
 
 The application migrates its database at the start. The same and more by command, with the settings of the application or with `--db-type` and
 `--db-connection-string`; `--help` behind each command explains it:

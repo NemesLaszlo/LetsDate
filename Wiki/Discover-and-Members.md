@@ -117,7 +117,7 @@ All below `/api`, for signed-in members:
 | `GET /discover` | the next profiles, with the same filters; `count` (5, at most 10) |
 | `POST /discover/passes`, `POST /discover/passes/undo` | pass, undo; `memberId` is in the body |
 | `POST /likes`, `POST /likes/remove` | like, and take it back; `memberId` is in the body. The answer to a like says `mutual` when both like each other |
-| `GET /likes` | the two lists, `Liked` and `LikedBy` |
+| `GET /likes` | three lists: `Liked`, `LikedBy` and `Mutual`, each with the newest first |
 
 Passing, liking and blocking never have the id of the other person in the address, because addresses end up in stored errors and in the logs of
 servers and proxies.

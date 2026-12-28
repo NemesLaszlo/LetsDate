@@ -3,6 +3,7 @@ using CommonLibraries;
 using CommonLibraries.Core.Pagination;
 using LetsDate.Common.Services.Accounts;
 using LetsDate.Common.Settings;
+using LetsDate.Services.Members.Models.Likes.DTOs;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Members.DTOs;
 using LetsDate.Services.Members.Models.Photos;
@@ -25,43 +26,75 @@ internal sealed class MemberReader(IMembersDbContext db, IMemberVisibility visib
     internal sealed record CardRow(Guid Id, string KnownAs, DateOnly BirthDate, string City, Country Country, Guid? MainPhotoId, DateTime LastActiveAt,
         bool LikedByMe);
 
+    /// <summary>What a profile needs of a member, without what is in other tables.</summary>
+    internal sealed record ProfileRow(Member Member, bool LikedByMe, bool LikesMe);
+
     public async Task<PaginationDTO<MemberCardDTO>> ListCardsAsync(Guid viewerId, Func<IQueryable<Member>, IQueryable<Member>> choose,
         IPaginationInput page, CancellationToken cancelToken)
     {
         var found = choose(await visibility.VisibleToAsync(viewerId, cancelToken));
-        var (offset, count) = (page.Offset ?? 0, page.Count ?? PageLimits.DefaultCount);
-        var rows = await SelectCards(found, viewerId, offset, count).ToArrayAsync(cancelToken);
+        var rows = await readRowsAsync(viewerId, found, page, cancelToken);
+
+        var cards = rows.Items.Select(m => new MemberCardDTO
+        {
+            Id = m.Id,
+            KnownAs = m.KnownAs,
+            Age = ageOf(m.BirthDate),
+            City = m.City,
+            Country = m.Country,
+            MainPhotoId = m.MainPhotoId,
+            LastActiveAt = m.LastActiveAt,
+            LikedByMe = m.LikedByMe
+        });
+        return new() { Offset = rows.Offset, Count = rows.Count, TotalItemCount = rows.TotalItemCount, Items = [.. cards] };
+    }
+
+    public async Task<PaginationDTO<LikedMemberDTO>> ListLikesAsync(Guid viewerId, IQueryable<Member> found, IPaginationInput page,
+        CancellationToken cancelToken)
+    {
+        var rows = await readRowsAsync(viewerId, found, page, cancelToken);
+
+        // This is asked only for the members of the page. As a part of the query above, SQL Server read all likes that there are for it.
+        var ids = rows.Items.Select(m => m.Id).ToArray();
+        var likesMe = await db.MemberLikes
+            .Where(l => l.TargetId == viewerId && ids.Contains(l.SourceId))
+            .Select(l => l.SourceId)
+            .ToHashSetAsync(cancelToken);
+
+        var cards = rows.Items.Select(m => new LikedMemberDTO
+        {
+            Id = m.Id,
+            KnownAs = m.KnownAs,
+            Age = ageOf(m.BirthDate),
+            City = m.City,
+            Country = m.Country,
+            MainPhotoId = m.MainPhotoId,
+            LastActiveAt = m.LastActiveAt,
+            LikedByMe = m.LikedByMe,
+            Mutual = m.LikedByMe && likesMe.Contains(m.Id)
+        });
+        return new() { Offset = rows.Offset, Count = rows.Count, TotalItemCount = rows.TotalItemCount, Items = [.. cards] };
+    }
+
+    private async Task<PaginationDTO<CardRow>> readRowsAsync(Guid viewerId, IQueryable<Member> found, IPaginationInput page,
+        CancellationToken cancelToken)
+    {
+        var offset = page.Offset ?? 0;
+        var count = page.Count ?? PageLimits.DefaultCount;
+
         return new()
         {
             Offset = offset,
             Count = count,
             TotalItemCount = await found.CountAsync(cancelToken),
-            Items =
-            [
-                .. rows.Select(m => new MemberCardDTO
-                {
-                    Id = m.Id,
-                    KnownAs = m.KnownAs,
-                    Age = ageOf(m.BirthDate),
-                    City = m.City,
-                    Country = m.Country,
-                    MainPhotoId = m.MainPhotoId,
-                    LastActiveAt = m.LastActiveAt,
-                    LikedByMe = m.LikedByMe
-                })
-            ]
+            Items = await SelectCards(found, viewerId, offset, count).ToArrayAsync(cancelToken)
         };
     }
 
     public async Task<IReadOnlyList<MemberDTO>> ListProfilesAsync(Guid viewerId, Func<IQueryable<Member>, IQueryable<Member>> choose,
         CancellationToken cancelToken)
     {
-        var rows = await choose(await visibility.VisibleToAsync(viewerId, cancelToken)).AsNoTracking().Select(m => new
-        {
-            Member = m,
-            LikedByMe = db.MemberLikes.Any(l => l.SourceId == viewerId && l.TargetId == m.Id),
-            LikesMe = db.MemberLikes.Any(l => l.SourceId == m.Id && l.TargetId == viewerId)
-        }).ToArrayAsync(cancelToken);
+        var rows = await SelectProfiles(choose(await visibility.VisibleToAsync(viewerId, cancelToken)), viewerId).ToArrayAsync(cancelToken);
         var details = await readDetailsAsync([.. rows.Select(r => r.Member.Id)], cancelToken);
         return
         [
@@ -154,6 +187,11 @@ internal sealed class MemberReader(IMembersDbContext db, IMemberVisibility visib
     internal IQueryable<CardRow> SelectCards(IQueryable<Member> found, Guid viewerId, int offset, int count) =>
         skip(found, offset).Take(count).Select(m => new CardRow(m.Id, m.KnownAs, m.BirthDate, m.City, m.Country, m.MainPhotoId, m.LastActiveAt,
             db.MemberLikes.Any(l => l.SourceId == viewerId && l.TargetId == m.Id)));
+
+    /// <summary>The query for whole profiles. The test that measures it uses it too.</summary>
+    internal IQueryable<ProfileRow> SelectProfiles(IQueryable<Member> found, Guid viewerId) => found.AsNoTracking().Select(m => new ProfileRow(m,
+        db.MemberLikes.Any(l => l.SourceId == viewerId && l.TargetId == m.Id),
+        db.MemberLikes.Any(l => l.SourceId == m.Id && l.TargetId == viewerId)));
 
     /// <summary>
     /// Leaves out the first members. The Skip of Entity Framework would make a parameter of the number, and SQL Server would use the plan of the

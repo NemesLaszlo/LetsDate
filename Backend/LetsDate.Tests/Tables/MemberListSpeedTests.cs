@@ -3,21 +3,27 @@ using System.Globalization;
 using System.Text;
 using LetsDate.Common.Settings;
 using LetsDate.Database;
+using LetsDate.Database.Services;
 using LetsDate.Services.Members.Models.Blocks;
 using LetsDate.Services.Members.Models.Discover;
+using LetsDate.Services.Members.Models.Discover.DTOs;
 using LetsDate.Services.Members.Models.Likes;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Members.DTOs;
 using LetsDate.Services.Members.Models.Profile;
+using LetsDate.Services.Members.Services.Discover;
+using LetsDate.Services.Members.Services.Likes;
 using LetsDate.Services.Members.Services.Members;
+using LetsDate.Services.Members.Services.Notifications;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LetsDate.Tests.Tables;
 
 /// <summary>
-/// The list of members and Discover are fast enough with 100,000 members on PostgreSQL and SQL Server. This takes minutes, so it only runs with <c>LETSDATE_SPEED_TESTS=1</c>,
-/// and on an engine other than SQLite also with <c>LETSDATE_LIVE_TESTS=1</c>. The file <c>member-list-&lt;engine&gt;.txt</c> next to the tests then has the time
+/// The list of members, Discover and the likes are fast enough with 100,000 members on PostgreSQL and SQL Server. This takes minutes, so it only
+/// runs with <c>LETSDATE_SPEED_TESTS=1</c>, and on an engine other than SQLite also with <c>LETSDATE_LIVE_TESTS=1</c>. The file <c>member-list-&lt;engine&gt;.txt</c> next to the tests then has the time
 /// and the plan of every query.
 /// </summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
@@ -27,6 +33,7 @@ public sealed class MemberListSpeedTests(DbType type)
     private const int LargeCountryCount = 30_000;
     private const int SmallCountryCount = 50;
     private const int ChoiceCount = 30_000;
+    private const int LikerCount = 10_000;
     private const Country LargeCountry = Country.HU;
     private const Country SmallCountry = Country.LI;
     private static readonly TimeSpan limit = TimeSpan.FromMilliseconds(200);
@@ -36,10 +43,13 @@ public sealed class MemberListSpeedTests(DbType type)
     private readonly List<(string Name, TimeSpan Fastest, TimeSpan Median)> _times = [];
     private TestEngineDatabase _database = null!;
     private Guid[] _interests = null!;
+    private int _judged;
 
     // Both are men who like and passed 30,000 people each. The first one has some women left, the second one none.
     private readonly Guid _caller = Guid.NewGuid();
     private readonly Guid _finished = Guid.NewGuid();
+    // A woman whom 10,000 people like, and who likes some of them.
+    private readonly Guid _popular = Guid.NewGuid();
 
     [OneTimeSetUp]
     public async Task Fill()
@@ -57,11 +67,16 @@ public sealed class MemberListSpeedTests(DbType type)
             .Select(interest => new MemberInterest { MemberId = m.Id, InterestId = interest })));
         await saveChoicesAsync(_caller, members, keep: 200);
         await saveChoicesAsync(_finished, members, keep: 0);
+        await savePopularAsync(members);
         // Some block the caller, and the caller blocks others.
         await saveAsync(members.Skip(1000).Take(200).Select(m => new MemberBlock { BlockerId = _caller, BlockedId = m.Id, CreatedAt = now })
             .Concat(members.Skip(2000).Take(200).Select(m => new MemberBlock { BlockerId = m.Id, BlockedId = _caller, CreatedAt = now })));
         await finishAsync();
     }
+
+    /// <summary>Each test judges only what it measured itself.</summary>
+    [SetUp]
+    public void StartToMeasure() => _judged = _times.Count;
 
     [OneTimeTearDown]
     public async Task Delete()
@@ -79,10 +94,9 @@ public sealed class MemberListSpeedTests(DbType type)
     public async Task Every_page_of_the_list_is_fast()
     {
         await using var db = _database.Open();
-        var visibility = new MemberVisibility(new CurrentMember(db), new TestAccounts(db), db);
-        var settings = new TestSettings<ProfileSettings>(new());
-        var filter = new MemberFilter(db, settings, new TestClock(now));
-        var reader = new MemberReader(db, visibility, new TestAccounts(db), settings, new TestClock(now));
+        var visibility = visibilityOf(db);
+        var filter = filterOf(db);
+        var reader = readerOf(db);
         foreach (var (where, country) in new[] { ("large country", $"{LargeCountry}"), ("small country", $"{SmallCountry}"), ("any country", MemberFilterDTO.AnyCountry) })
             foreach (var (what, lookingFor, interests) in new (string, LookingFor?, Guid[])[]
             {
@@ -106,34 +120,66 @@ public sealed class MemberListSpeedTests(DbType type)
     public async Task Discover_is_fast()
     {
         await using var db = _database.Open();
-        foreach (var (who, caller, isAnybodyLeft) in new[] { ("some are left", _caller, true), ("nobody is left", _finished, false) })
-            foreach (var (where, country) in new (string, Country?)[] { ("large country", LargeCountry), ("small country", SmallCountry), ("any country", null) })
-            {
-                var since = now.AddDays(-30);
-                var chosen = db.MemberLikes.Where(l => l.SourceId == caller).Select(l => l.TargetId)
-                    .Concat(db.MemberPasses.Where(p => p.MemberId == caller && p.CreatedAt > since).Select(p => p.TargetId));
-                var members = (await visibleMembersAsync(db, caller)).Where(m => m.MainPhotoId != null && !chosen.Contains(m.Id));
-                if (country != null)
-                    members = members.Where(m => m.Country == country);
-                // Everybody here is active, so the condition changes nothing in the order. But no index has this order, so the engine reads all members
-                // who fit at once. Otherwise it reads an index until five are found, which it expects to be soon. For somebody who chose nearly
-                // everybody that is the whole table, one look-up after the other, and SQL Server took seconds.
-                var found = await measureAsync($"Discover, {where}, {who}",
-                    members.OrderByDescending(m => m.State == MemberState.Active ? m.LastActiveAt : (DateTime?)null).ThenByDescending(m => m.Id).Take(5)
-                        .Select(m => m.Id));
-                if (country != SmallCountry)
-                    Assert.That(found, Is.EqualTo(isAnybodyLeft ? 5 : 0), $"{where}, {who}");
-            }
+        await measureDiscoverAsync(db, _caller, "some are left", 5);
+        await measureDiscoverAsync(db, _finished, "nobody is left", 0);
         assertAllWereFast();
     }
 
-    // Whom the caller sees. Of these, the women from 18 to 99, which is the widest search.
-    private static async Task<IQueryable<Member>> visibleMembersAsync(AppDb db, Guid caller)
+    /// <param name="db">The database.</param>
+    /// <param name="readerId">Who looks. He gets everybody whom he can search for.</param>
+    /// <param name="who">For the file.</param>
+    /// <param name="expected">How many he finds outside the small country.</param>
+    private async Task measureDiscoverAsync(AppDb db, Guid readerId, string who, int expected)
     {
-        var (youngest, oldest) = (DateOnly.FromDateTime(now.AddYears(-18)), DateOnly.FromDateTime(now.AddYears(-100)));
-        return (await new MemberVisibility(new CurrentMember(db), new TestAccounts(db), db).VisibleToAsync(caller, CancellationToken.None))
-            .Where(m => m.Gender == Gender.Female && m.BirthDate <= youngest && m.BirthDate > oldest);
+        var reader = readerOf(db);
+        var discover = new DiscoverService(db, reader, visibilityOf(db), filterOf(db), new TestAccounts(db), new TestClock(now));
+
+        foreach (var country in new[] { $"{LargeCountry}", $"{SmallCountry}", MemberFilterDTO.AnyCountry })
+        {
+            var query = new QueryDiscoverDTO { Country = country, MinAge = 18, MaxAge = 99 };
+            var fits = await filterOf(db).CreateAsync(readerId, query, CancellationToken.None);
+            var members = fits(await visibilityOf(db).VisibleToAsync(readerId, CancellationToken.None));
+            var next = discover.SelectNext(members, readerId, query.Count);
+
+            var found = await measureAsync($"Discover, country {country}, {who}", reader.SelectProfiles(next, readerId));
+
+            if (country != $"{SmallCountry}")
+                Assert.That(found, Is.EqualTo(expected), $"{country}, {who}");
+        }
     }
+
+    [Test]
+    public async Task The_lists_of_likes_are_fast()
+    {
+        await using var db = _database.Open();
+        await measureLikesAsync(db, _caller, "likes many");
+        await measureLikesAsync(db, _popular, "is liked by many");
+        assertAllWereFast();
+    }
+
+    private async Task measureLikesAsync(AppDb db, Guid readerId, string who)
+    {
+        var reader = readerOf(db);
+        var transactions = new TransactionService(db, NullLogger<TransactionService>.Instance);
+        var likes = new LikeService(db, reader, visibilityOf(db), new TestAccounts(db), transactions, new SilentNotifier(), new TestClock(now));
+
+        foreach (var list in Enum.GetValues<LikeList>())
+        {
+            var visible = await visibilityOf(db).VisibleToAsync(readerId, CancellationToken.None);
+            var found = likes.SelectList(visible, readerId, list);
+
+            await measureAsync($"{list}, {who}, number of all", () => found.CountAsync(), found.GroupBy(_ => 1).Select(all => all.Count()));
+            foreach (var offset in new[] { 0, 5000 })
+                await measureAsync($"{list}, {who}, from {offset}", reader.SelectCards(found, readerId, offset, PageLimits.DefaultCount));
+        }
+    }
+
+    private static MemberVisibility visibilityOf(AppDb db) => new(new CurrentMember(db), new TestAccounts(db), db);
+
+    private static MemberFilter filterOf(AppDb db) => new(db, new TestSettings<ProfileSettings>(new()), new TestClock(now));
+
+    private static MemberReader readerOf(AppDb db) =>
+        new(db, visibilityOf(db), new TestAccounts(db), new TestSettings<ProfileSettings>(new()), new TestClock(now));
 
     private Task<int> measureAsync<T>(string name, IQueryable<T> query) =>
         measureAsync(name, async () => (await query.ToArrayAsync()).Length, query);
@@ -162,7 +208,7 @@ public sealed class MemberListSpeedTests(DbType type)
     private void assertAllWereFast()
     {
         if (type is DbType.Postgres or DbType.SqlServer)
-            Assert.That(_times.Where(t => t.Fastest >= limit).Select(t => $"{t.Name}: {t.Fastest.TotalMilliseconds:F0} ms"), Is.Empty);
+            Assert.That(_times.Skip(_judged).Where(t => t.Fastest >= limit).Select(t => $"{t.Name}: {t.Fastest.TotalMilliseconds:F0} ms"), Is.Empty);
     }
 
     private async Task addPlanAsync(IQueryable query)
@@ -207,7 +253,7 @@ public sealed class MemberListSpeedTests(DbType type)
         var otherCountries = Enum.GetValues<Country>().Where(c => c is not (LargeCountry or SmallCountry)).ToArray();
         return [.. Enumerable.Range(0, MemberCount).Select(i => new Member
         {
-            Id = i == 0 ? _caller : i == 1 ? _finished : Guid.CreateVersion7(),
+            Id = i switch { 0 => _caller, 1 => _finished, 3 => _popular, _ => Guid.CreateVersion7() },
             KnownAs = $"Member {i}",
             BirthDate = DateOnly.FromDateTime(now).AddYears(-18).AddDays(-random.Next(1, 50 * 365)),
             Gender = i < 2 || i % 2 == 0 ? Gender.Male : Gender.Female,
@@ -231,6 +277,16 @@ public sealed class MemberListSpeedTests(DbType type)
         var chosen = women.Concat(members.Where(m => m.Gender == Gender.Male)).Where(m => !left.Contains(m.Id) && m.Id != caller).Take(2 * ChoiceCount).ToArray();
         await saveAsync(chosen.Take(ChoiceCount).Select(m => new MemberLike { SourceId = caller, TargetId = m.Id, CreatedAt = now }));
         await saveAsync(chosen.Skip(ChoiceCount).Select(m => new MemberPass { MemberId = caller, TargetId = m.Id, CreatedAt = now.AddDays(-1) }));
+    }
+
+    private async Task savePopularAsync(Member[] members)
+    {
+        Guid[] others = [_caller, _finished, _popular];
+        var likers = members.Where(m => !others.Contains(m.Id)).Take(LikerCount).ToArray();
+        await saveAsync(likers.Select((m, i) => new MemberLike { SourceId = m.Id, TargetId = _popular, CreatedAt = now.AddMinutes(-i) }));
+
+        var liked = likers.Where((_, i) => i % 5 == 0);
+        await saveAsync(liked.Select(m => new MemberLike { SourceId = _popular, TargetId = m.Id, CreatedAt = now }));
     }
 
     private async Task saveAsync(IEnumerable<object> rows)

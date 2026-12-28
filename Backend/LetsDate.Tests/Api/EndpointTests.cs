@@ -142,7 +142,7 @@ public sealed class EndpointTests
     [Test]
     public async Task An_endpoint_without_code_says_so()
     {
-        var response = await signIn(_member).GetAsync("/api/likes");
+        var response = await signIn(_member).GetAsync("/api/blocks");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotImplemented));
         Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("LetsDate cannot do this yet."));
     }

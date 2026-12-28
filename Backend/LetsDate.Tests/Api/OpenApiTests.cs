@@ -53,6 +53,16 @@ public sealed class OpenApiTests
         Assert.That(operations().Select(o => (o.Name, o.Permission, o.Answer, o.Errors)), Is.EquivalentTo(EndpointTable.All
             .Select(e => (Name: $"{e.Method} {e.Path.Split('?')[0]}", Permission: e.Permission?.ToString(), e.Answer, e.Errors))));
 
+    /// <summary>Addresses are kept in logs, and nobody should read there who likes, passed or blocked whom.</summary>
+    [Test]
+    public void No_address_tells_whom_somebody_chose()
+    {
+        var choices = operations().Where(o => o.Name.Contains("/likes") || o.Name.Contains("/passes") || o.Name.Contains("/blocks")).ToArray();
+        Assert.That(choices, Has.Length.EqualTo(8));
+        Assert.That(choices.SelectMany(o => o.Node["parameters"]?.AsArray().Select(p => (string)p!["name"]!) ?? []).Distinct(),
+            Is.EquivalentTo(new[] { "list", "count", "offset" }));
+    }
+
     [Test]
     public void Every_error_that_is_named_exists_and_every_other_one_is_named()
     {

@@ -16,24 +16,28 @@ internal sealed class TwoServers : IAsyncDisposable
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     private readonly TestEngineDatabase _database;
+    private readonly Action<IServiceCollection> _addServices;
     private readonly TestApp[] _servers;
     private int _next;
 
-    private TwoServers(TestEngineDatabase database)
+    private TwoServers(TestEngineDatabase database, Action<IServiceCollection> addServices)
     {
         _database = database;
+        _addServices = addServices;
         _servers = [StartAnother(), StartAnother()];
     }
 
     public TestClock Clock { get; } = new(TestRows.Now);
 
-    public static async Task<TwoServers> StartAsync(DbType type)
+    /// <param name="type">The engine.</param>
+    /// <param name="addServices">What a test replaces on both servers.</param>
+    public static async Task<TwoServers> StartAsync(DbType type, Action<IServiceCollection>? addServices = null)
     {
         var database = new TestEngineDatabase(type);
         await database.MigrateAsync();
         await using (var db = database.Open())
             await TestAccounts.CreateTableAsync(db);
-        return new TwoServers(database);
+        return new TwoServers(database, addServices ?? (_ => { }));
     }
 
     /// <summary>One more server on the same database, with other settings. The caller stops it.</summary>
@@ -44,6 +48,7 @@ internal sealed class TwoServers : IAsyncDisposable
             TestLogin.Add(services);
             TestAccounts.Add(services);
             services.AddSingleton<TimeProvider>(Clock);
+            _addServices(services);
         }
     };
 

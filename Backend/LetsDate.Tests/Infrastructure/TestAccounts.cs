@@ -57,6 +57,10 @@ internal sealed class TestAccounts(AppDb db) : IAccountQuery
         $"INSERT INTO {quote(db, Table)} ({columns(db)}) VALUES ({{0}}, {{1}}, {{2}}, {{3}}, {{4}})", account.Id, account.UserName, account.SearchName,
         account.Disabled, account.HasPermissions);
 
+    /// <summary>Deletes an account whose member is gone already.</summary>
+    public static Task DeleteAsync(AppDb db, Guid id) =>
+        db.Database.ExecuteSqlRawAsync($"DELETE FROM {quote(db, Table)} WHERE {quote(db, "Id")} = {{0}}", id);
+
     /// <param name="db">The database.</param>
     /// <param name="ids">A query for the ids, without parameters.</param>
     public static Task DisableAsync(AppDb db, IQueryable<Guid> ids) =>

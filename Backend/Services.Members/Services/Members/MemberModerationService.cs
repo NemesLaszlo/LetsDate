@@ -40,7 +40,7 @@ internal sealed class MemberModerationService(IMembersDbContext db, IAccountQuer
         transactions.RunAsync(async () =>
         {
             if (await db.TakeAsync(memberId, cancelToken) == null)
-                throw Errors.NotFound("There is no such member.");
+                throw MemberVisibilityExtensions.NoSuchMember();
             // Read in here and not before: somebody can be given a permission while the page of the moderator is open.
             if (memberId == moderator.Id
                 || !moderator.IsAdministrator && await accounts.Accounts.AnyAsync(a => a.Id == memberId && a.HasPermissions, cancelToken))

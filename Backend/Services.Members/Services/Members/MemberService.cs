@@ -63,7 +63,7 @@ internal sealed class MemberService(IMembersDbContext db, IMemberReader reader, 
 
     public async Task<MemberDTO> GetAsync(Guid memberId, Guid readerId, CancellationToken cancelToken) =>
         (await reader.ListProfilesAsync(readerId, members => members.Where(m => m.Id == memberId), cancelToken)).SingleOrDefault()
-        ?? throw Errors.NotFound("There is no such member.");
+        ?? throw MemberVisibilityExtensions.NoSuchMember();
 
     // The filter of the endpoint has seen the row, so the account was deleted a moment ago.
     public async Task<OwnMemberDTO> GetOwnAsync(Guid memberId, CancellationToken cancelToken) =>
