@@ -1,6 +1,6 @@
 using CommonLibraries;
-using LetsDate.Common.Settings;
 using LetsDate.Services.Members.Models.Members;
+using LetsDate.Services.Safety.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

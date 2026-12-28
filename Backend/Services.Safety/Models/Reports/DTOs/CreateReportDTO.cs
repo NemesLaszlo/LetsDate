@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using LetsDate.Common.Models;
-using LetsDate.Common.Settings;
+using LetsDate.Services.Safety.Settings;
 
 namespace LetsDate.Services.Safety.Models.Reports.DTOs;
 

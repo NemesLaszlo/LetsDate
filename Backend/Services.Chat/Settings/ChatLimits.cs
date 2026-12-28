@@ -1,4 +1,4 @@
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Chat.Settings;
 
 /// <summary>The fixed limits of the chat.</summary>
 public static class ChatLimits

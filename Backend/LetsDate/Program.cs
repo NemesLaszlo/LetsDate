@@ -2,7 +2,6 @@ using CommonLibraries;
 using CommonLibraries.AspNetCore.Cli;
 using CommonLibraries.AspNetCore.Services.AppSettingsPatch;
 using LetsDate.Authorization;
-using LetsDate.Common;
 using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Filters;
@@ -91,8 +90,6 @@ public class Program
         services.Common().Cache.AddCache(config);
         // add all common services
         services.Common().AddBaseServices();
-        // add the settings that several features read
-        services.AddFeatureSettings(config);
         // add app service
         services.AddAppService<AppDb>(initStarted, database.Type, database.Server, database.Name, env);
         // add file storage
@@ -100,13 +97,13 @@ public class Program
         // add email
         services.AddEmail(config);
         // add members: profiles, photos, likes and blocks
-        services.AddMembers<AppDb>();
+        services.AddMembers<AppDb>(config);
         // add chat
         services.AddChat<AppDb>(config);
         // add reports and moderation
-        services.AddSafety<AppDb>();
+        services.AddSafety<AppDb>(config);
         // add demo data
-        services.AddDemoData();
+        services.AddDemoData(config);
 
         // add security headers
         services.Common().AddSecurityHeaders(config);

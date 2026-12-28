@@ -1,4 +1,4 @@
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.DemoData.Settings;
 
 /// <summary>The section <c>DemoData</c>.</summary>
 public class DemoDataSettings

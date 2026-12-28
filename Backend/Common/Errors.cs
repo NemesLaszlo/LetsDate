@@ -56,10 +56,10 @@ public static class Errors
     /// <summary>The page is older than the last time a moderator cleared the texts, and saving it would bring them back.</summary>
     public static AppException ProfileChanged() => conflict(ErrorCode.ProfileChanged, "The profile has changed. Load it again.");
 
-    /// <summary>The member has <see cref="PhotoSettings.MaxPhotosPerMember"/> photos.</summary>
+    /// <summary>The member has as many photos as <c>PhotoSettings:MaxPhotosPerMember</c> allows.</summary>
     public static AppException PhotoLimitReached() => conflict(ErrorCode.PhotoLimitReached, "There are as many photos as there can be.");
 
-    /// <summary>The file has more bytes than <see cref="PhotoSettings.MaxUploadSize"/>.</summary>
+    /// <summary>The file has more bytes than <c>PhotoSettings:MaxUploadSize</c>.</summary>
     public static AppException FileTooLarge() =>
         new AppException<ErrorCode>(ErrorCode.FileTooLarge, "The file is too large.", StatusCodes.Status413PayloadTooLarge);
 
@@ -81,22 +81,22 @@ public static class Errors
     /// </summary>
     public static AppException ConversationClosed() => conflict(ErrorCode.ConversationClosed, "Nobody can write in this conversation.");
 
-    /// <summary><see cref="ChatSettings.WhoMayWrite"/> asks for a like from both sides.</summary>
+    /// <summary><c>ChatSettings:WhoMayWrite</c> asks for a like from both sides.</summary>
     public static AppException ChatNotAllowed() => forbidden(ErrorCode.ChatNotAllowed, "Only members who like each other can write.");
 
-    /// <summary>The member sent <see cref="ChatSettings.MessagesPerMinute"/> messages in the last minute.</summary>
+    /// <summary>The member sent <c>ChatSettings:MessagesPerMinute</c> messages in the last minute.</summary>
     /// <param name="retryAfter">The time until the oldest of them does not count any more.</param>
     public static AppException TooManyMessages(TimeSpan retryAfter) =>
         new LimitReachedException(ErrorCode.RateLimited, "Too many messages in a minute.", retryAfter);
 
-    /// <summary>The member started <see cref="ChatSettings.NewConversationsPerDay"/> conversations in the last 24 hours.</summary>
+    /// <summary>The member started <c>ChatSettings:NewConversationsPerDay</c> conversations in the last 24 hours.</summary>
     /// <param name="retryAfter">The time until the oldest of them does not count any more.</param>
     public static AppException DailyLimitReached(TimeSpan retryAfter) =>
         new LimitReachedException(ErrorCode.DailyLimitReached, "Too many new conversations in a day.", retryAfter);
 
     // Moderation
 
-    /// <summary>The member sent <see cref="ReportLimits.MaxPerDay"/> reports in the last 24 hours.</summary>
+    /// <summary>The member sent as many reports as somebody can send in 24 hours.</summary>
     /// <param name="retryAfter">The time until the oldest of them does not count any more.</param>
     public static AppException TooManyReports(TimeSpan retryAfter) =>
         new LimitReachedException(ErrorCode.RateLimited, "Too many reports in a day.", retryAfter);

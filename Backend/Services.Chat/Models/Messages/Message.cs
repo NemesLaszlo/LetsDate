@@ -1,6 +1,6 @@
 using CommonLibraries;
-using LetsDate.Common.Settings;
 using LetsDate.Services.Chat.Models.Conversations;
+using LetsDate.Services.Chat.Settings;
 using LetsDate.Services.Members.Models.Members;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

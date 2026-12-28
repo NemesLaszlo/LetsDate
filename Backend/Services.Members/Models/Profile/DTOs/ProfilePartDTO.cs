@@ -1,4 +1,4 @@
-using LetsDate.Common.Settings;
+using LetsDate.Services.Members.Settings;
 
 namespace LetsDate.Services.Members.Models.Profile.DTOs;
 

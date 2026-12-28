@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using LetsDate.Common.Models;
-using LetsDate.Common.Settings;
+using LetsDate.Services.Chat.Settings;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 

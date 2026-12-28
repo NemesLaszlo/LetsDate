@@ -17,7 +17,7 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 | Project | What |
 |---|---|
 | `LetsDate/` | The host. `Program.cs` puts the parts together, `Controllers/` has `/api/app`, and `Startup/` has what only the start needs: what to run (`StartupInfo`, `InitFlag`), the checks of the settings (`SettingsCheck`), the answers to errors (`ErrorAnswers`), the description of the API (`OpenApiSetup`), the hint for multi-node installations (`MultiNodeAdvice`) and the reason of a failed start (`StartFailure`) |
-| `Common/` | What more than one project needs: error codes, permissions, limits and settings, the accounts and transactions as the features see them. No project of ours below it |
+| `Common/` | What more than one project needs: error codes, permissions, reading and checking settings, the limits that several features use, the accounts and transactions as the features see them. No project of ours below it |
 | `Database/` | `AppDb` with all tables, a class and a folder of migrations for each engine, the questions and interests of a new installation |
 | `Services.App/` | The application itself: `IAppService` (start time, instance, version, database, folder), `IAppInitService` (what is done once at the start), health checks, claims of scheduled jobs |
 | `Services.FileStorage/` | `IFileStore`: files in a folder or in one of six other stores, with the packages of [Cloud.File.Storage.Manager](https://github.com/NemesLaszlo/Cloud.File.Storage.Manager) |
@@ -37,7 +37,7 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 | `Models/` | what is stored, one entity in a file. A project with several areas has a folder for each: `Models/<Area>/` |
 | `Models/DTOs/`, `Models/<Area>/DTOs/` | what goes over the wire, one class in a file with the name of the class |
 | `Services/`, `Services/<Area>/` | the work: `I<Name>Service` next to `<Name>Service`, and what only they use |
-| `Settings/` | the settings classes, and in `Common/` the fixed limits (`<Name>Limits`) |
+| `Settings/` | the settings of the project (`<Name>Settings`) and its fixed limits (`<Name>Limits`). In `Common/` only the limits that several features use |
 | `Jobs/`, `Filters/`, `Hubs/`, `Authorization/` | scheduled jobs, filters, hubs, permissions |
 
 The namespace is that of the folder. A project with several areas registers each one in `Services/<Area>/<Area>Registration.cs`, and its `Startup.cs`
@@ -58,8 +58,9 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
 4. Add the interface and its tables to `Database/AppDb.cs`, and one line to `LetsDate/Program.cs`.
 5. Run `dotnet build`, which `dotnet ef` needs after a new project. Then create the migrations for all four engines, see
    [A changed table](#a-changed-table).
-6. New settings: a comment above each value in `LetsDate/appsettings.json`, and a check that `LetsDate/Startup/SettingsCheck.cs` calls.
-   `ReadSection` finds wrong forms, `CheckJob` also a wrong schedule. How a comment looks is under [Settings](#settings).
+6. New settings: a class in `Settings/`, which `Add<Name>` binds, a comment above each value in `LetsDate/appsettings.json`, and
+   `Check<Name>Settings` in `Startup.cs`, which `LetsDate/Startup/SettingsCheck.cs` calls. `CheckSection` finds wrong forms and broken rules,
+   `CheckJob` a wrong schedule. How a comment looks is under [Settings](#settings).
 7. Tests in `LetsDate.Tests/`. `TestEngines` runs a class on all four engines, `TestLogin` signs in, and `TestMembers` adds people to an application.
    `TwoServers` has two of them on one database, for what happens at the same moment, and `InterruptedTransactions` puts something between two steps
    of one request.

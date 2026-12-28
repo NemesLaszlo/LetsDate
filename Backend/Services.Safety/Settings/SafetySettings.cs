@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Safety.Settings;
 
 /// <summary>The section <c>SafetySettings</c>.</summary>
 public class SafetySettings

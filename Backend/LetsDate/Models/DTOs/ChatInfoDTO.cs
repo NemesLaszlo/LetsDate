@@ -1,4 +1,4 @@
-using LetsDate.Common.Settings;
+using LetsDate.Services.Chat.Settings;
 
 namespace LetsDate.Models.DTOs;
 

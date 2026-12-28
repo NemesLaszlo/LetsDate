@@ -1,4 +1,4 @@
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Members.Settings;
 
 /// <summary>
 /// The section <c>ProfileSettings</c>. Read it through <c>IOptionsMonitor</c> each time it is needed: an administrator will be able to change

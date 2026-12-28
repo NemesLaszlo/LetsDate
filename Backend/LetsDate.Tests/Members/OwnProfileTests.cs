@@ -7,6 +7,7 @@ using LetsDate.Services.Chat.Hubs;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Members.DTOs;
 using LetsDate.Services.Members.Services.Members;
+using LetsDate.Services.Members.Settings;
 using LetsDate.Tests.Infrastructure;
 using LetsDate.Tests.Tables;
 using Microsoft.Extensions.DependencyInjection;

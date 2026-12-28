@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using CommonLibraries.Core.Helpers;
 
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Members.Settings;
 
 /// <summary>
 /// The section <c>PhotoSettings</c>. Read it through <c>IOptionsMonitor</c> each time it is needed: an administrator will be able to change

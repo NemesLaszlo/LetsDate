@@ -1,4 +1,4 @@
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Members.Settings;
 
 /// <summary>
 /// A switch for each optional part of a profile. A part that is off is neither asked nor shown, and is no filter. What members entered stays

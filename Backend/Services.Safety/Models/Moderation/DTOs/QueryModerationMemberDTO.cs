@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using LetsDate.Common.Models.DTOs;
-using LetsDate.Common.Settings;
 using LetsDate.Services.Members.Models.Members;
+using LetsDate.Services.Safety.Settings;
 
 namespace LetsDate.Services.Safety.Models.Moderation.DTOs;
 

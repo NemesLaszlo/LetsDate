@@ -1,4 +1,4 @@
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Chat.Settings;
 
 /// <summary>
 /// The ways of the chat, one switch for each. Switches and not a list, because an environment variable can add to a list but not make it

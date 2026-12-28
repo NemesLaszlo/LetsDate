@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using Microsoft.Extensions.Configuration;
 
@@ -28,6 +29,17 @@ public static class SettingsReader
         foreach (var problem in wrong)
             problems.Add(problem);
         return wrong.Length > 0 ? new T() : section.Get<T>() ?? new T();
+    }
+
+    /// <summary>Reads a section like <see cref="ReadSection"/>, and also checks the rules that stand on its properties.</summary>
+    public static T CheckSection<T>(this IConfiguration configuration, string path, ICollection<string> problems) where T : class, new()
+    {
+        var settings = configuration.ReadSection<T>(path, problems);
+        var broken = new List<ValidationResult>();
+        Validator.TryValidateObject(settings, new ValidationContext(settings), broken, validateAllProperties: true);
+        foreach (var rule in broken)
+            problems.Add(rule.ErrorMessage!);
+        return settings;
     }
 
     /// <summary>Adds a problem for each of these settings that is empty.</summary>

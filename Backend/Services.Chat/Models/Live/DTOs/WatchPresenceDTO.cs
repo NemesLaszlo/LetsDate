@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using LetsDate.Common.Settings;
+using LetsDate.Services.Chat.Settings;
 
 namespace LetsDate.Services.Chat.Models.Live.DTOs;
 

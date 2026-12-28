@@ -1,9 +1,12 @@
 using CommonLibraries;
 using CommonLibraries.AspNetCore.SecurityHeaders;
-using LetsDate.Common;
 using LetsDate.Common.Settings;
+using LetsDate.Database;
+using LetsDate.Services.Chat;
+using LetsDate.Services.Chat.Settings;
 using LetsDate.Services.Email.Settings;
 using LetsDate.Services.FileStorage.Settings;
+using LetsDate.Services.Members.Settings;
 using LetsDate.Startup;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
@@ -101,7 +104,7 @@ public class SettingsCheckTests
         Environment.SetEnvironmentVariable($"{prefix}ChatSettings__Transports__LongPolling", "false");
         var configuration = new ConfigurationBuilder().AddJsonFile(Path.Combine(TestFolders.Backend, "LetsDate/appsettings.json")).AddEnvironmentVariables(prefix).Build();
         Assert.That(SettingsCheck.FindProblems(configuration, "Production"), Is.Empty);
-        using var services = new ServiceCollection().AddFeatureSettings(configuration).BuildServiceProvider();
+        using var services = new ServiceCollection().AddChat<AppDb>(configuration).BuildServiceProvider();
         Assert.That(services.GetRequiredService<IOptions<ChatSettings>>().Value.Transports.GetEnabled(),
             Is.EqualTo(new[] { ChatTransport.WebSockets, ChatTransport.ServerSentEvents }));
     }

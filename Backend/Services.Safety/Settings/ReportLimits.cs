@@ -1,4 +1,4 @@
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Safety.Settings;
 
 /// <summary>The fixed limits of reports.</summary>
 public static class ReportLimits

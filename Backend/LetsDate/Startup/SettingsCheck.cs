@@ -33,7 +33,10 @@ internal static class SettingsCheck
         .. checkCache(configuration),
         .. Services.FileStorage.StartupExtensions.CheckFileStorageSettings(configuration),
         .. Services.Email.StartupExtensions.CheckEmailSettings(configuration),
-        .. Common.StartupExtensions.CheckFeatureSettings(configuration, environment)
+        .. Services.Members.Startup.CheckMemberSettings(configuration),
+        .. Services.Chat.Startup.CheckChatSettings(configuration),
+        .. Services.Safety.Startup.CheckSafetySettings(configuration),
+        .. Services.DemoData.StartupExtensions.CheckDemoDataSettings(configuration, environment)
     ];
 
     private static List<string> checkHttp(IConfiguration configuration)

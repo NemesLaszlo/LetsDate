@@ -1,4 +1,4 @@
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Chat.Settings;
 
 /// <summary>How a browser stays connected to the chat. The names are those of SignalR.</summary>
 public enum ChatTransport

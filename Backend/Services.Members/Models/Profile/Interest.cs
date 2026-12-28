@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CommonLibraries;
 using LetsDate.Common.Models;
-using LetsDate.Common.Settings;
+using LetsDate.Services.Members.Settings;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace LetsDate.Services.Members.Models.Profile;

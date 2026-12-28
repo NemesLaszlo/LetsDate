@@ -1,4 +1,4 @@
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Members.Settings;
 
 /// <summary>The fixed limits of the questions, answers and interests.</summary>
 public static class ProfileLimits

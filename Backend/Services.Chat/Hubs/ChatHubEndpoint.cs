@@ -1,4 +1,4 @@
-using LetsDate.Common.Settings;
+using LetsDate.Services.Chat.Settings;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Routing;

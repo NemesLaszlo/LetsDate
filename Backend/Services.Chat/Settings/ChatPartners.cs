@@ -1,4 +1,4 @@
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Chat.Settings;
 
 /// <summary>Who may write to whom.</summary>
 public enum ChatPartners

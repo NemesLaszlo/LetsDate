@@ -11,6 +11,7 @@ using LetsDate.Services.Members.Models.Photos.DTOs;
 using LetsDate.Services.Members.Models.Profile;
 using LetsDate.Services.Members.Models.Profile.DTOs;
 using LetsDate.Services.Members.Services.Profile;
+using LetsDate.Services.Members.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 

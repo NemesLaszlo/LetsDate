@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace LetsDate.Common.Settings;
+namespace LetsDate.Services.Chat.Settings;
 
 /// <summary>
 /// The section <c>ChatSettings</c>. Read it through <c>IOptionsMonitor</c> each time it is needed: an administrator will be able to change

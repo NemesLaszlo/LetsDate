@@ -15,6 +15,7 @@ using LetsDate.Services.Members.Services.Discover;
 using LetsDate.Services.Members.Services.Likes;
 using LetsDate.Services.Members.Services.Members;
 using LetsDate.Services.Members.Services.Notifications;
+using LetsDate.Services.Members.Settings;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;

@@ -1,9 +1,9 @@
 using LetsDate.Common;
 using LetsDate.Common.Models;
-using LetsDate.Common.Settings;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Profile;
 using LetsDate.Services.Members.Models.Profile.DTOs;
+using LetsDate.Services.Members.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
