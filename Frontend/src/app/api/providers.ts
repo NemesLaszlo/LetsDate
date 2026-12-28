@@ -5,6 +5,7 @@ import {
   Injectable,
   Provider,
 } from '@angular/core';
+import { ProfileCatalogApiService } from '@services/api/profile-catalog-api.service';
 import { AccountApi } from './account-api';
 import { DemoAccountApi } from './demo/account';
 import { DiscoverApi } from './discover-api';
@@ -27,6 +28,7 @@ const areas = [
   PhotosApi,
   PresenceApi,
   ProfileApi,
+  ProfileCatalogApiService,
   MessagesApi,
   ModerationApi,
   UsersApi,

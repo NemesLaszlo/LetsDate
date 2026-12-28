@@ -3,6 +3,10 @@ import { changeScenario, isPhone, mainNavigation, signedIn, useScenario } from '
 import { inMenu, testPages } from './pages';
 
 const options = (page: Page) => page.getByRole('button', { name: /^More about / });
+/** "Hiking" and "Photography", which the demo has under these ids. */
+const interests = [16, 21].map((id) => `00000000-0000-4000-8000-0000000000${id}`).join(',');
+const filters = (page: Page, count = 0) =>
+  page.getByRole('button', { name: count ? `Filters (${count})` : 'Filters', exact: true });
 const longName = 'David-Alexander von Hohenberg-Lindenthal the Elder, 43';
 
 async function openReport(page: Page): Promise<void> {
@@ -18,15 +22,17 @@ async function chooseReason(page: Page, name: string): Promise<void> {
 
 testPages([
   { name: 'members', path: '/members', heading: 'Members' },
-  { name: 'members-everyone', path: '/members?gender=all&page=2', heading: 'Members' },
+  {
+    name: 'members-everyone',
+    path: '/members?country=Any&gender=all&page=2',
+    heading: 'Members',
+  },
   {
     name: 'members-filter',
-    path: '/members?gender=all&minAge=25',
+    path: `/members?country=Any&gender=all&minAge=25&lookingFor=LongTerm&interests=${interests}`,
     heading: 'Members',
-    open: async (page) => {
-      if (isPhone()) await page.getByRole('button', { name: 'Filter (2)' }).click();
-    },
   },
+  { name: 'members-nobody', path: '/members?country=AT', heading: 'Nobody matches' },
   {
     name: 'part-sort-menu',
     path: '/members',
@@ -89,9 +95,9 @@ testPages([
 test('shows the other gender first and keeps the filter in the address', async ({ page }) => {
   await useScenario(page, signedIn);
   await page.goto('/members');
-  await expect(page.getByText('7 members')).toBeVisible();
-  const toggle = page.getByRole('button', { name: 'Filter', exact: true });
-  if (isPhone()) await toggle.click();
+  await expect(page.getByText('6 members')).toBeVisible();
+  await expect(page.getByText('Male · Hungary')).toBeVisible();
+  await filters(page).click();
   const show = page.getByRole('combobox', { name: 'Show' });
   await expect(show).toHaveText('Male');
   await show.click();
@@ -99,17 +105,73 @@ test('shows the other gender first and keeps the filter in the address', async (
   await page.getByLabel('Age to').fill('30');
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page).toHaveURL('/members?gender=all&maxAge=30');
-  await expect(page.getByText('6 members')).toBeVisible();
-  // The filter is closed, and the keyboard goes on at the button that opened it.
-  if (isPhone()) await expect(page.getByRole('button', { name: 'Filter (2)' })).toBeFocused();
+  await expect(page.getByText('4 members')).toBeVisible();
+  // The keyboard goes on at the button that opened the dialog.
+  await expect(filters(page, 2)).toBeFocused();
   await page.goBack();
   await expect(page).toHaveURL('/members');
 });
 
+test('starts with the own country, which the keyboard can switch off', async ({ page }) => {
+  await useScenario(page, signedIn);
+  await page.goto('/members');
+  await filters(page).press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+  await page.keyboard.press('Tab');
+  const country = page.getByRole('combobox', { name: 'Country' });
+  await expect(country).toBeFocused();
+  await expect(country).toHaveValue('Hungary');
+  await country.press('ControlOrMeta+a');
+  await country.pressSequentially('any');
+  await expect(page.getByRole('option', { name: 'Any country' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(country).toHaveValue('Any country');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/members?country=Any');
+  await expect(page.getByText('7 members')).toBeVisible();
+  await expect(page.getByText('Male · Any country')).toBeVisible();
+  await page.reload();
+  await expect(filters(page, 1)).toBeVisible();
+  await expect(page.getByText('7 members')).toBeVisible();
+});
+
+test('filters by what somebody is looking for and by interests', async ({ page }) => {
+  await useScenario(page, signedIn);
+  await page.goto('/members');
+  await filters(page).click();
+  await page.getByRole('combobox', { name: 'Looking for' }).click();
+  await page.getByRole('option', { name: 'A long-term relationship' }).click();
+  await page.getByRole('combobox', { name: 'Interests' }).click();
+  await page.getByRole('option', { name: 'Hiking' }).click();
+  await page.getByRole('option', { name: 'Photography' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page).toHaveURL(`/members?lookingFor=LongTerm&interests=${interests}`);
+  await expect(
+    page.getByText('Male · Hungary · A long-term relationship · Hiking or Photography'),
+  ).toBeVisible();
+  await expect(page.getByText('4 members')).toBeVisible();
+
+  await filters(page, 2).click();
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(page).toHaveURL('/members');
+  await expect(page.getByText('6 members')).toBeVisible();
+});
+
+test('offers other countries when nobody matches', async ({ page }) => {
+  await useScenario(page, signedIn);
+  await page.goto('/members?country=AT');
+  await expect(page.getByRole('heading', { name: 'Nobody matches' })).toBeVisible();
+  await page.getByRole('button', { name: 'Look in all countries' }).click();
+  await expect(page).toHaveURL('/members?country=Any');
+  await expect(page.getByText('7 members')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+});
+
 test('an address past the last page leads to the last page', async ({ page }) => {
   await useScenario(page, signedIn);
-  await page.goto('/members?gender=all&page=9');
-  await expect(page).toHaveURL('/members?gender=all&page=2');
+  await page.goto('/members?country=Any&gender=all&page=9');
+  await expect(page).toHaveURL('/members?country=Any&gender=all&page=2');
   await expect(page.getByRole('button', { name: /^Like / })).toHaveCount(3);
 });
 
@@ -184,7 +246,7 @@ test('a blocked member is gone, and the way back does not lead there', async ({ 
   await page.getByRole('button', { name: 'Block', exact: true }).click();
   await expect(page.getByText('You blocked Daniel')).toBeVisible();
   await expect(page).toHaveURL('/members');
-  await expect(page.getByText('6 members')).toBeVisible();
+  await expect(page.getByText('5 members')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Daniel, 38' })).toHaveCount(0);
 });
 

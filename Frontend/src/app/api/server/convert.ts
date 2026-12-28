@@ -1,5 +1,5 @@
 import { noFilter } from '../../dating/member-filter/member-filter';
-import type { Gender } from '../generated';
+import type { Gender, LookingFor } from '../generated';
 import { MemberFilter } from '../members-api';
 import { Page } from '../page';
 
@@ -18,14 +18,21 @@ export function toPage<TDto, T>(
 }
 
 /** An age at the end of the range is no limit, so somebody who is older than the form can say is found as well. */
-export function toFilterQuery({ gender, minAge, maxAge }: MemberFilter): {
+export function toFilterQuery(filter: MemberFilter): {
+  country?: string;
   gender?: Gender[];
   minAge?: number;
   maxAge?: number;
+  lookingFor?: LookingFor;
+  interests?: string[];
 } {
+  const { country, gender, minAge, maxAge, lookingFor, interests } = filter;
   return {
+    country,
     gender: gender === 'all' ? ['Female', 'Male'] : gender && [gender],
     minAge: minAge === noFilter.minAge ? undefined : minAge,
     maxAge: maxAge === noFilter.maxAge ? undefined : maxAge,
+    lookingFor,
+    interests: interests.length > 0 ? [...interests] : undefined,
   };
 }

@@ -62,6 +62,20 @@ test('texts that a moderator cleared do not come back', async ({ page }) => {
   await expect(page.getByText('The moderators have cleared the texts')).toHaveCount(0);
 });
 
+test('has room for six lines about the user from the start', async ({ page }) => {
+  await useScenario(page, signedIn);
+  await page.goto('/profile');
+  const text = page.getByRole('textbox', { name: 'About you' });
+  const linesOf = () =>
+    text.evaluate((field) => field.clientHeight / parseFloat(getComputedStyle(field).lineHeight));
+  await text.fill('');
+  await expect.poll(linesOf).toBe(6);
+  await text.fill('One line\n'.repeat(9));
+  await expect.poll(linesOf).toBe(10);
+  await text.fill('One line\n'.repeat(40));
+  await expect.poll(linesOf).toBe(16);
+});
+
 test('a new name is also in the bar', async ({ page }) => {
   await useScenario(page, signedIn);
   await page.goto('/profile');

@@ -2,29 +2,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin-bottom: 1.25rem;
 }
-// On a phone, the filter opens below the two buttons.
-.filter {
-  display: none;
-  order: 1;
-  width: 100%;
-
-  &.open {
-    display: block;
-  }
-}
-@media (min-width: 720px) {
-  .tools {
-    align-items: start;
-  }
-  .filter-toggle {
-    display: none;
-  }
-  .filter {
-    display: block;
-    order: 0;
-    flex: 1 0 auto;
-    width: auto;
-  }
+.filter-text {
+  // The place is there before the text, so that the list does not move.
+  min-height: 1.25rem;
+  margin-block: 0.75rem 1rem;
 }

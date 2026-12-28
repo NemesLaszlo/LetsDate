@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { anyCountry } from '../../shared/country/countries';
 import { Member, MemberFilter, MemberQuery, MembersApi, MemberSummary } from '../members-api';
 import { membersPerPage, Page } from '../page';
 import { isVisible, me, others, Person, visiblePerson } from './people';
@@ -20,13 +21,17 @@ export class DemoMembersApi extends MembersApi {
   }
 }
 
-export function matching({ gender, minAge, maxAge }: MemberFilter): Person[] {
+export function matching(filter: MemberFilter): Person[] {
+  const { country = me.country, gender, minAge, maxAge, lookingFor, interests } = filter;
   return others
     .filter(isVisible)
+    .filter((one) => country === anyCountry || one.country === country)
     .filter((one) =>
       gender ? gender === 'all' || one.gender === gender : one.gender !== me.gender,
     )
-    .filter((one) => one.age >= minAge && one.age <= maxAge);
+    .filter((one) => one.age >= minAge && one.age <= maxAge)
+    .filter((one) => !lookingFor || one.facts.lookingFor === lookingFor)
+    .filter((one) => !interests.length || one.interests.some(({ id }) => interests.includes(id)));
 }
 
 /** What other members get in a list. No user name: people sign in with it. */

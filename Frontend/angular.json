@@ -11,7 +11,12 @@
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
+          "type": "component",
           "style": "scss"
+        },
+        "@schematics/angular:service": {
+          "type": "service",
+          "flat": false
         }
       },
       "root": "",

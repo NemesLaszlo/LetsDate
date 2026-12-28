@@ -1,4 +1,7 @@
 import { Provider } from '@angular/core';
+import { DemoProfileCatalogApiService } from '@services/api/demo/demo-profile-catalog-api.service';
+import { ProfileCatalogApiService } from '@services/api/profile-catalog-api.service';
+import { ServerProfileCatalogApiService } from '@services/api/server/server-profile-catalog-api.service';
 import { DemoDiscoverApi } from './demo/discover';
 import { DemoLikesApi } from './demo/likes';
 import { DemoMembersApi } from './demo/members';
@@ -38,6 +41,7 @@ function demo(): Provider[] {
     { provide: PhotosApi, useClass: DemoPhotosApi },
     { provide: PresenceApi, useClass: DemoPresenceApi },
     { provide: ProfileApi, useClass: DemoProfileApi },
+    { provide: ProfileCatalogApiService, useClass: DemoProfileCatalogApiService },
     { provide: MessagesApi, useClass: DemoMessagesApi },
     { provide: ModerationApi, useClass: DemoModerationApi },
   ];
@@ -52,6 +56,7 @@ function server(): Provider[] {
     { provide: PhotosApi, useClass: ServerPhotosApi },
     { provide: PresenceApi, useClass: ServerPresenceApi },
     { provide: ProfileApi, useClass: ServerProfileApi },
+    { provide: ProfileCatalogApiService, useClass: ServerProfileCatalogApiService },
     { provide: MessagesApi, useClass: ServerMessagesApi },
     { provide: ModerationApi, useClass: ServerModerationApi },
   ];

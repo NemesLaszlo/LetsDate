@@ -8,26 +8,11 @@
 </div>
 
 <div class="tools">
-  <button
-    #toggle
-    class="filter-toggle"
-    matButton="outlined"
-    type="button"
-    aria-controls="member-filter"
-    [attr.aria-expanded]="filterOpen()"
-    (click)="filterOpen.set(!filterOpen())"
-  >
+  <button matButton="outlined" type="button" (click)="openFilter()">
     <mat-icon svgIcon="filter" />
-    Filter{{ filterCount() ? ' (' + filterCount() + ')' : '' }}
+    Filters{{ filterCount() ? ' (' + filterCount() + ')' : '' }}
   </button>
-  <div id="member-filter" class="filter" [class.open]="filterOpen()">
-    <app-member-filter-form
-      [filter]="query()"
-      [preferred]="preferred.gender()"
-      (filterChange)="apply($event)"
-    />
-  </div>
-  <button class="sort" matButton="outlined" type="button" [matMenuTriggerFor]="order">
+  <button matButton="outlined" type="button" [matMenuTriggerFor]="order">
     Sort: {{ orderLabel() }}
     <mat-icon iconPositionEnd svgIcon="open" />
   </button>
@@ -46,19 +31,28 @@
   </mat-menu>
 </div>
 
+<p class="filter-text muted small">{{ filterText() }}</p>
+
 <app-load-state [of]="members" [hasOld]="!!shown()" />
 @if (shown(); as page) {
   @if (page.total > 0) {
     <app-member-grid [members]="page.items" [attr.aria-busy]="members.isLoading()" />
     <app-paginator [page]="page.page" [pageSize]="page.pageSize" [total]="page.total" />
-  } @else if (filterCount() > 0) {
-    <app-state-panel heading="Nobody matches" text="Try a wider range of ages, or show everyone.">
-      <button matButton="outlined" type="button" (click)="apply(noFilter)">Reset the filter</button>
-    </app-state-panel>
   } @else {
     <app-state-panel
-      heading="No other members yet"
-      text="Come back when more people have joined."
-    />
+      heading="Nobody matches"
+      text="Try fewer filters or another country, or come back when more people have joined."
+    >
+      @if (!isAnyCountry()) {
+        <button matButton="outlined" type="button" (click)="showAllCountries()">
+          Look in all countries
+        </button>
+      }
+      @if (filterCount() > 0) {
+        <button matButton="outlined" type="button" (click)="resetFilter()">
+          Reset the filters
+        </button>
+      }
+    </app-state-panel>
   }
 }

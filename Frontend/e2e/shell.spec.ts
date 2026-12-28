@@ -120,7 +120,7 @@ test('keeps the chosen colors after a reload', async ({ page }) => {
 test('says when the connection is gone', async ({ page, context }) => {
   await useScenario(page, signedIn);
   await page.goto('/members');
-  await expect(page.getByText('7 members')).toBeVisible();
+  await expect(page.getByText('6 members')).toBeVisible();
   await context.setOffline(true);
   await expect(page.getByText('Offline', { exact: true })).toBeVisible();
   await context.setOffline(false);

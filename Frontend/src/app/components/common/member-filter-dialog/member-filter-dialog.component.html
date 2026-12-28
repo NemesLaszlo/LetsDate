@@ -1,0 +1,35 @@
+<form [formRoot]="form">
+  <h2 mat-dialog-title>Filters</h2>
+  <mat-dialog-content>
+    <app-load-state [of]="options.loaded" />
+    @if (options.loaded.hasValue()) {
+      <div class="fields">
+        <app-country-field withAny label="Country" [formField]="form.country" />
+        <app-select-field label="Show" [choices]="genders" [field]="form.gender" />
+        <div class="ages">
+          <app-number-field label="Age from" [field]="form.minAge" />
+          <app-number-field label="Age to" [field]="form.maxAge" />
+        </div>
+        @if (options.hasLookingFor()) {
+          <app-select-field label="Looking for" [choices]="answers" [field]="form.lookingFor" />
+        }
+        @if (interests().length > 0) {
+          <app-multi-select-field
+            label="Interests"
+            hint="Up to 5. One in common is enough."
+            [maximum]="maximumInterests"
+            [choices]="interests()"
+            [field]="form.interests"
+          />
+        }
+      </div>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    @if (canReset) {
+      <button matButton class="reset" type="button" (click)="reset()">Reset</button>
+    }
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="!options.loaded.hasValue()">Apply</button>
+  </mat-dialog-actions>
+</form>

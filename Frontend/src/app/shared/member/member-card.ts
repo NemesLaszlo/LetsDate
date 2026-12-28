@@ -4,6 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { MemberSummary } from '../../api/members-api';
 import { Presence } from '../../core/presence';
+import { countryName } from '../country/countries';
 import { PhotoUrlPipe } from '../photo-url';
 import { Picture } from '../picture';
 import { RelativeTimePipe } from '../relative-time';
@@ -18,7 +19,7 @@ import { RelativeTimePipe } from '../relative-time';
       <h2>
         <a [routerLink]="['/members', member().id]">{{ member().knownAs }}, {{ member().age }}</a>
       </h2>
-      <p class="muted small">{{ member().city }}</p>
+      <p class="muted small">{{ place() }}</p>
       <p class="small active" [class.online]="isOnline()">
         @if (isOnline()) {
           Online now
@@ -56,6 +57,10 @@ export class MemberCard {
   readonly write = output();
 
   private readonly presence = inject(Presence);
+  protected readonly place = computed(() => {
+    const { city, country } = this.member();
+    return [city, countryName(country)].filter(Boolean).join(', ');
+  });
   protected readonly isOnline = computed(() => this.presence.isOnline(this.member().id));
 
   constructor() {
