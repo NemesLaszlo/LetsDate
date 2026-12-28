@@ -21,7 +21,7 @@ namespace LetsDate.Tests.Tables;
 /// and the plan of every query.
 /// </summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
-public sealed class MemberListSpeedTests(DbType type)
+public sealed class MemberListSpeedTests(InternalDbType type)
 {
     private const int MemberCount = 100_000;
     private const int LargeCountryCount = 30_000;
@@ -161,7 +161,7 @@ public sealed class MemberListSpeedTests(DbType type)
     // The fastest run counts: whatever else this computer does can only make a query slower. For MySQL and SQLite, the file has the times without a limit.
     private void assertAllWereFast()
     {
-        if (type is DbType.Postgres or DbType.SqlServer)
+        if (type is InternalDbType.Postgres or InternalDbType.MsSql)
             Assert.That(_times.Where(t => t.Fastest >= limit).Select(t => $"{t.Name}: {t.Fastest.TotalMilliseconds:F0} ms"), Is.Empty);
     }
 
@@ -170,28 +170,28 @@ public sealed class MemberListSpeedTests(DbType type)
         await using var command = query.CreateDbCommand();
         if (command.Connection!.State != System.Data.ConnectionState.Open)
             await command.Connection.OpenAsync();
-        if (type == DbType.SqlServer)
+        if (type == InternalDbType.MsSql)
             await executeAsync("SET STATISTICS PROFILE ON");
         else
             command.CommandText = type switch
             {
-                DbType.Postgres => "EXPLAIN (ANALYZE, BUFFERS) ",
-                DbType.MySql => "EXPLAIN ANALYZE ",
+                InternalDbType.Postgres => "EXPLAIN (ANALYZE, BUFFERS) ",
+                InternalDbType.MySql => "EXPLAIN ANALYZE ",
                 _ => "EXPLAIN QUERY PLAN "
             } + command.CommandText;
         await using (var reader = await command.ExecuteReaderAsync())
         {
-            if (type == DbType.SqlServer)
+            if (type == InternalDbType.MsSql)
                 await reader.NextResultAsync(); // the rows of the query itself come first
             while (await reader.ReadAsync())
                 _plans.AppendLine(type switch
                 {
-                    DbType.SqlServer => $"{reader["Rows"],8} rows {reader["Executes"],8} times  {reader["StmtText"]}",
-                    DbType.Sqlite => $"{reader["detail"]}",
+                    InternalDbType.MsSql => $"{reader["Rows"],8} rows {reader["Executes"],8} times  {reader["StmtText"]}",
+                    InternalDbType.Sqlite => $"{reader["detail"]}",
                     _ => reader.GetString(0)
                 });
         }
-        if (type == DbType.SqlServer)
+        if (type == InternalDbType.MsSql)
             await executeAsync("SET STATISTICS PROFILE OFF");
 
         async Task executeAsync(string sql)
@@ -248,9 +248,9 @@ public sealed class MemberListSpeedTests(DbType type)
         await TestAccounts.DisableAsync(db, db.Members.Where(m => m.HeightCm == 170).Select(m => m.Id));
         await db.Database.ExecuteSqlRawAsync(type switch
         {
-            DbType.Postgres => "VACUUM ANALYZE",
-            DbType.SqlServer => "EXEC sp_updatestats",
-            DbType.MySql => "ANALYZE TABLE Members, MemberInterests, MemberLikes, MemberPasses, MemberBlocks, TestAccounts",
+            InternalDbType.Postgres => "VACUUM ANALYZE",
+            InternalDbType.MsSql => "EXEC sp_updatestats",
+            InternalDbType.MySql => "ANALYZE TABLE Members, MemberInterests, MemberLikes, MemberPasses, MemberBlocks, TestAccounts",
             _ => "ANALYZE"
         });
     }

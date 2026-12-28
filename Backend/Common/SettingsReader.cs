@@ -32,7 +32,7 @@ public static class SettingsReader
 
     /// <summary>Adds a problem for each of these settings that is empty.</summary>
     /// <param name="problems">Gets the sentences.</param>
-    /// <param name="because">The setting that makes them necessary, such as <c>FileStorage:Type is "S3"</c>.</param>
+    /// <param name="because">The setting that makes them necessary, such as <c>FileStorage:Type is "AmazonS3"</c>.</param>
     /// <param name="settings">Paths and values.</param>
     public static void Require(this ICollection<string> problems, string because, params (string Path, string? Value)[] settings)
     {

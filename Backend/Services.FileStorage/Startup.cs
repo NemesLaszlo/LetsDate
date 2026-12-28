@@ -8,16 +8,16 @@ using Microsoft.Extensions.Logging;
 
 namespace LetsDate.Services.FileStorage;
 
-public static class Startup
+public static class StartupExtensions
 {
     private const string Section = "FileStorage";
     private const string TypeSetting = $"{Section}:Type";
 
     /// <summary>Registers <see cref="IFileStore"/> as the section <c>FileStorage</c> says.</summary>
-    public static IServiceCollection AddFileStorage(this IServiceCollection services, IConfiguration configuration, DataFolder data)
+    public static IServiceCollection AddFileStorage(this IServiceCollection services, IConfiguration configuration)
     {
         var (type, settings) = read(configuration, []);
-        var folder = settings.Physical.Folder is { Length: > 0 } own ? Path.GetFullPath(own, data.Path) : data.PathOf("files");
+        var folder = type == FileStoreType.Physical ? Path.GetFullPath(settings.Physical.RootPath) : "";
         services.AddSingleton<IFileStore>(s =>
         {
             var files = FileStoreFactory.Create(type, settings, folder);
@@ -38,20 +38,23 @@ public static class Startup
         var because = $"{TypeSetting} is \"{type}\"";
         switch (type)
         {
-            case FileStoreType.S3:
-                require(settings.S3, s => [(nameof(s.AccessKey), s.AccessKey), (nameof(s.SecretKey), s.SecretKey), (nameof(s.Bucket), s.Bucket),
-                    (nameof(s.Region), s.Region)]);
+            case FileStoreType.Physical:
+                require(settings.Physical, s => [(nameof(s.RootPath), s.RootPath)]);
+                break;
+            case FileStoreType.AmazonS3:
+                require(settings.AmazonS3, s => [(nameof(s.AccessKey), s.AccessKey), (nameof(s.SecretKey), s.SecretKey),
+                    (nameof(s.BucketName), s.BucketName), (nameof(s.BucketRegion), s.BucketRegion)]);
                 break;
             case FileStoreType.AzureBlob:
                 require(settings.AzureBlob, s => [(nameof(s.AccountName), s.AccountName), (nameof(s.AccountKey), s.AccountKey),
-                    (nameof(s.Container), s.Container)]);
+                    (nameof(s.ContainerName), s.ContainerName)]);
                 break;
             case FileStoreType.Minio:
-                require(settings.Minio, s => [(nameof(s.Endpoint), s.Endpoint), (nameof(s.AccessKey), s.AccessKey),
-                    (nameof(s.SecretKey), s.SecretKey), (nameof(s.Bucket), s.Bucket)]);
+                require(settings.Minio, s => [(nameof(s.HostAndPort), s.HostAndPort), (nameof(s.AccessKey), s.AccessKey),
+                    (nameof(s.SecretKey), s.SecretKey), (nameof(s.BucketName), s.BucketName)]);
                 break;
             case FileStoreType.GoogleCloudStorage:
-                require(settings.GoogleCloudStorage, s => [(nameof(s.Bucket), s.Bucket)]);
+                require(settings.GoogleCloudStorage, s => [(nameof(s.BucketName), s.BucketName)]);
                 // Both or none: without them the credentials of the machine are used, such as Workload Identity.
                 if (string.IsNullOrEmpty(settings.GoogleCloudStorage.ClientEmail) != string.IsNullOrEmpty(settings.GoogleCloudStorage.PrivateKey))
                     problems.Add($"{Section}:GoogleCloudStorage needs both ClientEmail and PrivateKey, or none of them.");
@@ -62,7 +65,7 @@ public static class Startup
                     (nameof(s.Passphrase), s.Passphrase), (nameof(s.RootFolderId), s.RootFolderId)]);
                 break;
             case FileStoreType.SharePoint:
-                require(settings.SharePoint, s => [(nameof(s.SiteUrl), s.SiteUrl), (nameof(s.DocumentLibrary), s.DocumentLibrary),
+                require(settings.SharePoint, s => [(nameof(s.SiteUrl), s.SiteUrl), (nameof(s.DocumentLibraryName), s.DocumentLibraryName),
                     (nameof(s.TenantId), s.TenantId), (nameof(s.ClientId), s.ClientId), (nameof(s.ClientSecret), s.ClientSecret)]);
                 break;
         }

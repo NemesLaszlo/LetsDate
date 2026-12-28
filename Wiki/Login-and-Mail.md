@@ -252,10 +252,10 @@ Ask your mail provider for the values for **SMTP**, the language in which progra
 Then enter them and restart LetsDate:
 
 ```
-EmailSettings__Host=smtp.example.com
-EmailSettings__User=letsdate@example.com
-EmailSettings__Password=...
-EmailSettings__SenderAddress=letsdate@example.com
+EmailSettings__SmtpHost=smtp.example.com
+EmailSettings__SmtpUser=letsdate@example.com
+EmailSettings__SmtpPassword=...
+EmailSettings__FromEmail=letsdate@example.com
 HttpSettings__PublicUrl=https://letsdate.example.com
 ```
 
@@ -264,13 +264,13 @@ without it, except in the environment `Development`.
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `EmailSettings:Host` | text | empty | The mail server. Empty: no mails |
-| `EmailSettings:Port` | number | `587` | `465` is for servers that are encrypted from the start |
+| `EmailSettings:SmtpHost` | text | empty | The mail server. Empty: no mails |
+| `EmailSettings:SmtpPort` | number | `587` | `465` is for servers that are encrypted from the start |
 | `EmailSettings:Encryption` | choice | `Auto` | `Auto`, `StartTls`, `Tls` or `None`, see [Encryption of the mail](#encryption-of-the-mail) |
-| `EmailSettings:User` | text | empty | The login at the server. Empty for a server that needs none |
-| `EmailSettings:Password` | text | empty | Required with `User`. A secret |
-| `EmailSettings:SenderAddress` | text | empty | Required with `Host`. The address people see as the sender |
-| `EmailSettings:SenderName` | text | `LetsDate` | The name next to it. Members see it in their mailbox, and so does everybody who looks over their shoulder |
+| `EmailSettings:SmtpUser` | text | empty | The login at the server. Empty for a server that needs none |
+| `EmailSettings:SmtpPassword` | text | empty | Required with `SmtpUser`. A secret |
+| `EmailSettings:FromEmail` | text | empty | Required with `SmtpHost`. The address people see as the sender |
+| `EmailSettings:FromName` | text | `LetsDate` | The name next to it. Members see it in their mailbox, and so does everybody who looks over their shoulder |
 
 They apply after a restart.
 

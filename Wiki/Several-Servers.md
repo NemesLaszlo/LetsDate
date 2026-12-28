@@ -74,20 +74,20 @@ sticky sessions are needed here too, unless WebSockets is the only way that is o
 
    | Setting | Default | Value for several servers |
    |---|---|---|
-   | `DatabaseSettings:Type` | `Sqlite` | `Postgres`, `SqlServer` or `MySql` |
-   | `DatabaseSettings:ConnectionString` | empty | the server, the database and the login |
+   | `ConnectionStrings:InternalDbType` | `Sqlite` | `MsSql`, `Postgres` or `MySql` |
+   | `ConnectionStrings:InternalDb` | `Data Source=database.db` | the server, the database and the login |
    | `CacheSettings:Type` | `InMemory` | `Redis` |
    | `CacheSettings:RedisCacheSettings:Configuration` | empty | address and options of Redis, for example `redis.example.com:6380,password=...,ssl=true` |
    | `CacheSettings:RedisCacheSettings:InstanceName` | `letsdate:` | the start of all names in Redis. Two installations that share a Redis need different ones |
-   | `FileStorage:Type` | `Physical` | a store that all servers reach, or `Physical` with the share in `FileStorage:Physical:Folder` |
+   | `FileStorage:Type` | `Physical` | a store that all servers reach, or `Physical` with the share in `FileStorage:Physical:RootPath` |
    | `HttpSettings:PublicUrl` | empty | the address of the proxy, as people type it |
    | `HttpSettings:TrustedProxies` | empty | the addresses of the proxy |
 
    As environment variables:
 
    ```
-   DatabaseSettings__Type=Postgres
-   DatabaseSettings__ConnectionString=Host=db.example.com;Port=5432;Database=letsdate;Username=letsdate;Password=...
+   ConnectionStrings__InternalDbType=Postgres
+   ConnectionStrings__InternalDb=Host=db.example.com;Port=5432;Database=letsdate;Username=letsdate;Password=...
    CacheSettings__Type=Redis
    CacheSettings__RedisCacheSettings__Configuration=redis.example.com:6380,password=...,ssl=true
    HttpSettings__PublicUrl=https://letsdate.example.com
@@ -100,7 +100,8 @@ sticky sessions are needed here too, unless WebSockets is the only way that is o
 These settings apply after a restart.
 
 **The application cannot see that there is a second server.** If one of these steps is forgotten, it starts anyway. With the cache in memory, the chat
-between two people on different servers is slow, and the dots are wrong. The Helm chart for Kubernetes checks the settings, and it refuses more than
+between two people on different servers is slow, and the dots are wrong. The log says at the start which settings support a single node only, a node
+being one server: as a note, and on Kubernetes as a warning. The Helm chart for Kubernetes checks the settings, and it refuses more than
 one server with SQLite, with the cache in memory or with a folder that cannot be shared.
 
 ## Check that it works

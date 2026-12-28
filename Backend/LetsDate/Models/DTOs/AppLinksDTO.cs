@@ -1,4 +1,4 @@
-namespace LetsDate.Services.App.Models.DTOs;
+namespace LetsDate.Models.DTOs;
 
 /// <summary>The links at the end of each page. Null: there is no such page, and no link.</summary>
 public class AppLinksDTO

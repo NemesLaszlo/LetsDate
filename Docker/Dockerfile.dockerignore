@@ -14,13 +14,11 @@ Frontend/test-results
 Frontend/playwright-report
 
 # What the application wrote while it ran from its folder: databases, files, logs, backups of the settings.
-Backend/LetsDate/data
-Backend/LetsDate/logs
+Backend/LetsDate/database.db*
+Backend/LetsDate/FileStorage
+Backend/LetsDate/Logs
 Backend/LetsDate/wwwroot/Frontend
 **/appsettings.json.backup.*
-
-# The package for an installation without Docker, with what its scripts have built.
-Backend/package
 
 # Not part of the application. A change here does not start a new build.
 **/.git

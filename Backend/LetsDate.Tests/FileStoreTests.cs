@@ -18,14 +18,14 @@ public class FileStoreTests
         using var data = new TempFolder();
         await using var app = new TestApp(data.Path);
         await FileStoreRules.CheckAsync(app.Services.GetRequiredService<IFileStore>());
-        Assert.That(Directory.GetFiles(data.PathOf("files"), "*", SearchOption.AllDirectories), Is.Empty);
+        Assert.That(Directory.GetFiles(data.PathOf("FileStorage"), "*", SearchOption.AllDirectories), Is.Empty);
     }
 
     [Test]
     public async Task A_folder_of_its_own_is_used()
     {
         using var data = new TempFolder();
-        await using var app = new TestApp(data.Path, ("FileStorage:Physical:Folder", "elsewhere"));
+        await using var app = new TestApp(data.Path, ("FileStorage:Physical:RootPath", data.PathOf("elsewhere")));
         var key = await app.Services.GetRequiredService<IFileStore>().SaveAsync("photos", new MemoryStream([1]), CancellationToken.None);
         Assert.That(File.Exists(data.PathOf($"elsewhere/{key}")));
     }
@@ -37,12 +37,12 @@ public class FileStoreTests
         await using var app = new TestApp(data.Path);
         Assert.That(() => app.Services.GetRequiredService<IFileStore>().SaveAsync("photos", new BrokenStream(), CancellationToken.None),
             Throws.TypeOf<IOException>().With.Message.EqualTo("The connection broke."));
-        Assert.That(Directory.GetFiles(data.PathOf("files"), "*", SearchOption.AllDirectories), Is.Empty);
+        Assert.That(Directory.GetFiles(data.PathOf("FileStorage"), "*", SearchOption.AllDirectories), Is.Empty);
     }
 
-    [TestCase("../letsdate.db")]
-    [TestCase("photos/../../letsdate.db")]
-    [TestCase("photos/%2e%2e/%2e%2e/letsdate.db")]
+    [TestCase("../database.db")]
+    [TestCase("photos/../../database.db")]
+    [TestCase("photos/%2e%2e/%2e%2e/database.db")]
     public async Task A_key_cannot_leave_the_folder(string key)
     {
         await using var app = new TestApp();

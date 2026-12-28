@@ -1,3 +1,4 @@
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,11 +9,11 @@ public sealed class TestEngineDatabase : IAsyncDisposable
 {
     private readonly TempFolder _folder = new();
 
-    public TestEngineDatabase(DbType type, string? schema = null)
+    public TestEngineDatabase(InternalDbType type, string? schema = null)
     {
-        if (type != DbType.Sqlite)
+        if (type != InternalDbType.Sqlite)
             LiveServers.Need();
-        Connection = new(type, type == DbType.Sqlite
+        Connection = new(type, type == InternalDbType.Sqlite
             ? $"Data Source={_folder.PathOf("test.db")}"
             : LiveServers.ConnectionTo(type, $"test_{Guid.NewGuid():N}"), schema);
     }
@@ -22,8 +23,8 @@ public sealed class TestEngineDatabase : IAsyncDisposable
     /// <summary>What a server needs to use it.</summary>
     public (string, string)[] Settings =>
     [
-        ("DatabaseSettings:Type", $"{Connection.Type}"), ("DatabaseSettings:ConnectionString", Connection.ConnectionString),
-        ("DatabaseSettings:Schema", Connection.Schema ?? "")
+        ("ConnectionStrings:InternalDbType", $"{Connection.Type}"), ("ConnectionStrings:InternalDb", Connection.ConnectionString),
+        ("ConnectionStrings:Schema", Connection.Schema ?? "")
     ];
 
     /// <summary>A connection of its own, as another server has it.</summary>

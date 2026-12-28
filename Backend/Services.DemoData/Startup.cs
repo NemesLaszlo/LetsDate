@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace LetsDate.Services.DemoData;
 
-public static class Startup
+public static class StartupExtensions
 {
     /// <summary>Registers what fills the application with invented people.</summary>
     public static IServiceCollection AddDemoData(this IServiceCollection services) => services.AddScoped<IDemoDataService, DemoDataService>();

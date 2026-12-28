@@ -80,13 +80,13 @@ public class EmailTests
     private static EmailSender senderFor(SmtpStandIn server, EmailEncryption encryption = EmailEncryption.Auto, string user = "") => new(
         new EmailSettings
         {
-            Host = "127.0.0.1",
-            Port = server.Port,
+            SmtpHost = "127.0.0.1",
+            SmtpPort = server.Port,
             Encryption = encryption,
-            User = user,
-            Password = user.Length > 0 ? "a password" : "",
-            SenderAddress = "no-reply@example.com",
-            SenderName = "LetsDate"
+            SmtpUser = user,
+            SmtpPassword = user.Length > 0 ? "a password" : "",
+            FromEmail = "no-reply@example.com",
+            FromName = "LetsDate"
         },
         NullLogger<EmailSender>.Instance);
 }

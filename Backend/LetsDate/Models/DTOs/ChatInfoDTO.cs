@@ -1,6 +1,6 @@
 using LetsDate.Common.Settings;
 
-namespace LetsDate.Services.App.Models.DTOs;
+namespace LetsDate.Models.DTOs;
 
 /// <summary>How the chat works here.</summary>
 public class ChatInfoDTO

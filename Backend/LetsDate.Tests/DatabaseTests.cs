@@ -1,8 +1,7 @@
-using LetsDate.Common;
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Services.App.Models.Jobs;
 using LetsDate.Tests.Infrastructure;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,23 +11,24 @@ namespace LetsDate.Tests;
 [Parallelizable(ParallelScope.All)]
 public class DatabaseTests
 {
-    [TestCase("", "letsdate.db")]
-    [TestCase("Data Source=other/x.db", "other/x.db")]
-    [TestCase("Data Source=:memory:", null)]
-    public void A_relative_SQLite_file_is_in_the_data_folder(string connectionString, string? expected)
+    [TestCase("", "", "database.db", "")]
+    [TestCase("Sqlite", "Data Source=other/x.db", "other/x.db", "")]
+    [TestCase("MsSql", "Server=db.example.com;Database=d;User Id=u;Password=hidden", "db.example.com", "d")]
+    [TestCase("Postgres", "Host=db.example.com;Database=d;Username=u;Password=hidden", "tcp://db.example.com:5432", "d")]
+    [TestCase("MySql", "Server=db.example.com;Database=d;User ID=u;Password=hidden", "db.example.com", "d")]
+    public void The_log_learns_the_server_and_the_name_of_the_database(string type, string connectionString, string server, string name)
     {
-        using var folder = new TempFolder();
-        var settings = new ConfigurationBuilder().AddInMemoryCollection([new("DatabaseSettings:ConnectionString", connectionString)]).Build();
-        using var services = new ServiceCollection().AddDatabase(settings, new DataFolder(folder.Path)).BuildServiceProvider();
-        Assert.That(new SqliteConnectionStringBuilder(services.GetRequiredService<DatabaseConnection>().ConnectionString).DataSource,
-            Is.EqualTo(expected == null ? ":memory:" : Path.GetFullPath(expected, folder.Path)));
+        var settings = new ConfigurationBuilder()
+            .AddInMemoryCollection([new("ConnectionStrings:InternalDbType", type), new("ConnectionStrings:InternalDb", connectionString)]).Build();
+        var database = new ServiceCollection().AddDatabase(settings);
+        Assert.That((database.Server, database.Name), Is.EqualTo((server, name)));
     }
 
-    [TestCase(DbType.Sqlite, "Data Source=x.db")]
-    [TestCase(DbType.Postgres, "Host=x")]
-    [TestCase(DbType.SqlServer, "Server=x")]
-    [TestCase(DbType.MySql, "Server=x")]
-    public async Task Every_engine_has_a_migration_for_the_latest_tables(DbType type, string connection)
+    [TestCase(InternalDbType.Sqlite, "Data Source=x.db")]
+    [TestCase(InternalDbType.Postgres, "Host=x")]
+    [TestCase(InternalDbType.MsSql, "Server=x")]
+    [TestCase(InternalDbType.MySql, "Server=x")]
+    public async Task Every_engine_has_a_migration_for_the_latest_tables(InternalDbType type, string connection)
     {
         await using var db = AppDbFactory.Create(new(type, connection, null));
         Assert.That(db.Database.HasPendingModelChanges(), Is.False, "see \"A changed table\" in Backend/CLAUDE.md");
@@ -38,7 +38,7 @@ public class DatabaseTests
     public async Task The_rules_for_all_engines_hold_on_SQLite()
     {
         using var folder = new TempFolder();
-        var database = new DatabaseConnection(DbType.Sqlite, $"Data Source={folder.PathOf("test.db")}", null);
+        var database = new DatabaseConnection(InternalDbType.Sqlite, $"Data Source={folder.PathOf("test.db")}", null);
         await using (var db = AppDbFactory.Create(database))
             await db.Database.MigrateAsync();
         await DatabaseRules.CheckAsync(database);

@@ -27,13 +27,13 @@ the database and the file store are always needed, and both can be on the same c
 
 | What | Where | As shipped |
 |---|---|---|
-| Accounts, profiles, likes, messages, reports, the audit, and settings that were changed on the page | database | SQLite, the file `letsdate.db` in the data folder |
-| Photos, pictures of the chat, the logo | file store | the folder `files` in the data folder |
+| Accounts, profiles, likes, messages, reports, the audit, and settings that were changed on the page | database | SQLite, the file `database.db` |
+| Photos, pictures of the chat, the logo | file store | the folder `FileStorage` |
 | Who is online, and copies that make reading faster | cache | the memory of the program |
 | Your settings | `appsettings.json` or environment variables | the values in the file |
 
-The **data folder** is the setting `DataFolder`. [Where everything is](Install.md#where-everything-is) names it for each kind of installation. How to
-make a copy of all this is on [Upgrade and backup](Upgrade-and-Backup.md).
+In a container, the file and the folder are in the volume `/app/data`, see [Where everything is](Install.md#where-everything-is). How to make a copy of all
+this is on [Upgrade and backup](Upgrade-and-Backup.md).
 
 ## Which database to take
 
@@ -52,25 +52,25 @@ Keep the SQLite file on a disk of the computer. On a network share it breaks soo
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `DatabaseSettings:Type` | choice | `Sqlite` | `Sqlite`, `Postgres`, `SqlServer` or `MySql` |
-| `DatabaseSettings:ConnectionString` | text | empty | Where the database is, and the login. Required for all but SQLite. A secret, because the password is in it |
-| `DatabaseSettings:Schema` | text | empty | Only PostgreSQL and SQL Server: the schema, a kind of folder for tables. Empty: the usual one, `public` or `dbo` |
-| `DataFolder` | path | `data` | The folder for the SQLite file and the files. A relative path starts at the folder of LetsDate |
+| `ConnectionStrings:InternalDbType` | choice | `Sqlite` | `Sqlite`, `MsSql`, `Postgres` or `MySql` |
+| `ConnectionStrings:InternalDb` | text | `Data Source=database.db` | Where the database is, and the login. A secret, because the password is in it |
+| `ConnectionStrings:Schema` | text | empty | Only PostgreSQL and SQL Server: the schema, a kind of folder for tables. Empty: the usual one, `public` or `dbo` |
+| `ConnectionStrings:MySqlServerVersion` | text | `8.4.0` | Only MySQL: the version of the server |
 
 The connection string looks different for each type:
 
 | Type | Connection string |
 |---|---|
-| `Sqlite` | empty, or `Data Source=D:\letsdate\letsdate.db`. A relative path starts at the data folder |
+| `Sqlite` | `Data Source=database.db`. A relative path starts at the folder of LetsDate, in a container `/app` |
 | `Postgres` | `Host=localhost;Port=5432;Database=letsdate;Username=...;Password=...` |
-| `SqlServer` | `Server=localhost,1433;Database=letsdate;User Id=...;Password=...` |
+| `MsSql` | `Server=localhost,1433;Database=letsdate;User Id=...;Password=...` |
 | `MySql` | `Server=localhost;Port=3306;Database=letsdate;User ID=...;Password=...` |
 
 As environment variables:
 
 ```
-DatabaseSettings__Type=Postgres
-DatabaseSettings__ConnectionString=Host=db.example.com;Port=5432;Database=letsdate;Username=letsdate;Password=...
+ConnectionStrings__InternalDbType=Postgres
+ConnectionStrings__InternalDb=Host=db.example.com;Port=5432;Database=letsdate;Username=letsdate;Password=...
 ```
 
 They apply after a restart. The data does not move by itself when you change them.
@@ -92,7 +92,7 @@ If the user may not create tables, let somebody else run the SQL that
 | `FileStorage:Type` | Take it when |
 |---|---|
 | `Physical` (default) | LetsDate runs on one server, or on several that share a folder |
-| `S3` | you use Amazon Web Services |
+| `AmazonS3` | you use Amazon Web Services |
 | `AzureBlob` | you use Microsoft Azure |
 | `Minio` | you run MinIO yourself, or another store that speaks the protocol of S3 |
 | `GoogleCloudStorage` | you use Google Cloud |
@@ -109,10 +109,10 @@ All settings begin with `FileStorage:` and apply after a restart. LetsDate reads
 | Setting | Default | Description |
 |---|---|---|
 | `FileStorage:Type` | `Physical` | |
-| `FileStorage:Physical:Folder` | empty | The folder. Empty: `files` in the data folder. A relative path starts at the data folder |
+| `FileStorage:Physical:RootPath` | `FileStorage` | The folder. A relative path starts at the folder of LetsDate. In a container, the default is `data/FileStorage` |
 
 ```
-FileStorage__Physical__Folder=/mnt/letsdate
+FileStorage__Physical__RootPath=/mnt/letsdate
 ```
 
 A network share works for the files, for example `\\server\share\letsdate` on Windows. The account that runs LetsDate needs the right to read, write
@@ -131,18 +131,18 @@ Create a bucket, and a user who may read, write, list and delete in it.
 
 | Setting | Required | Where to find it |
 |---|---|---|
-| `FileStorage:S3:AccessKey` | yes | AWS console > IAM > Users > the user > Security credentials > Create access key |
-| `FileStorage:S3:SecretKey` | yes, secret | On the last page after "Create access key". It is shown only once |
-| `FileStorage:S3:Bucket` | yes | AWS console > S3. The bucket has to exist |
-| `FileStorage:S3:Region` | yes | In the same list, for example `eu-central-1` |
-| `FileStorage:S3:Folder` | no | |
+| `FileStorage:AmazonS3:AccessKey` | yes | AWS console > IAM > Users > the user > Security credentials > Create access key |
+| `FileStorage:AmazonS3:SecretKey` | yes, secret | On the last page after "Create access key". It is shown only once |
+| `FileStorage:AmazonS3:BucketName` | yes | AWS console > S3. The bucket has to exist |
+| `FileStorage:AmazonS3:BucketRegion` | yes | In the same list, for example `eu-central-1` |
+| `FileStorage:AmazonS3:RootPath` | no | |
 
 ```
-FileStorage__Type=S3
-FileStorage__S3__AccessKey=...
-FileStorage__S3__SecretKey=...
-FileStorage__S3__Bucket=letsdate
-FileStorage__S3__Region=eu-central-1
+FileStorage__Type=AmazonS3
+FileStorage__AmazonS3__AccessKey=...
+FileStorage__AmazonS3__SecretKey=...
+FileStorage__AmazonS3__BucketName=letsdate
+FileStorage__AmazonS3__BucketRegion=eu-central-1
 ```
 
 ### Azure Blob Storage
@@ -151,20 +151,20 @@ FileStorage__S3__Region=eu-central-1
 |---|---|---|
 | `FileStorage:AzureBlob:AccountName` | yes | Azure portal > the storage account > Security + networking > Access keys |
 | `FileStorage:AzureBlob:AccountKey` | yes, secret | On the same page: Show keys, then Key under key1 |
-| `FileStorage:AzureBlob:Container` | yes | Azure portal > the storage account > Data storage > Containers. It is created if it does not exist |
-| `FileStorage:AzureBlob:Endpoint` | no | Only when the address is not `https://<AccountName>.blob.core.windows.net` |
-| `FileStorage:AzureBlob:Folder` | no | |
+| `FileStorage:AzureBlob:ContainerName` | yes | Azure portal > the storage account > Data storage > Containers. It is created if it does not exist |
+| `FileStorage:AzureBlob:Url` | no | Only when the address is not `https://<AccountName>.blob.core.windows.net` |
+| `FileStorage:AzureBlob:RootPath` | no | |
 
 ### MinIO and others with the protocol of S3
 
 | Setting | Required | Description |
 |---|---|---|
-| `FileStorage:Minio:Endpoint` | yes | Host and port without `https://`, for example `minio.example.com:9000`. Not those of the console |
-| `FileStorage:Minio:UseSsl` | no | `true` by default. `false` only for a server in the same private network |
+| `FileStorage:Minio:HostAndPort` | yes | Host and port without `https://`, for example `minio.example.com:9000`. Not those of the console |
+| `FileStorage:Minio:UseSSL` | no | `true` by default. `false` only for a server in the same private network |
 | `FileStorage:Minio:AccessKey` | yes | The name of a user, or an access key |
 | `FileStorage:Minio:SecretKey` | yes, secret | The password of the user, or the secret key |
-| `FileStorage:Minio:Bucket` | yes | It is created if it does not exist |
-| `FileStorage:Minio:Folder` | no | |
+| `FileStorage:Minio:BucketName` | yes | It is created if it does not exist |
+| `FileStorage:Minio:RootPath` | no | |
 
 ### Google Cloud Storage
 
@@ -172,11 +172,11 @@ Give a service account the role "Storage Object Admin" on the bucket.
 
 | Setting | Required | Description |
 |---|---|---|
-| `FileStorage:GoogleCloudStorage:Bucket` | yes | The bucket has to exist |
+| `FileStorage:GoogleCloudStorage:BucketName` | yes | The bucket has to exist |
 | `FileStorage:GoogleCloudStorage:ClientEmail` | no | `client_email` in the key file of the service account. Empty: the login that the computer has at Google Cloud |
 | `FileStorage:GoogleCloudStorage:PrivateKey` | with `ClientEmail`, secret | `private_key` in the same file, with its `\n` |
 | `FileStorage:GoogleCloudStorage:ProjectId` | no | `project_id` in the same file |
-| `FileStorage:GoogleCloudStorage:Folder` | no | |
+| `FileStorage:GoogleCloudStorage:RootPath` | no | |
 
 The key file comes from Google Cloud console > IAM & Admin > Service Accounts > the account > Keys > Add key > Create new key > JSON.
 
@@ -203,11 +203,11 @@ consent of an administrator. This permission is for all sites of the organizatio
 | Setting | Required | Where to find it |
 |---|---|---|
 | `FileStorage:SharePoint:SiteUrl` | yes | The address of the site, for example `https://example.sharepoint.com/sites/letsdate` |
-| `FileStorage:SharePoint:DocumentLibrary` | yes | The name of the library as the site shows it, for example `Documents` |
+| `FileStorage:SharePoint:DocumentLibraryName` | yes | The name of the library as the site shows it, for example `Documents` |
 | `FileStorage:SharePoint:TenantId` | yes | App registrations > the app > Overview > Directory (tenant) ID |
 | `FileStorage:SharePoint:ClientId` | yes | On the same page: Application (client) ID |
 | `FileStorage:SharePoint:ClientSecret` | yes, secret | Certificates & secrets > New client secret, the column "Value". It ends on the day you choose there |
-| `FileStorage:SharePoint:Folder` | no | |
+| `FileStorage:SharePoint:RootPath` | no | |
 
 ## Check that it works
 

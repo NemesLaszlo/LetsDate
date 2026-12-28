@@ -1,4 +1,4 @@
-namespace LetsDate.Services.App.Models.DTOs;
+namespace LetsDate.Models.DTOs;
 
 /// <summary>What members can upload, so that a page can refuse a file before it is sent.</summary>
 public class PhotoInfoDTO

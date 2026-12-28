@@ -1,4 +1,4 @@
-namespace LetsDate.Services.App.Models.DTOs;
+namespace LetsDate.Models.DTOs;
 
 /// <summary>What the pages need before anybody has signed in.</summary>
 public class AppInfoDTO

@@ -23,16 +23,16 @@ services:
     ports:
       - "127.0.0.1:${LETSDATE_PORT:-5100}:8080"
 
-    # Settings are optional. They go into a file settings.env here, one in each line, such as EmailSettings__Host=smtp.example.com.
+    # Settings are optional. They go into a file settings.env here, one in each line, such as EmailSettings__SmtpHost=smtp.example.com.
     # Backend/LetsDate/appsettings.json explains all of them. Two underscores stand for each level. A value with $ or # needs single quotes
-    # around it, otherwise Docker changes it: EmailSettings__Password='pa$$word#1'. The file is not in git, so passwords can be in it.
+    # around it, otherwise Docker changes it: EmailSettings__SmtpPassword='pa$$word#1'. The file is not in git, so passwords can be in it.
     env_file:
       - path: settings.env
         required: false
 
-    # The data: the database and the files of the members. This is what a backup needs.
+    # The data: the database, the files of the members and the logs. This is what a backup needs.
     volumes:
-      - data:/data
+      - data:/app/data
 
     # The container can write to the volume and to this folder for temporary files, which is in memory. The rest is read-only: somebody who
     # finds a hole in the application cannot leave a program behind. 1654 is the user of the application.

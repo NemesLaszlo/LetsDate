@@ -18,11 +18,17 @@ internal sealed class Readiness(HealthCheckService checks, TimeProvider time)
     {
         lock (_gate)
         {
-            if (_last is { IsCompleted: false } || _last is { IsCompletedSuccessfully: true } && time.GetElapsedTime(_startedAt) < KeepFor)
+            if (_last != null && (isRunning(_last) || isStillGood(_last)))
                 return _last;
+
             _startedAt = time.GetTimestamp();
             // Not the token of the request: others wait for the same result.
-            return _last = Task.Run(() => checks.CheckHealthAsync(check => check.Tags.Contains(ReadyCheck.Tag)));
+            _last = Task.Run(() => checks.CheckHealthAsync(check => check.Tags.Contains(ReadyCheck.Tag)));
+            return _last;
         }
     }
+
+    private static bool isRunning(Task last) => !last.IsCompleted;
+
+    private bool isStillGood(Task last) => last.IsCompletedSuccessfully && time.GetElapsedTime(_startedAt) < KeepFor;
 }

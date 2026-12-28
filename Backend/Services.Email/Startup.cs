@@ -7,7 +7,7 @@ using MimeKit;
 
 namespace LetsDate.Services.Email;
 
-public static class Startup
+public static class StartupExtensions
 {
     private const string Section = "EmailSettings";
 
@@ -24,17 +24,17 @@ public static class Startup
         if (problems.Count > 0)
             return problems;
         var settings = configuration.ReadSection<EmailSettings>(Section, problems);
-        if (settings.Host.Length == 0 || problems.Count > 0)
+        if (settings.SmtpHost.Length == 0 || problems.Count > 0)
             return problems;
-        if (settings.Port is < 1 or > 65535)
-            problems.Add($"{Section}:Port is {settings.Port}, but a port is a number from 1 to 65535.");
-        problems.Require($"{Section}:Host is set", ($"{Section}:SenderAddress", settings.SenderAddress));
-        if (settings.SenderAddress.Length > 0 && !(MailboxAddress.TryParse(settings.SenderAddress, out var sender) && sender.Address == settings.SenderAddress))
-            problems.Add($"{Section}:SenderAddress is \"{settings.SenderAddress}\", which is not an email address.");
-        if (settings.User.Length == 0 && settings.Password.Length > 0)
-            problems.Add($"{Section}:Password is set, but {Section}:User is empty.");
-        if (settings.User.Length > 0 && settings.Password.Length == 0)
-            problems.Add($"{Section}:User is set, but {Section}:Password is empty.");
+        if (settings.SmtpPort is < 1 or > 65535)
+            problems.Add($"{Section}:SmtpPort is {settings.SmtpPort}, but a port is a number from 1 to 65535.");
+        problems.Require($"{Section}:SmtpHost is set", ($"{Section}:FromEmail", settings.FromEmail));
+        if (settings.FromEmail.Length > 0 && !(MailboxAddress.TryParse(settings.FromEmail, out var sender) && sender.Address == settings.FromEmail))
+            problems.Add($"{Section}:FromEmail is \"{settings.FromEmail}\", which is not an email address.");
+        if (settings.SmtpUser.Length == 0 && settings.SmtpPassword.Length > 0)
+            problems.Add($"{Section}:SmtpPassword is set, but {Section}:SmtpUser is empty.");
+        if (settings.SmtpUser.Length > 0 && settings.SmtpPassword.Length == 0)
+            problems.Add($"{Section}:SmtpUser is set, but {Section}:SmtpPassword is empty.");
         return problems;
     }
 }

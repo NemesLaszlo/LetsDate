@@ -6,60 +6,62 @@ public enum FileStoreType
     /// <summary>A folder or a network share. The default.</summary>
     Physical,
 
-    /// <summary>Amazon S3.</summary>
-    S3,
-
     /// <summary>Azure Blob Storage.</summary>
     AzureBlob,
 
+    /// <summary>Amazon S3.</summary>
+    AmazonS3,
+
     /// <summary>MinIO and other servers that speak the protocol of S3.</summary>
     Minio,
-
-    /// <summary>Google Cloud Storage.</summary>
-    GoogleCloudStorage,
 
     /// <summary>A folder in Box.</summary>
     Box,
 
     /// <summary>A document library in SharePoint Online.</summary>
-    SharePoint
+    SharePoint,
+
+    /// <summary>Google Cloud Storage.</summary>
+    GoogleCloudStorage
 }
 
-/// <summary>The section <c>FileStorage</c>. Only the block of the chosen type is read, and its values without a default are required.
-/// Where a provider shows them is in the comments of <c>appsettings.json</c>.</summary>
+/// <summary>
+/// The section <c>FileStorage</c>. Only the block of the chosen type is read, and its values without a default are required. The wiki tells
+/// where each provider shows them.
+/// </summary>
 public class FileStorageSettings
 {
     /// <summary>Read when the type is <see cref="FileStoreType.Physical"/>.</summary>
     public PhysicalSettings Physical { get; set; } = new();
 
-    /// <summary>Read when the type is <see cref="FileStoreType.S3"/>.</summary>
-    public S3Settings S3 { get; set; } = new();
-
     /// <summary>Read when the type is <see cref="FileStoreType.AzureBlob"/>.</summary>
     public AzureBlobSettings AzureBlob { get; set; } = new();
 
+    /// <summary>Read when the type is <see cref="FileStoreType.AmazonS3"/>.</summary>
+    public AmazonS3Settings AmazonS3 { get; set; } = new();
+
     /// <summary>Read when the type is <see cref="FileStoreType.Minio"/>.</summary>
     public MinioSettings Minio { get; set; } = new();
-
-    /// <summary>Read when the type is <see cref="FileStoreType.GoogleCloudStorage"/>.</summary>
-    public GoogleCloudStorageSettings GoogleCloudStorage { get; set; } = new();
 
     /// <summary>Read when the type is <see cref="FileStoreType.Box"/>.</summary>
     public BoxSettings Box { get; set; } = new();
 
     /// <summary>Read when the type is <see cref="FileStoreType.SharePoint"/>.</summary>
     public SharePointSettings SharePoint { get; set; } = new();
+
+    /// <summary>Read when the type is <see cref="FileStoreType.GoogleCloudStorage"/>.</summary>
+    public GoogleCloudStorageSettings GoogleCloudStorage { get; set; } = new();
 }
 
 /// <summary>A folder.</summary>
 public class PhysicalSettings
 {
-    /// <summary>The folder; a relative path starts at the data folder. Default: empty, <c>files</c> in the data folder.</summary>
-    public string Folder { get; set; } = "";
+    /// <summary>The folder. A relative path starts at the folder of the application. Default: <c>FileStorage</c>.</summary>
+    public string RootPath { get; set; } = "FileStorage";
 }
 
 /// <summary>Amazon S3.</summary>
-public class S3Settings
+public class AmazonS3Settings
 {
     /// <summary>The access key of a user.</summary>
     public string AccessKey { get; set; } = "";
@@ -68,13 +70,13 @@ public class S3Settings
     public string SecretKey { get; set; } = "";
 
     /// <summary>The bucket, which has to exist.</summary>
-    public string Bucket { get; set; } = "";
+    public string BucketName { get; set; } = "";
 
     /// <summary>The region of the bucket, such as <c>eu-central-1</c>.</summary>
-    public string Region { get; set; } = "";
+    public string BucketRegion { get; set; } = "";
 
     /// <summary>A folder in the bucket. Default: empty, its top.</summary>
-    public string Folder { get; set; } = "";
+    public string RootPath { get; set; } = "";
 }
 
 /// <summary>Azure Blob Storage.</summary>
@@ -87,23 +89,23 @@ public class AzureBlobSettings
     public string AccountKey { get; set; } = "";
 
     /// <summary>The container, which is created if it does not exist.</summary>
-    public string Container { get; set; } = "";
+    public string ContainerName { get; set; } = "";
 
     /// <summary>The address of the service. Default: empty, the one of the account in the public cloud.</summary>
-    public string Endpoint { get; set; } = "";
+    public string Url { get; set; } = "";
 
     /// <summary>A folder in the container. Default: empty, its top.</summary>
-    public string Folder { get; set; } = "";
+    public string RootPath { get; set; } = "";
 }
 
 /// <summary>MinIO and the like.</summary>
 public class MinioSettings
 {
     /// <summary>Host and port, without <c>https://</c>.</summary>
-    public string Endpoint { get; set; } = "";
+    public string HostAndPort { get; set; } = "";
 
     /// <summary>Whether the server answers over HTTPS. Default: true.</summary>
-    public bool UseSsl { get; set; } = true;
+    public bool UseSSL { get; set; } = true;
 
     /// <summary>The user or an access key.</summary>
     public string AccessKey { get; set; } = "";
@@ -112,17 +114,17 @@ public class MinioSettings
     public string SecretKey { get; set; } = "";
 
     /// <summary>The bucket, which is created if it does not exist.</summary>
-    public string Bucket { get; set; } = "";
+    public string BucketName { get; set; } = "";
 
     /// <summary>A folder in the bucket. Default: empty, its top.</summary>
-    public string Folder { get; set; } = "";
+    public string RootPath { get; set; } = "";
 }
 
 /// <summary>Google Cloud Storage.</summary>
 public class GoogleCloudStorageSettings
 {
     /// <summary>The bucket, which has to exist.</summary>
-    public string Bucket { get; set; } = "";
+    public string BucketName { get; set; } = "";
 
     /// <summary>The service account. Default: empty, the login of the computer.</summary>
     public string ClientEmail { get; set; } = "";
@@ -134,7 +136,7 @@ public class GoogleCloudStorageSettings
     public string ProjectId { get; set; } = "";
 
     /// <summary>A folder in the bucket. Default: empty, its top.</summary>
-    public string Folder { get; set; } = "";
+    public string RootPath { get; set; } = "";
 }
 
 /// <summary>Box, with an app that logs in with JWT.</summary>
@@ -169,7 +171,7 @@ public class SharePointSettings
     public string SiteUrl { get; set; } = "";
 
     /// <summary>The name of the library, as the site shows it.</summary>
-    public string DocumentLibrary { get; set; } = "";
+    public string DocumentLibraryName { get; set; } = "";
 
     /// <summary>The directory (tenant) of the app.</summary>
     public string TenantId { get; set; } = "";
@@ -181,5 +183,5 @@ public class SharePointSettings
     public string ClientSecret { get; set; } = "";
 
     /// <summary>A folder in the library. Default: empty, its top.</summary>
-    public string Folder { get; set; } = "";
+    public string RootPath { get; set; } = "";
 }

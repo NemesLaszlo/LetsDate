@@ -1,6 +1,6 @@
 using System.Text.Json;
 using LetsDate.Common.Models.DTOs;
-using LetsDate.Database;
+using LetsDate.Common.Settings;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Members.DTOs;
 using LetsDate.Services.Members.Models.Photos;
@@ -15,7 +15,7 @@ namespace LetsDate.Tests.Members;
 
 /// <summary>Who sees whom, and what they see. Ada looks; the others are what their names say.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
-public sealed class MemberVisibilityTests(DbType type)
+public sealed class MemberVisibilityTests(InternalDbType type)
 {
     private static readonly DateTimeOffset now = new(2027, 2, 28, 12, 0, 0, TimeSpan.Zero);
 

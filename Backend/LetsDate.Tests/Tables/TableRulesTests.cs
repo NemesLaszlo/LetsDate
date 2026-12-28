@@ -1,4 +1,5 @@
 using System.Data.Common;
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Services.Chat.Models.Conversations;
 using LetsDate.Services.Members.Models.Members;
@@ -14,7 +15,7 @@ namespace LetsDate.Tests.Tables;
 /// <summary>What the database itself does, whatever goes wrong in the code.</summary>
 [TestFixtureSource(typeof(TestEngines), nameof(TestEngines.All))]
 [Parallelizable(ParallelScope.Self)]
-public sealed class TableRulesTests(DbType type)
+public sealed class TableRulesTests(InternalDbType type)
 {
     private readonly Member _one = TestRows.Member();
     private readonly Member _other = TestRows.Member();

@@ -61,11 +61,11 @@ These settings are secret. `appsettings.json` ships with all of them empty:
 
 | Setting | |
 |---|---|
-| `DatabaseSettings:ConnectionString` | the password of the database is in it |
+| `ConnectionStrings:InternalDb` | the password of the database is in it |
 | `CacheSettings:RedisCacheSettings:Configuration` | the password of Redis is in it |
 | `LoginSettings:OAuthSettings:Microsoft:AppSecret`, `LoginSettings:OAuthSettings:Google:AppSecret` | the password of LetsDate at the provider |
 | `LoginSettings:KeyCertificate:Password` | the file with the certificate |
-| `EmailSettings:Password` | the mail server |
+| `EmailSettings:SmtpPassword` | the mail server |
 | `FileStorage`, the values marked "secret" on [Databases and files](Databases-and-Files.md#a-store-in-the-cloud) | the file store |
 
 Give them as environment variables or through the secret store of your platform. Whoever can read `appsettings.json` can read what is in it. The
@@ -164,13 +164,12 @@ than 8 million pixels before it opens the picture. It opens at most 2 at the sam
 | the logo | the sign-in page shows it |
 | `/health/live`, `/health/ready` | for the proxy and the platform. They say what does not answer, and not why |
 
-`/openapi` and `/swagger` exist only in the environment `Development`.
+`/openapi` and `/swagger` are there only when `Swagger:Enabled` is `true`. As shipped, that is only on the computer of a developer.
 
 ### The server
 
 LetsDate needs no rights of an administrator on the computer. Its account has to write into the data folder and into the folder for temporary files,
-and nowhere else. The guides for [Windows](Install-Windows.md), [Linux](Install-Linux.md), [Docker](Install-Docker.md) and
-[Kubernetes](Install-Kubernetes.md) set it up that way.
+and nowhere else. The guides for [Docker](Install-Docker.md) and [Kubernetes](Install-Kubernetes.md) set it up that way.
 
 ## Sources
 

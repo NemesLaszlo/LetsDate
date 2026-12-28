@@ -96,7 +96,7 @@ spec:
                 - ALL
           volumeMounts:
             - name: data
-              mountPath: /data
+              mountPath: /app/data
             # Uploads on their way and other temporary files. ASPNETCORE_TEMP and TMPDIR in the image name this folder.
             - name: temp
               mountPath: /tmp/letsdate

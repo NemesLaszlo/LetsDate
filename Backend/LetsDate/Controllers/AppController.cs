@@ -1,22 +1,18 @@
-using System.Reflection;
 using LetsDate.Common.Settings;
-using LetsDate.Services.App.Models.DTOs;
+using LetsDate.Models.DTOs;
+using LetsDate.Services.App.Services.App;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
-namespace LetsDate.Services.App.Controllers;
+namespace LetsDate.Controllers;
 
 /// <summary>What the frontend asks before anybody has logged in.</summary>
 [ApiController]
 [Route("api/app")]
-public class AppController(IOptionsMonitor<ChatSettings> chat, IOptionsMonitor<PhotoSettings> photos, IOptionsMonitor<DemoDataSettings> demoData)
-    : ControllerBase
+public class AppController(IAppService app, IOptionsMonitor<ChatSettings> chat, IOptionsMonitor<PhotoSettings> photos,
+    IOptionsMonitor<DemoDataSettings> demoData) : ControllerBase
 {
-    // "2.0.0+<commit>" as the build writes it.
-    private static readonly string version = typeof(AppController).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
-
     /// <summary>The name and the version of the application, and what the server allows.</summary>
     [HttpGet, AllowAnonymous]
     public AppInfoDTO GetInfo() => new()
@@ -24,7 +20,7 @@ public class AppController(IOptionsMonitor<ChatSettings> chat, IOptionsMonitor<P
         Name = ApplicationInfo.Name,
         Logo = ApplicationInfo.LogoUrl,
         Links = new() { Privacy = ApplicationInfo.PrivacyUrl, Terms = ApplicationInfo.TermsUrl, Contact = ApplicationInfo.ContactUrl },
-        Version = version,
+        Version = app.Version,
         Demo = demoData.CurrentValue.Enabled,
         Chat = new() { Transports = chat.CurrentValue.Transports.GetEnabled(), WhoMayWrite = chat.CurrentValue.WhoMayWrite },
         Photos = new()

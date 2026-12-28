@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using LetsDate.Common.Authorization;
 using LetsDate.Common.Models;
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Tests.Tables;
@@ -27,7 +28,7 @@ internal sealed class TwoServers : IAsyncDisposable
 
     public TestClock Clock { get; } = new(TestRows.Now);
 
-    public static async Task<TwoServers> StartAsync(DbType type)
+    public static async Task<TwoServers> StartAsync(InternalDbType type)
     {
         var database = new TestEngineDatabase(type);
         await database.MigrateAsync();
