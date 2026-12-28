@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { Session } from '../../core/session';
-import { Toasts } from '../../shared/toasts';
 import { Dialogs } from '../../shared/dialog/dialogs';
 import { DeleteAccountDialog } from './delete-account-dialog';
 
@@ -65,11 +64,8 @@ import { DeleteAccountDialog } from './delete-account-dialog';
 export class OwnAccountPage {
   protected readonly session = inject(Session);
   private readonly dialogs = inject(Dialogs);
-  private readonly toasts = inject(Toasts);
 
-  protected async deleteAccount(): Promise<void> {
-    const deleted = await this.dialogs.open<boolean>(DeleteAccountDialog, { width: '26rem' });
-    // The session has already led to the sign-in page.
-    if (deleted) this.toasts.done('Your account was deleted');
+  protected deleteAccount(): void {
+    void this.dialogs.open(DeleteAccountDialog, { width: '26rem' });
   }
 }

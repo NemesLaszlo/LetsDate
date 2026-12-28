@@ -1,4 +1,4 @@
-import { booleanAttribute, Component, computed, input } from '@angular/core';
+import { booleanAttribute, Component, computed, input, output } from '@angular/core';
 import type { Resource } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { AppError, toAppError } from '../../core/http/app-error';
@@ -46,6 +46,9 @@ export class LoadState {
   /** An older value is still on the page while the next one loads (see `lastValue`). */
   readonly hasOld = input(false, { transform: booleanAttribute });
 
+  /** Somebody pressed "Try again", for whatever else the page has to load once more. */
+  readonly retried = output();
+
   protected readonly error = computed(() => {
     const thrown = this.of().error();
     if (!thrown) return null;
@@ -61,5 +64,6 @@ export class LoadState {
 
   protected retry(): void {
     this.of().reload();
+    this.retried.emit();
   }
 }

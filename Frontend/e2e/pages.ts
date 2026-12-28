@@ -44,6 +44,7 @@ export function testPages(pages: readonly TestedPage[]): void {
 
         test(`picture of ${tested.name}`, { tag: '@picture' }, async ({ page }) => {
           await show(page, tested);
+          await photosLoaded(page);
           const folder = process.env['SCREENSHOTS'] ?? 'test-results/screenshots';
           await page.screenshot({
             path: join(folder, `${tested.name}-${theme}-${test.info().project.name}.png`),
@@ -66,11 +67,33 @@ async function show(page: Page, { path, heading, scenario, open, fixed }: Tested
   if (!fixed) await showEverything(page);
 }
 
+/** Those below the edge of the window, and those in a hidden part, only load when somebody gets there. */
+async function photosLoaded(page: Page): Promise<void> {
+  const missing = () =>
+    page.evaluate(
+      () =>
+        [...document.images].filter(
+          (image) =>
+            !image.complete &&
+            image.checkVisibility() &&
+            image.getBoundingClientRect().top < innerHeight,
+        ).length,
+    );
+  await expect.poll(missing).toBe(0);
+}
+
 /** Makes the window as tall as the page, so that nothing is below the edge or behind the navigation. */
 async function showEverything(page: Page): Promise<void> {
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-  const needed = await page.evaluate(() => document.documentElement.scrollHeight);
-  await page.setViewportSize({ width, height: Math.max(height, needed) });
+  let shown = height;
+  // More than once, because a field that grows with its text takes a moment to notice the new window.
+  await expect(async () => {
+    const needed = await page.evaluate(() => document.documentElement.scrollHeight);
+    if (needed <= shown) return;
+    await page.setViewportSize({ width, height: needed });
+    shown = needed;
+    throw new Error('The page may still grow.');
+  }).toPass({ timeout: 5000 });
 }
 
 async function expectNoSidewaysScroll(page: Page): Promise<void> {

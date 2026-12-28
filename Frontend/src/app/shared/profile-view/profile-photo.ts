@@ -1,38 +1,30 @@
 import { booleanAttribute, Component, inject, input, output } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { Member } from '../../api/members-api';
 import { PhotoUrlPipe } from '../photo-url';
 import { Picture } from '../picture';
 import { Reports } from '../report-dialog/reports';
 
-/** One photo of a profile with its menu, or the first letter of the name. */
+/** One photo of a profile with the button that reports it, or the first letter of the name. */
 @Component({
   selector: 'app-profile-photo',
-  imports: [MatIcon, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, PhotoUrlPipe, Picture],
+  imports: [MatIcon, MatIconButton, PhotoUrlPipe, Picture],
   template: `
     <app-picture
-      [url]="photoId() | photoUrl: 'full'"
+      [url]="photoId() | photoUrl: 'Full'"
       [name]="member().knownAs"
       [alt]="'Photo ' + number() + ' of ' + member().knownAs"
     />
     @if (reportable() && photoId(); as id) {
       <button
         matIconButton
-        class="more"
         type="button"
-        [attr.aria-label]="'Options for photo ' + number()"
-        [matMenuTriggerFor]="menu"
+        [attr.aria-label]="'Report photo ' + number()"
+        (click)="report(id)"
       >
-        <mat-icon svgIcon="more" />
+        <mat-icon svgIcon="report" />
       </button>
-      <mat-menu #menu="matMenu" xPosition="before">
-        <button mat-menu-item type="button" (click)="report(id)">
-          <mat-icon svgIcon="report" />
-          <span>Report photo</span>
-        </button>
-      </mat-menu>
     }
   `,
   styles: `
@@ -44,7 +36,7 @@ import { Reports } from '../report-dialog/reports';
       border-radius: 12px;
     }
     // Large enough for a finger, but only a small circle covers the photo.
-    .more {
+    button {
       position: absolute;
       top: 0.25rem;
       right: 0.25rem;
@@ -52,7 +44,7 @@ import { Reports } from '../report-dialog/reports';
       place-items: center;
       padding: 0;
     }
-    .more mat-icon {
+    mat-icon {
       box-sizing: border-box;
       width: 32px;
       height: 32px;

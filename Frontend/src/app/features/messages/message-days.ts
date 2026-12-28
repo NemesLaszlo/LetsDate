@@ -1,13 +1,13 @@
 import { formatDate } from '@angular/common';
-import { Message } from '../../api/messages-api';
+import { ShownMessage } from './shown-message';
 
 export interface MessageDay {
   label: string;
-  messages: Message[];
+  messages: ShownMessage[];
 }
 
 /** Groups messages, which come oldest first, by the day they were sent. */
-export function byDay(messages: readonly Message[], now = new Date()): MessageDay[] {
+export function byDay(messages: readonly ShownMessage[], now = new Date()): MessageDay[] {
   const days: MessageDay[] = [];
   let current = '';
   for (const message of messages) {

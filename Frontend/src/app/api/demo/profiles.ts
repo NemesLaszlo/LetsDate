@@ -1,7 +1,7 @@
 import { Member } from '../members-api';
 import { drawPlace, drawPortrait, Portrait } from './portraits';
 
-export type ProfileTexts = Pick<Member, 'aboutMe' | 'facts' | 'answers' | 'interests'>;
+type ProfileTexts = Pick<Member, 'aboutMe' | 'facts' | 'answers' | 'interests'>;
 
 const profiles: ProfileTexts[] = [
   {

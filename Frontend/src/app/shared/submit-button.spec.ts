@@ -14,6 +14,7 @@ describe('SubmitButton', () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.getAttribute('aria-busy')).toBe('true');
     expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-label')).toBe('Please wait');
     expect(button.querySelector('mat-progress-spinner')).not.toBeNull();
   });
 });

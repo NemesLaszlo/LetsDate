@@ -22,6 +22,8 @@ export const errorTexts: Record<ErrorCode, string> = {
 
   ProfileIncomplete: 'Complete your profile first.',
   MemberSuspended: 'Your profile is suspended.',
+  ProfileChanged:
+    'The moderators have cleared the texts of your profile since you opened this page. Reload it to go on.',
   MemberTooYoung: 'You must be at least 18 years old.',
   PhotoLimitReached: 'You have as many photos as you can have. Delete one first.',
   FileTooLarge: 'This file is too large. Choose a smaller one.',

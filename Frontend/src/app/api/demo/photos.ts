@@ -4,7 +4,7 @@ import { drawings } from './people';
 
 @Injectable()
 export class DemoPhotosApi extends PhotosApi {
-  /** Drawings have no size. */
+  /** Drawings look right at every size. */
   url(id: string): string {
     return drawings.get(id) ?? '';
   }

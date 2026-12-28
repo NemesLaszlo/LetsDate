@@ -35,7 +35,7 @@ import { PhotoUrlPipe } from '../../shared/photo-url';
         />
         <app-avatar
           [name]="member.knownAs"
-          [photoUrl]="member.mainPhotoId | photoUrl: 'card'"
+          [photoUrl]="member.mainPhotoId | photoUrl: 'Card'"
           [size]="88"
         />
       </div>

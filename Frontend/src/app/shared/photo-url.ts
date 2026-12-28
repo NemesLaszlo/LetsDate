@@ -1,7 +1,7 @@
 import { inject, Pipe, PipeTransform } from '@angular/core';
 import { PhotosApi, PhotoSize } from '../api/photos-api';
 
-/** The address of a photo: `<app-picture [url]="member.mainPhotoId | photoUrl: 'card'" />`. */
+/** The address of a photo: `<app-picture [url]="member.mainPhotoId | photoUrl: 'Card'" />`. */
 @Pipe({ name: 'photoUrl' })
 export class PhotoUrlPipe implements PipeTransform {
   private readonly api = inject(PhotosApi);

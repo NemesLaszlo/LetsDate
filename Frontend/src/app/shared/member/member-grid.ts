@@ -45,7 +45,7 @@ export class MemberGrid {
   protected readonly shown = linkedSignal(() => this.members());
 
   protected like({ id }: MemberSummary, wanted: boolean): void {
-    this.likes.set(id, wanted, (likedByMe) =>
+    void this.likes.set(id, wanted, (likedByMe) =>
       this.shown.update((all) => all.map((one) => (one.id === id ? { ...one, likedByMe } : one))),
     );
   }

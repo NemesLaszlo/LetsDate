@@ -140,7 +140,7 @@ export class DiscoverPage {
     const photos = inject(PhotosApi);
     effect(() => {
       const id = this.deck.next()?.mainPhotoId;
-      if (id) new Image().src = photos.url(id, 'full');
+      if (id) new Image().src = photos.url(id, 'Full');
     });
   }
 

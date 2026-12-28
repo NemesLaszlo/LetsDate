@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { collectErrors, userMenu, useScenario } from './app';
+import { collectErrors, mainNavigation, signedIn, userMenu, useScenario } from './app';
 import { testPages } from './pages';
 
 testPages([
@@ -196,3 +196,25 @@ test('deletes the own account after the password', async ({ page }) => {
   await page.goto('/members');
   await expect(page).toHaveURL(/\/sign-in/);
 });
+
+for (const [password, says] of [
+  ['the right one', 'Your account was deleted'],
+  ['wrong', 'This password is wrong.'],
+]) {
+  test(`"${says}" is said also after the back button`, async ({ page }) => {
+    await useScenario(page, signedIn);
+    await page.goto('/account');
+    await mainNavigation(page).getByRole('link', { name: 'Likes' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Likes' })).toBeVisible();
+    await page.goBack();
+    await page.getByRole('button', { name: 'Delete account' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+    await dialog.getByLabel('Password', { exact: true }).fill(password);
+    // Forward is the same for the page as back, and leads to another page of the application here.
+    await dialog.getByRole('button', { name: 'Delete account' }).evaluate((button: HTMLElement) => {
+      button.click();
+      history.forward();
+    });
+    await expect(page.getByText(says)).toBeVisible();
+  });
+}

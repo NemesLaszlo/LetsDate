@@ -4,7 +4,7 @@ import { noFilter, readFilter, writeFilter } from '../../dating/member-filter/me
 
 export const defaultQuery: MemberQuery = {
   ...noFilter,
-  orderBy: 'lastActive',
+  orderBy: 'LastActive',
   page: 1,
 };
 
@@ -15,7 +15,7 @@ export type QueryTexts = Partial<Record<keyof MemberQuery, string>>;
 export function readQuery(texts: QueryTexts): MemberQuery {
   return {
     ...readFilter(texts),
-    orderBy: (texts.orderBy === 'created' ? 'created' : 'lastActive') satisfies MemberOrder,
+    orderBy: (texts.orderBy === 'Created' ? 'Created' : 'LastActive') satisfies MemberOrder,
     page: numberIn(texts.page, 1, Number.MAX_SAFE_INTEGER, 1),
   };
 }

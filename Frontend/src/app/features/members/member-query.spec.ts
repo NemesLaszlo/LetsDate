@@ -3,8 +3,8 @@ import { defaultQuery, readQuery, writeQuery } from './member-query';
 describe('member query', () => {
   it('reads the address', () => {
     expect(
-      readQuery({ gender: 'Female', minAge: '25', maxAge: '40', orderBy: 'created', page: '3' }),
-    ).toEqual({ gender: 'Female', minAge: 25, maxAge: 40, orderBy: 'created', page: 3 });
+      readQuery({ gender: 'Female', minAge: '25', maxAge: '40', orderBy: 'Created', page: '3' }),
+    ).toEqual({ gender: 'Female', minAge: 25, maxAge: 40, orderBy: 'Created', page: 3 });
   });
 
   it('replaces nonsense by the defaults', () => {

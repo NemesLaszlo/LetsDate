@@ -2,20 +2,25 @@ import { TestBed } from '@angular/core/testing';
 import { Dialogs } from '../../shared/dialog/dialogs';
 import { registerIcons } from '../../shared/icons';
 import { Session } from '../../core/session';
+import { Toasts } from '../../shared/toasts';
 import { DeleteAccountDialog } from './delete-account-dialog';
 
 it('cannot be closed while the account is deleted', async () => {
   let finish: () => void = () => undefined;
-  const deleteAccount = vi.fn(() => new Promise<void>((done) => (finish = done)));
+  const done = vi.fn();
+  const deleteAccount = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
   TestBed.configureTestingModule({
-    providers: [{ provide: Session, useValue: { deleteAccount } }],
+    providers: [
+      { provide: Session, useValue: { deleteAccount } },
+      { provide: Toasts, useValue: { done } },
+    ],
   });
   TestBed.runInInjectionContext(registerIcons);
   const closed = vi.fn();
   void TestBed.inject(Dialogs).open<boolean>(DeleteAccountDialog, {}).then(closed);
   const settle = async () => {
     TestBed.tick();
-    await new Promise((done) => setTimeout(done, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     TestBed.tick();
   };
   await settle();
@@ -37,7 +42,9 @@ it('cannot be closed while the account is deleted', async () => {
   cancel.click();
   await settle();
   expect(closed).not.toHaveBeenCalled();
+  expect(done).not.toHaveBeenCalled();
 
   finish();
   await vi.waitFor(() => expect(closed).toHaveBeenCalledExactlyOnceWith(true));
+  expect(done).toHaveBeenCalledExactlyOnceWith('Your account was deleted');
 });

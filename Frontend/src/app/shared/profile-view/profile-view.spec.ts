@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Member } from '../../api/members-api';
 import { PhotosApi } from '../../api/photos-api';
 import { SafetyApi } from '../../api/safety-api';
+import { Presence } from '../../core/presence';
 import { registerIcons } from '../icons';
 import { ProfileView } from './profile-view';
 
@@ -14,7 +15,6 @@ const mark: Member = {
   city: 'Budapest',
   country: 'HU',
   mainPhotoId: 'p1',
-  online: false,
   lastActiveAt: new Date(),
   createdAt: new Date(2026, 2, 5),
   likedByMe: false,
@@ -45,6 +45,7 @@ describe('ProfileView', () => {
       providers: [
         { provide: PhotosApi, useValue: { url: (id: string) => `/${id}.webp` } },
         { provide: SafetyApi, useValue: {} },
+        { provide: Presence, useValue: { watch: vi.fn(), isOnline: () => false } },
       ],
     });
     TestBed.runInInjectionContext(registerIcons);
@@ -107,10 +108,10 @@ describe('ProfileView', () => {
     expect(element.querySelectorAll('h2, img, ul, button')).toHaveLength(0);
   });
 
-  it('lets every photo be reported, but not the own ones', () => {
+  it('has a button to report each photo but the main one, and none on the own profile', () => {
     const options = (element: HTMLElement) =>
       [...element.querySelectorAll('button')].map((button) => button.ariaLabel);
-    expect(options(show(mark).element)).toEqual(['Options for photo 1', 'Options for photo 2']);
+    expect(options(show(mark).element)).toEqual(['Report photo 2']);
     expect(options(show(mark, false).element)).toEqual([]);
   });
 });

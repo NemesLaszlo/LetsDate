@@ -12,7 +12,14 @@
   <app-tab-bar label="Your profile" [tabs]="tabs" [selected]="tab()">
     @if (current() === 'about') {
       <form class="panel stack" [formRoot]="form">
+        @if (textsCleared()) {
+          <p #notice class="notice small" tabindex="-1">
+            The moderators have cleared the texts of your profile since you opened this page, so
+            your changes were not saved. Enter a name and a city before you save again.
+          </p>
+        }
         <app-form-error [form]="form" />
+        <app-text-field label="Name others see" autocomplete="given-name" [field]="form.knownAs" />
         <app-text-field label="About you (optional)" [rows]="6" [field]="form.aboutMe" />
         <div class="pair">
           <app-text-field label="City" autocomplete="address-level2" [field]="form.city" />

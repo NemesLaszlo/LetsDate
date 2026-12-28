@@ -151,6 +151,8 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
+      # Fails when Backend/openapi.json has changed and nobody has generated the client of the API again.
+      - run: npm run api:check
       - run: npm run typecheck
       - run: npm test
       - name: Known vulnerabilities in what is shipped

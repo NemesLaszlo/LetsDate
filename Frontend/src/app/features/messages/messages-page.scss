@@ -60,6 +60,9 @@ app-avatar {
 app-badge {
   justify-self: end;
 }
+.more {
+  width: 100%;
+}
 .last.failed {
   color: var(--mat-sys-error);
 }

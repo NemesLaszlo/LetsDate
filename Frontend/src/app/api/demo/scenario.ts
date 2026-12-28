@@ -19,12 +19,16 @@ export interface Scenario {
   hang?: boolean;
   /** Messages cannot be sent. */
   failSending?: boolean;
+  /** Only people who like each other can write. */
+  matchToWrite?: boolean;
   /** Nobody can be blocked. */
   failBlocking?: boolean;
   /** Nobody can be liked or passed. */
   failChoosing?: boolean;
   /** The signed-in user has no photo, or only one in this state. */
   ownPhoto?: 'none' | 'Pending' | 'Rejected';
+  /** A moderator clears the texts of the signed-in user while the page with the profile is open. */
+  textsCleared?: boolean;
   /** The signed-in user has no profile yet. */
   incomplete?: boolean;
   /** Other permissions for the signed-in user than those of the account. An empty list is an ordinary member. */

@@ -33,9 +33,17 @@
             "styles": ["src/styles.scss"],
             "loader": {
               ".svg": "text"
+            },
+            "define": {
+              "DEMO_DATA": "true"
             }
           },
           "configurations": {
+            "server": {
+              "define": {
+                "DEMO_DATA": "false"
+              }
+            },
             "production": {
               "budgets": [
                 {
@@ -75,6 +83,9 @@
             },
             "development": {
               "buildTarget": "lets-date:build:development"
+            },
+            "server": {
+              "buildTarget": "lets-date:build:development,server"
             }
           },
           "defaultConfiguration": "development",

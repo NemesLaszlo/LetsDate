@@ -2,7 +2,10 @@ import { booleanAttribute, Component, input } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 
-/** The main button of a form. While `busy`, it shows progress and cannot be pressed again, but it keeps the focus. */
+/**
+ * The main button of a form. While `busy`, it shows progress and cannot be pressed again, but it keeps the focus. Material hides
+ * the text of a button that shows progress, also from a screen reader, so it needs another name for that time.
+ */
 @Component({
   selector: 'app-submit-button',
   imports: [MatButton, MatProgressSpinner],
@@ -15,6 +18,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
       [disabledInteractive]="busy()"
       [showProgress]="busy()"
       [attr.aria-busy]="busy() || null"
+      [attr.aria-label]="busy() ? 'Please wait' : null"
     >
       <ng-content />
       @if (busy()) {
@@ -22,7 +26,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
           progressIndicator
           mode="indeterminate"
           diameter="20"
-          aria-label="Please wait"
+          aria-hidden="true"
         />
       }
     </button>

@@ -16,8 +16,10 @@ describe('LoadState', () => {
       reload,
     });
     fixture.componentRef.setInput('hasOld', hasOld);
+    const retried = vi.fn();
+    fixture.componentInstance.retried.subscribe(retried);
     fixture.detectChanges();
-    return { element: fixture.nativeElement as HTMLElement, reload };
+    return { element: fixture.nativeElement as HTMLElement, reload, retried };
   }
 
   it('says that it is loading, unless there is something to show', () => {
@@ -33,10 +35,11 @@ describe('LoadState', () => {
     ['notFound', 'Not found', false],
     ['forbidden', 'No permission', false],
   ])('shows the error "%s"', (kind, heading, canRetry) => {
-    const { element, reload } = show({ error: new AppError(kind) });
+    const { element, reload, retried } = show({ error: new AppError(kind) });
     expect(element.querySelector('[role="alert"] h2')?.textContent).toBe(heading);
     element.querySelector('button')?.click();
     expect(reload).toHaveBeenCalledTimes(canRetry ? 1 : 0);
+    expect(retried).toHaveBeenCalledTimes(canRetry ? 1 : 0);
   });
 
   it('names the request, so that somebody can find it in the log', () => {

@@ -5,10 +5,12 @@ import { RouterLink } from '@angular/router';
 import { ModerationApi, PhotoToReview } from '../../api/moderation-api';
 import { OneAtATime } from '../../core/one-at-a-time';
 import { OpenWork } from '../../core/open-work';
+import { Dialogs } from '../../shared/dialog/dialogs';
 import { Picture } from '../../shared/picture';
 import { LoadState } from '../../shared/states/load-state';
 import { StatePanel } from '../../shared/states/state-panel';
 import { Toasts } from '../../shared/toasts';
+import { RejectDialog } from './reject-dialog';
 
 @Component({
   selector: 'app-photos-page',
@@ -22,7 +24,7 @@ import { Toasts } from '../../shared/toasts';
           @for (photo of waiting(); track photo.id) {
             <li class="panel">
               <app-picture
-                [url]="photo.url"
+                [url]="api.photoUrl(photo.id, 'Card')"
                 [name]="photo.knownAs"
                 [alt]="'New photo of ' + photo.knownAs"
               />
@@ -34,7 +36,7 @@ import { Toasts } from '../../shared/toasts';
                   matButton="outlined"
                   type="button"
                   [attr.aria-label]="'Approve photo of ' + photo.knownAs"
-                  (click)="review(photo, true)"
+                  (click)="approve(photo)"
                 >
                   Approve
                 </button>
@@ -43,7 +45,7 @@ import { Toasts } from '../../shared/toasts';
                   class="danger"
                   type="button"
                   [attr.aria-label]="'Reject photo of ' + photo.knownAs"
-                  (click)="review(photo, false)"
+                  (click)="reject(photo)"
                 >
                   Reject
                 </button>
@@ -51,7 +53,7 @@ import { Toasts } from '../../shared/toasts';
             </li>
           }
         </ul>
-      } @else {
+      } @else if (!photos.isLoading()) {
         <app-state-panel heading="No photos to review" />
       }
     }
@@ -83,26 +85,39 @@ import { Toasts } from '../../shared/toasts';
   `,
 })
 export class PhotosPage {
-  private readonly api = inject(ModerationApi);
+  private readonly dialogs = inject(Dialogs);
   private readonly toasts = inject(Toasts);
   private readonly openWork = inject(OpenWork);
   private readonly once = new OneAtATime();
+  protected readonly api = inject(ModerationApi);
 
-  protected readonly photos = rxResource({ stream: () => this.api.photos() });
+  protected readonly photos = rxResource({ stream: () => this.api.waitingPhotos() });
   protected readonly waiting = linkedSignal(() =>
-    this.photos.hasValue() ? this.photos.value() : [],
+    this.photos.hasValue() ? this.photos.value().items : [],
   );
 
-  protected review(photo: PhotoToReview, approved: boolean): void {
+  protected approve(photo: PhotoToReview): void {
     this.once
-      .run(photo.id, () => this.api.reviewPhoto(photo.id, approved))
+      .run(photo.id, () => this.api.approvePhoto(photo.id))
       .subscribe({
-        next: () => {
-          this.waiting.update((all) => all.filter((one) => one.id !== photo.id));
-          this.openWork.refresh();
-          this.toasts.done(approved ? 'Photo approved' : 'Photo rejected');
-        },
+        next: () => this.settled(photo, 'Photo approved'),
         error: (error: unknown) => this.toasts.failed(error),
       });
+  }
+
+  protected async reject(photo: PhotoToReview): Promise<void> {
+    const rejected = await this.dialogs.open<boolean, PhotoToReview>(RejectDialog, {
+      data: photo,
+      width: '26rem',
+    });
+    if (rejected) this.settled(photo, 'Photo rejected');
+  }
+
+  private settled({ id }: PhotoToReview, text: string): void {
+    this.waiting.update((all) => all.filter((one) => one.id !== id));
+    this.openWork.refresh();
+    this.toasts.done(text);
+    // The server gives only the first ones, and there may be more.
+    if (this.waiting().length === 0) this.photos.reload();
   }
 }

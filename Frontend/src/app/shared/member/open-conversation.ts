@@ -13,7 +13,7 @@ export class OpenConversation {
 
   async with(memberId: string): Promise<void> {
     try {
-      const id = await firstValueFrom(this.api.open(memberId));
+      const { id } = await firstValueFrom(this.api.open(memberId));
       await this.router.navigate(['/messages', id]);
     } catch (error) {
       this.toasts.failed(error);

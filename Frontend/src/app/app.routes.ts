@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { loadData } from './api/providers';
 import { homePath } from './core/app-info';
 import { signedInGuard } from './core/guards';
 import { incompleteProfileGuard, profileGuard } from './dating/profile-guards';
@@ -32,7 +33,10 @@ export const routes: Routes = [
   {
     path: '',
     canActivate: [signedInGuard],
-    loadComponent: () => import('./layout/shell').then((m) => m.Shell),
+    loadComponent: async () => {
+      const [{ Shell }] = await Promise.all([import('./layout/shell'), loadData()]);
+      return Shell;
+    },
     children: [
       {
         path: 'discover',

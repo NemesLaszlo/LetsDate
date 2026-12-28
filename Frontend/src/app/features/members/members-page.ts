@@ -62,8 +62,8 @@ export class MembersPage {
   protected readonly shown = lastValue(this.members);
 
   protected readonly orders: { value: MemberOrder; label: string }[] = [
-    { value: 'lastActive', label: 'Last active' },
-    { value: 'created', label: 'Newest' },
+    { value: 'LastActive', label: 'Last active' },
+    { value: 'Created', label: 'Newest' },
   ];
   protected readonly orderLabel = computed(
     () => this.orders.find((order) => order.value === this.query().orderBy)?.label,

@@ -1,18 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { LikesApi } from '../../api/likes-api';
-import { MessagesApi } from '../../api/messages-api';
+import { Conversation, MessagesApi } from '../../api/messages-api';
 import { PhotosApi } from '../../api/photos-api';
 import { AppError } from '../../core/http/app-error';
+import { Presence } from '../../core/presence';
 import { registerIcons } from '../icons';
 import { Toasts } from '../toasts';
+import { Likes } from './likes';
 import { MemberGrid } from './member-grid';
 import { OpenConversation } from './open-conversation';
 
 describe('MemberGrid', () => {
-  it('shows a like at once and takes it back when the server refuses', () => {
-    const answer = new Subject<void>();
+  it('shows a like at once and takes it back when the server refuses', async () => {
+    const answer = new Subject<{ mutual: boolean }>();
     const like = vi.fn(() => answer);
     const failed = vi.fn();
     TestBed.configureTestingModule({
@@ -21,6 +23,7 @@ describe('MemberGrid', () => {
         { provide: LikesApi, useValue: { like } },
         { provide: MessagesApi, useValue: {} },
         { provide: PhotosApi, useValue: {} },
+        { provide: Presence, useValue: { watch: vi.fn(), isOnline: () => false } },
         { provide: Toasts, useValue: { failed } },
       ],
     });
@@ -47,9 +50,34 @@ describe('MemberGrid', () => {
     expect(heart()?.getAttribute('aria-pressed')).toBe('true');
 
     answer.error(new AppError('offline'));
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
     fixture.detectChanges();
     expect(heart()?.getAttribute('aria-pressed')).toBe('false');
-    expect(failed).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Likes', () => {
+  function set(api: Partial<LikesApi>): Likes {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: LikesApi, useValue: api },
+        { provide: Toasts, useValue: { failed: vi.fn() } },
+      ],
+    });
+    return TestBed.inject(Likes);
+  }
+
+  it.each([true, false])('says whether the two like each other now (%s)', async (mutual) => {
+    const likes = set({ like: () => of({ mutual }), unlike: () => EMPTY });
+    expect(await likes.set('m2', true, vi.fn())).toBe(mutual);
+    expect(await likes.set('m2', false, vi.fn())).toBe(false);
+  });
+
+  it('says no when the server refuses', async () => {
+    const likes = set({ like: () => throwError(() => new AppError('server')) });
+    const show = vi.fn();
+    expect(await likes.set('m2', true, show)).toBe(false);
+    expect(show.mock.calls).toEqual([[true], [false]]);
   });
 });
 
@@ -68,7 +96,9 @@ describe('OpenConversation', () => {
   }
 
   it('goes to the conversation that the server names', async () => {
-    const { navigate, conversation } = set((memberId) => of(`conversation-of-${memberId}`));
+    const { navigate, conversation } = set((memberId) =>
+      of({ id: `conversation-of-${memberId}` } as Conversation),
+    );
     await conversation.with('m2');
     expect(navigate).toHaveBeenCalledWith(['/messages', 'conversation-of-m2']);
   });

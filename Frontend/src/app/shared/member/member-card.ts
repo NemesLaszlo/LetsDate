@@ -1,8 +1,9 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { MemberSummary } from '../../api/members-api';
+import { Presence } from '../../core/presence';
 import { PhotoUrlPipe } from '../photo-url';
 import { Picture } from '../picture';
 import { RelativeTimePipe } from '../relative-time';
@@ -12,14 +13,14 @@ import { RelativeTimePipe } from '../relative-time';
   selector: 'app-member-card',
   imports: [MatIcon, MatIconButton, PhotoUrlPipe, Picture, RelativeTimePipe, RouterLink],
   template: `
-    <app-picture [url]="member().mainPhotoId | photoUrl: 'card'" [name]="member().knownAs" />
+    <app-picture [url]="member().mainPhotoId | photoUrl: 'Card'" [name]="member().knownAs" />
     <div class="body">
       <h2>
         <a [routerLink]="['/members', member().id]">{{ member().knownAs }}, {{ member().age }}</a>
       </h2>
       <p class="muted small">{{ member().city }}</p>
-      <p class="small active" [class.online]="member().online">
-        @if (member().online) {
+      <p class="small active" [class.online]="isOnline()">
+        @if (isOnline()) {
           Online now
         } @else {
           <span class="muted">Active {{ member().lastActiveAt | relativeTime }}</span>
@@ -53,4 +54,11 @@ export class MemberCard {
   readonly member = input.required<MemberSummary>();
   readonly likedChange = output<boolean>();
   readonly write = output();
+
+  private readonly presence = inject(Presence);
+  protected readonly isOnline = computed(() => this.presence.isOnline(this.member().id));
+
+  constructor() {
+    this.presence.watch(() => [this.member().id]);
+  }
 }

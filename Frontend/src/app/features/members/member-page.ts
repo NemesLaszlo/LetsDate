@@ -84,7 +84,7 @@ export class MemberPage {
   }
 
   protected like(wanted: boolean): void {
-    this.likes.set(this.id(), wanted, (liked) => this.liked.set(liked));
+    void this.likes.set(this.id(), wanted, (liked) => this.liked.set(liked));
   }
 
   /** The member does not exist for this person any more, so the way back does not lead here either. */

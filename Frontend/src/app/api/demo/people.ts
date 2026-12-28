@@ -1,12 +1,13 @@
 import { AppError } from '../../core/http/app-error';
-import type { Gender } from '../../dating/dating-details';
+import { Gender, Member } from '../members-api';
 import { OwnMember, OwnPhoto } from '../profile-api';
 import { Portrait } from './portraits';
 import { photosOf, profileOf } from './profiles';
 
-/** The user name and the photos that wait for approval stay in the demo; `visible` in members.ts leaves them out. */
-export interface Person extends OwnMember {
+/** Everything about somebody. `visible` in members.ts leaves out what other members do not get. */
+export interface Person extends OwnMember, Pick<Member, 'likedByMe' | 'likesMe'> {
   userName: string;
+  online: boolean;
 }
 
 type Row = [
@@ -233,6 +234,7 @@ function toPerson(
     const state = userName === 'anna' && number === 2 ? 'Pending' : 'Approved';
     return { id, state, rejectReason: null };
   });
+  const { aboutMe, facts, answers, interests } = profileOf(userName, index);
   return {
     id: `m${index + 1}`,
     userName,
@@ -243,16 +245,21 @@ function toPerson(
     country,
     mainPhotoId: photos[0]?.id ?? null,
     photos,
+    revision: 1,
     online: minutes === 0,
     lastActiveAt: new Date(started - minutes * minute),
     createdAt: new Date(started - (30 + ((index * 53) % 400)) * day),
     likedByMe: ['mark', 'samuel', 'nora'].includes(userName),
     likesMe: ['mark', 'adam', 'gabriel', 'nora'].includes(userName),
-    ...profileOf(userName, index),
+    aboutMe,
+    facts,
+    // The text of a question or an interest is as good as an id here.
+    answers: answers.map((one) => ({ questionId: one.question, ...one })),
+    interests: interests.map((name) => ({ id: name, name })),
   };
 }
 
-/** The address of the main photo, for the areas that have no ids of photos yet. */
+/** The address of the main photo, for the accounts, which have no ids of photos. */
 export function portraitOf({ mainPhotoId }: Person): string | null {
   return (mainPhotoId && drawings.get(mainPhotoId)) ?? null;
 }

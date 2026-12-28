@@ -2,7 +2,8 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { LikeList, LikesApi } from '../likes-api';
 import { MemberSummary } from '../members-api';
-import { Page } from '../page';
+import { membersPerPage, Page } from '../page';
+import { summary } from './members';
 import { isVisible, others, visiblePerson } from './people';
 import { answer, answerData, choosing, pageOf } from './scenario';
 
@@ -12,9 +13,9 @@ export class DemoLikesApi extends LikesApi {
     return answerData(() => {
       const found = others
         .filter(isVisible)
-        .filter((one) => list === 'liked-by' || one.likedByMe)
-        .filter((one) => list === 'liked' || one.likesMe);
-      return pageOf(found, page, 12);
+        .filter((one) => list === 'LikedBy' || one.likedByMe)
+        .filter((one) => list === 'Liked' || one.likesMe);
+      return pageOf(found.map(summary), page, membersPerPage);
     });
   }
 

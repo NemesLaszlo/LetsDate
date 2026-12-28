@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { booleanAttribute, Component, computed, input, output } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { Member } from '../../api/members-api';
+import { Presence } from '../../core/presence';
 import { countryName } from '../country/countries';
 import { RelativeTimePipe } from '../relative-time';
 import { factsOf } from './facts';
@@ -37,7 +38,7 @@ export function nameAndAge({ knownAs, age }: Pick<Member, 'knownAs' | 'age'>): s
 export class ProfileView {
   /** Undefined while it loads. Only the heading is there then, for a screen reader. */
   readonly member = input.required<Member | undefined>();
-  /** Every photo has a menu with "Report". */
+  /** Every photo has a button for a report, except the main one: `<app-member-menu>` offers that beside the other buttons. */
   readonly reportable = input(false, { transform: booleanAttribute });
   /** The member was blocked together with the report of a photo, and is not here any more. */
   readonly blocked = output();
@@ -59,7 +60,17 @@ export class ProfileView {
     return !aboutMe && answers.length + interests.length + this.facts().length === 0;
   });
 
+  private readonly presence = inject(Presence);
+  protected readonly isOnline = computed(() => {
+    const member = this.member();
+    return !!member && this.presence.isOnline(member.id);
+  });
+
   constructor() {
     registerProfileIcons();
+    this.presence.watch(() => {
+      const member = this.member();
+      return member ? [member.id] : [];
+    });
   }
 }

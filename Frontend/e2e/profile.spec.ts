@@ -1,10 +1,30 @@
-import { expect, test } from '@playwright/test';
-import { mainNavigation, signedIn, useScenario } from './app';
+import { expect, Page, test } from '@playwright/test';
+import { mainNavigation, signedIn, userMenu, useScenario } from './app';
 import { testPages } from './pages';
+
+/** Changes the city, after a moderator has cleared the texts of the profile. */
+async function saveAfterClearing(page: Page): Promise<void> {
+  await page.getByLabel('City').fill('Pécs');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('The moderators have cleared the texts')).toBeFocused();
+}
 
 testPages([
   { name: 'profile', path: '/profile', heading: 'Your profile' },
   { name: 'profile-photos', path: '/profile?tab=photos', heading: 'Your profile' },
+  {
+    name: 'profile-photo-rejected',
+    path: '/profile?tab=photos',
+    heading: 'Your profile',
+    scenario: { ...signedIn, ownPhoto: 'Rejected' },
+  },
+  {
+    name: 'profile-texts-cleared',
+    path: '/profile',
+    heading: 'Your profile',
+    scenario: { ...signedIn, textsCleared: true },
+    open: saveAfterClearing,
+  },
   {
     name: 'part-confirm',
     path: '/profile?tab=photos',
@@ -26,6 +46,28 @@ test('asks before unsaved changes are lost', async ({ page }) => {
   await expect(page.getByText('Profile saved')).toBeVisible();
   await mainNavigation(page).getByRole('link', { name: 'Likes' }).click();
   await expect(page).toHaveURL('/likes');
+});
+
+test('texts that a moderator cleared do not come back', async ({ page }) => {
+  await useScenario(page, { ...signedIn, textsCleared: true });
+  await page.goto('/profile');
+  await saveAfterClearing(page);
+  await expect(page.getByLabel('City')).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'About you' })).toHaveValue('');
+  await expect(userMenu(page)).toHaveAccessibleName(/^Menu of Member/);
+  await page.getByLabel('Name others see').fill('Anna');
+  await page.getByLabel('City').fill('Szeged');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Profile saved')).toBeVisible();
+  await expect(page.getByText('The moderators have cleared the texts')).toHaveCount(0);
+});
+
+test('a new name is also in the bar', async ({ page }) => {
+  await useScenario(page, signedIn);
+  await page.goto('/profile');
+  await page.getByLabel('Name others see').fill('Annie');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(userMenu(page)).toHaveAccessibleName(/^Menu of Annie/);
 });
 
 test('a new main photo keeps what was typed and appears in the bar', async ({ page }) => {

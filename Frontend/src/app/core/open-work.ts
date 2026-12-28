@@ -11,6 +11,6 @@ export class OpenWork extends ServerCount {
   protected override ask() {
     return this.api
       .openWork()
-      .pipe(map(({ pendingPhotos, openReports }) => pendingPhotos + openReports));
+      .pipe(map(({ pendingPhotos, openReports }) => pendingPhotos + (openReports ?? 0)));
   }
 }

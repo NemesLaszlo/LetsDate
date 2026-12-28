@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { firstValueFrom, map } from 'rxjs';
 import { LikesApi } from '../../api/likes-api';
 import { OneAtATime } from '../../core/one-at-a-time';
 import { Toasts } from '../toasts';
@@ -12,19 +13,22 @@ export class Likes {
 
   /**
    * `show` changes the heart at once, and back when the server refuses. A second click on the same heart is ignored until the
-   * first is answered; otherwise the answers could arrive in another order than the clicks.
+   * first is answered; otherwise the answers could arrive in another order than the clicks. Resolves to true when the two
+   * like each other now.
    */
-  set(memberId: string, liked: boolean, show: (liked: boolean) => void): void {
-    this.once
-      .run<unknown>(memberId, () => {
-        show(liked);
-        return liked ? this.api.like(memberId) : this.api.unlike(memberId);
-      })
-      .subscribe({
-        error: (error: unknown) => {
-          show(!liked);
-          this.toasts.failed(error);
-        },
-      });
+  async set(memberId: string, liked: boolean, show: (liked: boolean) => void): Promise<boolean> {
+    const request = this.once.run(memberId, () => {
+      show(liked);
+      return liked
+        ? this.api.like(memberId).pipe(map(({ mutual }) => mutual))
+        : this.api.unlike(memberId).pipe(map(() => false));
+    });
+    try {
+      return await firstValueFrom(request, { defaultValue: false });
+    } catch (error) {
+      show(!liked);
+      this.toasts.failed(error);
+      return false;
+    }
   }
 }

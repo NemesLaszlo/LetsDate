@@ -20,7 +20,7 @@ import { Toasts } from '../../shared/toasts';
         @for (photo of profile().photos; track photo.id) {
           <li class="panel">
             <img
-              [src]="photo.id | photoUrl: 'card'"
+              [src]="photo.id | photoUrl: 'Card'"
               [alt]="'Your photo ' + ($index + 1)"
               [class.waiting]="photo.state !== 'Approved'"
             />
@@ -45,6 +45,9 @@ import { Toasts } from '../../shared/toasts';
                 </button>
               }
             </div>
+            @if (photo.rejectReason; as reason) {
+              <p class="small">{{ reason }}</p>
+            }
           </li>
         }
       </ul>
@@ -79,6 +82,10 @@ import { Toasts } from '../../shared/toasts';
     span {
       padding-left: 0.5rem;
     }
+    p {
+      padding: 0 0.75rem 0.75rem;
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class ProfilePhotos {
@@ -92,7 +99,15 @@ export class ProfilePhotos {
   readonly changed = output();
 
   protected makeMain(photo: OwnPhoto): void {
-    this.run(photo, () => this.api.setMainPhoto(photo.id), 'This is your main photo now');
+    const others = this.profile()
+      .photos.map(({ id }) => id)
+      .filter((id) => id !== photo.id);
+    // The first approved photo is the main one.
+    this.run(
+      photo,
+      () => this.api.orderPhotos([photo.id, ...others]),
+      'This is your main photo now',
+    );
   }
 
   protected async delete(photo: OwnPhoto): Promise<void> {

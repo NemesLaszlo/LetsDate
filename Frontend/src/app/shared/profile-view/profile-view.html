@@ -1,12 +1,6 @@
 <div class="card">
   @if (member(); as one) {
-    <app-profile-photo
-      [member]="one"
-      [photoId]="one.mainPhotoId"
-      [number]="1"
-      [reportable]="reportable()"
-      (blocked)="blocked.emit()"
-    />
+    <app-profile-photo [member]="one" [photoId]="one.mainPhotoId" [number]="1" />
   }
   <!-- The heading stays the same element while the data arrives, because the focus is on it. -->
   <header [class.visually-hidden]="!member()">
@@ -18,8 +12,8 @@
     </div>
     @if (member(); as one) {
       <p class="place muted">{{ place() }}</p>
-      <p class="small" [class.online]="one.online">
-        @if (one.online) {
+      <p class="small" [class.online]="isOnline()">
+        @if (isOnline()) {
           Online now
         } @else {
           <span class="muted">Active {{ one.lastActiveAt | relativeTime }}</span>

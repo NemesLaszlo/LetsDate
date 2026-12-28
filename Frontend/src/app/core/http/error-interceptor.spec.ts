@@ -36,6 +36,21 @@ describe('errorInterceptor', () => {
     expect(ended).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['its JSON', '{"requestId":"abc","error":"ServerBusy"}', 'ServerBusy'],
+    ['the status, when there is none', '<h1>Bad gateway</h1>', null],
+  ])('reads the error of a file that cannot be loaded: %s', async (_name, text, code) => {
+    TestBed.inject(HttpClient)
+      .get('/api/file', { responseType: 'blob' })
+      .subscribe({ error: (error: unknown) => (failure = error) });
+    failure = undefined;
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/file')
+      .flush(new Blob([text]), { status: 503, statusText: 'Failed' });
+    await vi.waitFor(() => expect(failure).toBeInstanceOf(AppError));
+    expect(failure).toMatchObject({ kind: code ? 'unavailable' : 'offline', code });
+  });
+
   it('ends the session when the server does not know the user any more', () => {
     fail(401);
     expect(ended).toHaveBeenCalledOnce();

@@ -1,10 +1,10 @@
-import { Message } from '../../api/messages-api';
 import { byDay } from './message-days';
+import { ShownMessage } from './shown-message';
 
-const at = (sentAt: Date): Message => ({
-  id: '1',
-  order: 1,
-  mine: true,
+const at = (sentAt: Date): ShownMessage => ({
+  key: '1',
+  stored: { id: '1', seq: 1 },
+  isMine: true,
   text: '',
   sentAt,
   state: 'sent',

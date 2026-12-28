@@ -12,7 +12,7 @@ import { StatePanel } from '../../shared/states/state-panel';
 import { Tab, TabBar, tabOrFirst } from '../../shared/tab-bar';
 
 interface List extends Tab {
-  id: LikeList;
+  list: LikeList;
   /** What the page says while the list is empty. */
   empty: string;
   hint: string;
@@ -31,7 +31,7 @@ interface List extends Tab {
           <app-paginator [page]="result.page" [pageSize]="result.pageSize" [total]="result.total" />
         } @else {
           <app-state-panel [heading]="list().empty" [text]="list().hint">
-            @if (list().id === 'liked-by') {
+            @if (list().list === 'LikedBy') {
               <a matButton="outlined" routerLink="/profile">Edit your profile</a>
             } @else {
               <a matButton="outlined" routerLink="/members">Look at members</a>
@@ -52,18 +52,21 @@ export class LikesPage {
   protected readonly lists: List[] = [
     {
       id: 'liked',
+      list: 'Liked',
       label: 'You like',
       empty: 'You like nobody yet',
       hint: 'Press the heart of a member, and you will find them here.',
     },
     {
       id: 'liked-by',
-      label: 'They like you',
+      list: 'LikedBy',
+      label: 'Like you',
       empty: 'Nobody likes you yet',
       hint: 'A photo and a few sentences about you help others to find you.',
     },
     {
       id: 'mutual',
+      list: 'Mutual',
       label: 'Mutual',
       empty: 'No mutual likes yet',
       hint: 'When somebody whom you like also likes you, you will find them here.',
@@ -74,7 +77,7 @@ export class LikesPage {
   );
   protected readonly members = rxResource({
     params: () => ({
-      list: this.list().id,
+      list: this.list().list,
       page: numberIn(this.page(), 1, Number.MAX_SAFE_INTEGER, 1),
     }),
     stream: ({ params }) => this.api.list(params.list, params.page),

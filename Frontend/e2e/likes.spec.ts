@@ -13,7 +13,7 @@ test('has three lists, each with an address', async ({ page }) => {
   await page.goto('/likes');
   const names = page.getByRole('tabpanel').getByRole('heading', { level: 2 });
   await expect(names).toHaveText(['Mark, 34', 'Nora, 27', 'Samuel, 30']);
-  await page.getByRole('tab', { name: 'They like you' }).click();
+  await page.getByRole('tab', { name: 'Like you' }).click();
   await expect(page).toHaveURL('/likes?tab=liked-by');
   await expect(names).toHaveText(['Mark, 34', 'Nora, 27', 'Adam, 26', 'Gabriel, 35']);
   await page.getByRole('tab', { name: 'Mutual' }).click();

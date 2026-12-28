@@ -14,8 +14,9 @@ import { FormError } from '../../shared/form/form-error';
 import { submission } from '../../shared/form/submission';
 import { TextField } from '../../shared/form/text-field';
 import { SubmitButton } from '../../shared/submit-button';
+import { Toasts } from '../../shared/toasts';
 
-/** Asks for the password, so that nobody deletes the account of somebody who left the screen. Closes with true afterwards. */
+/** Asks for the password, so that nobody deletes the account of somebody who left the screen. */
 @Component({
   selector: 'app-delete-account-dialog',
   imports: [
@@ -59,6 +60,7 @@ import { SubmitButton } from '../../shared/submit-button';
 })
 export class DeleteAccountDialog {
   private readonly session = inject(Session);
+  private readonly toasts = inject(Toasts);
   private readonly dialog = inject<MatDialogRef<DeleteAccountDialog, boolean>>(MatDialogRef);
 
   private readonly model = signal({ password: '' });
@@ -68,6 +70,8 @@ export class DeleteAccountDialog {
     {
       submission: submission(async ({ password }: { password: string }) => {
         await this.session.deleteAccount(password);
+        // Here and not in the page, which is gone by now.
+        this.toasts.done('Your account was deleted');
         this.dialog.close(true);
       }),
     },

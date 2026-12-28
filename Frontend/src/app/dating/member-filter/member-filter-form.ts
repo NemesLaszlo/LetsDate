@@ -1,11 +1,11 @@
 import { booleanAttribute, Component, computed, input, linkedSignal, output } from '@angular/core';
 import { form, FormRoot, max, min, required, validate } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
-import { MemberFilter } from '../../api/members-api';
+import { Gender, MemberFilter } from '../../api/members-api';
 import { NumberField } from '../../shared/form/number-field';
 import { Choice, SelectField } from '../../shared/form/select-field';
 import { submission } from '../../shared/form/submission';
-import { Gender, genders, minimumAge } from '../dating-details';
+import { genders, minimumAge } from '../dating-details';
 import { countFilters, maximumAge, noFilter } from './member-filter';
 
 interface Source {

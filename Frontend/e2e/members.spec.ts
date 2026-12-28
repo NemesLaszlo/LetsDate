@@ -7,7 +7,7 @@ const longName = 'David-Alexander von Hohenberg-Lindenthal the Elder, 43';
 
 async function openReport(page: Page): Promise<void> {
   await options(page).click();
-  await page.getByRole('menuitem', { name: 'Report' }).click();
+  await page.getByRole('menuitem', { name: 'Report this person' }).click();
   await expect(page.getByRole('dialog', { name: 'Report this person' })).toBeVisible();
 }
 
@@ -47,13 +47,6 @@ testPages([
     path: '/members/m2',
     heading: 'Mark, 34',
     open: (page) => options(page).click(),
-    ...inMenu,
-  },
-  {
-    name: 'part-photo-menu',
-    path: '/members/m2',
-    heading: 'Mark, 34',
-    open: (page) => page.getByRole('button', { name: 'Options for photo 1' }).click(),
     ...inMenu,
   },
   {
@@ -179,7 +172,7 @@ test('nobody can report or block themselves', async ({ page }) => {
   await useScenario(page, signedIn);
   await page.goto('/members/m1');
   await expect(page.getByRole('link', { name: 'Edit your profile' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^(More about|Options for)/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(More about|Report)/ })).toHaveCount(0);
 });
 
 test('a blocked member is gone, and the way back does not lead there', async ({ page }) => {
@@ -198,8 +191,7 @@ test('a blocked member is gone, and the way back does not lead there', async ({ 
 test('reports a photo and offers a block that failed again', async ({ page }) => {
   await useScenario(page, { ...signedIn, failBlocking: true });
   await page.goto('/members/m2');
-  await page.getByRole('button', { name: 'Options for photo 2' }).click();
-  await page.getByRole('menuitem', { name: 'Report photo' }).click();
+  await page.getByRole('button', { name: 'Report photo 2' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toHaveAccessibleName('Report this photo');
   await chooseReason(page, 'Inappropriate content');
@@ -214,6 +206,20 @@ test('reports a photo and offers a block that failed again', async ({ page }) =>
   await expect(page.getByText('Your report was sent, and this person is blocked')).toBeVisible();
   await expect(page).toHaveURL('/members');
   await expect(page.getByRole('link', { name: 'Mark, 34' })).toHaveCount(0);
+});
+
+test('the main photo is reported from the one menu beside "Message"', async ({ page }) => {
+  await useScenario(page, signedIn);
+  await page.goto('/members/m2');
+  await expect(page.getByRole('button', { name: 'Report photo 1' })).toHaveCount(0);
+  await options(page).click();
+  await page.getByRole('menuitem', { name: 'Report main photo' }).click();
+  await expect(page.getByRole('dialog', { name: 'Report this photo' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Nobody can report a photo that is not there.
+  await page.goto('/members/m14');
+  await options(page).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Report this person', 'Block']);
 });
 
 test('the report can be written and sent while the keyboard is open', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { Observable } from 'rxjs';
+import type { ReportReason } from './generated';
 
-export type ReportReason =
-  'Spam' | 'Harassment' | 'FakeProfile' | 'Inappropriate' | 'Underage' | 'Other';
+export type { ReportReason };
 
 /** What a report is about. */
 export type ReportSubject =

@@ -1,6 +1,8 @@
 import { Observable } from 'rxjs';
-import type { Gender } from '../dating/dating-details';
+import type { Gender, MemberFactsDto, MemberOrder } from './generated';
 import { Page } from './page';
+
+export type { Gender, MemberOrder };
 
 /** A member in a list. The user name is not in here: people sign in with it, so other members do not see it. */
 export interface MemberSummary {
@@ -13,31 +15,14 @@ export interface MemberSummary {
   country: string;
   /** Null without an approved photo. `PhotosApi.url` has the address. */
   mainPhotoId: string | null;
-  online: boolean;
+  /** Whether somebody is there at this moment, only `Presence` in core/ knows. */
   lastActiveAt: Date;
   /** The signed-in user likes this member. */
   likedByMe: boolean;
 }
 
-export type Education = 'HighSchool' | 'Vocational' | 'Bachelor' | 'Master' | 'Doctorate' | 'Other';
-export type LookingFor = 'LongTerm' | 'ShortTerm' | 'Friendship' | 'NotSure';
-export type Habit = 'Never' | 'Sometimes' | 'Often';
-export type Children = 'Have' | 'WantSomeday' | 'DoNotWant' | 'NotSure';
-export type Pets = 'Dog' | 'Cat' | 'Both' | 'Other' | 'None';
-
 /** The short facts of a profile. What the member did not fill in, or the administrators switched off, is missing or null. */
-export interface MemberFacts {
-  heightCm?: number | null;
-  work?: string | null;
-  education?: Education | null;
-  lookingFor?: LookingFor | null;
-  drinking?: Habit | null;
-  smoking?: Habit | null;
-  children?: Children | null;
-  pets?: Pets | null;
-  /** The two letters of ISO 639-1, such as "en". */
-  languages?: readonly string[] | null;
-}
+export type MemberFacts = MemberFactsDto;
 
 export interface MemberAnswer {
   question: string;
@@ -61,8 +46,6 @@ export interface Member extends MemberSummary {
   /** This member likes the signed-in user. */
   likesMe: boolean;
 }
-
-export type MemberOrder = 'lastActive' | 'created';
 
 /** Whom the list and Discover show. */
 export interface MemberFilter {

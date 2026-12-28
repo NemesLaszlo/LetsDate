@@ -20,23 +20,26 @@
         @for (one of all; track one.id) {
           <li>
             <a
+              #row
               [routerLink]="['/messages', one.id]"
               routerLinkActive="active"
               ariaCurrentWhenActive="page"
               [class.unread]="one.unread > 0"
             >
               <app-avatar
-                [name]="one.knownAs"
-                [photoUrl]="one.photoUrl"
-                [online]="one.online"
+                [name]="one.member.knownAs"
+                [photoUrl]="one.member.mainPhotoId | photoUrl: 'Thumb'"
+                [online]="presence.isOnline(one.member.id)"
                 [size]="44"
               />
-              <span class="who">{{ one.knownAs }}</span>
-              <span class="when small muted">{{ one.lastAt | relativeTime }}</span>
-              <span class="last small" [class.failed]="one.failed"
-                >{{ one.failed ? 'Not sent: ' : one.lastIsMine ? 'You: ' : ''
-                }}{{ one.lastText }}</span
-              >
+              <span class="who">{{ one.member.knownAs }}</span>
+              @if (one.last; as last) {
+                <span class="when small muted">{{ last.at | relativeTime }}</span>
+                <span class="last small" [class.failed]="last.failed"
+                  >{{ last.failed ? 'Not sent: ' : last.isMine ? 'You: ' : ''
+                  }}{{ last.text }}</span
+                >
+              }
               @if (one.unread > 0) {
                 <app-badge [count]="one.unread" />
                 <span class="visually-hidden">{{ one.unread }} unread</span>
@@ -45,6 +48,18 @@
           </li>
         }
       </ul>
+      @if (conversations.hasMore()) {
+        <button
+          matButton
+          class="more"
+          type="button"
+          [disabled]="conversations.all.isLoading()"
+          disabledInteractive
+          (click)="showMore()"
+        >
+          Show more
+        </button>
+      }
     } @else {
       <app-state-panel [heading]="emptyText()">
         <a matButton="outlined" routerLink="/members">Look at members</a>

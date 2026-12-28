@@ -1,17 +1,18 @@
 import { inject, Injectable, linkedSignal } from '@angular/core';
 import { Subject, Subscription } from 'rxjs';
-import { Conversation, Message, MessagesApi } from '../../api/messages-api';
+import { Conversation, MessagesApi } from '../../api/messages-api';
 import { ErrorKind, toAppError } from '../../core/http/app-error';
 import { newId } from '../../core/new-id';
 import { Session } from '../../core/session';
+import { ShownMessage } from './shown-message';
 
-/** With whom a message was written, so that the list can show a conversation that the server does not know yet. */
-export type Partner = Pick<Conversation, 'id' | 'knownAs' | 'photoUrl' | 'online'>;
+/** Where a message was written, so that the list can show a conversation that the server does not list yet. */
+export type Target = Pick<Conversation, 'id' | 'member'>;
 
 export interface Entry {
-  partner: Partner;
-  /** Its id never changes. The server knows it by that when it is sent again. */
-  message: Message;
+  target: Target;
+  /** Its key never changes. The server knows the message by it when it is sent again. */
+  message: ShownMessage;
 }
 
 /** With these, the message itself is refused. After every other error, the next message would fail as well. */
@@ -32,30 +33,30 @@ export class Outbox {
     computation: () => [],
   });
   /** What is on its way, by conversation. */
-  private readonly running = new Map<string, { messageId: string; request: Subscription }>();
+  private readonly running = new Map<string, { key: string; request: Subscription }>();
 
   readonly all = this.entries.asReadonly();
   /** Reports every attempt that ended. */
   readonly attempts = new Subject<{ conversationId: string; sent: boolean }>();
 
   /** The messages of one conversation, those that are sent by now included. */
-  messages(conversationId: string): Message[] {
+  messages(conversationId: string): ShownMessage[] {
     return this.entries()
-      .filter(({ partner }) => partner.id === conversationId)
+      .filter(({ target }) => target.id === conversationId)
       .map(({ message }) => message);
   }
 
-  write(partner: Partner, text: string): void {
-    const message: Message = {
-      id: newId(),
-      order: null,
-      mine: true,
+  write({ id, member }: Target, text: string): void {
+    const message: ShownMessage = {
+      key: newId(),
+      stored: null,
+      isMine: true,
       text,
       sentAt: new Date(),
       state: 'sending',
     };
-    this.entries.update((all) => [...all, { partner, message }]);
-    this.sendAll(partner.id);
+    this.entries.update((all) => [...all, { target: { id, member }, message }]);
+    this.sendAll(id);
   }
 
   /** Sends everything in this conversation that is not sent yet, the oldest first. */
@@ -67,11 +68,11 @@ export class Outbox {
   }
 
   /** Takes a message back that is not sent yet, and stops sending it. False when the server already has it. */
-  takeBack(conversationId: string, messageId: string): boolean {
-    const message = this.messages(conversationId).find(({ id }) => id === messageId);
-    if (!message || message.order !== null) return false;
-    this.close(conversationId, [messageId]);
-    if (this.running.get(conversationId)?.messageId === messageId) {
+  takeBack(conversationId: string, key: string): boolean {
+    const message = this.messages(conversationId).find((one) => one.key === key);
+    if (!message || message.stored) return false;
+    this.close(conversationId, [key]);
+    if (this.running.get(conversationId)?.key === key) {
       this.running.get(conversationId)?.request.unsubscribe();
       this.running.delete(conversationId);
       this.next(conversationId);
@@ -80,10 +81,10 @@ export class Outbox {
   }
 
   /** These messages are in the loaded conversation, or deleted, so the outbox is done with them. */
-  close(conversationId: string, messageIds: readonly string[]): void {
+  close(conversationId: string, keys: readonly string[]): void {
     this.entries.update((all) =>
       all.filter(
-        ({ partner, message }) => partner.id !== conversationId || !messageIds.includes(message.id),
+        ({ target, message }) => target.id !== conversationId || !keys.includes(message.key),
       ),
     );
   }
@@ -91,17 +92,22 @@ export class Outbox {
   private next(conversationId: string): void {
     if (this.running.has(conversationId)) return;
     const message = this.messages(conversationId).find(
-      ({ order, state }) => order === null && state === 'sending',
+      ({ stored, state }) => !stored && state === 'sending',
     );
     if (!message) return;
 
+    const { key, text } = message;
     const request = new Subscription();
-    this.running.set(conversationId, { messageId: message.id, request });
+    this.running.set(conversationId, { key, request });
     request.add(
-      this.api.send(conversationId, message).subscribe({
-        next: (stored) => {
+      this.api.send(conversationId, { clientMessageId: key, text }).subscribe({
+        next: ({ id, seq, createdAt }) => {
           this.running.delete(conversationId);
-          this.change(conversationId, (one) => (one.id === message.id ? stored : one));
+          this.change(conversationId, (one) =>
+            one.key === key
+              ? { ...one, stored: { id, seq }, sentAt: createdAt, state: 'sent' }
+              : one,
+          );
           this.attempts.next({ conversationId, sent: true });
           this.next(conversationId);
         },
@@ -109,7 +115,7 @@ export class Outbox {
           this.running.delete(conversationId);
           const onlyThis = refusals.includes(toAppError(error).kind);
           this.change(conversationId, (one) =>
-            one.id === message.id || (!onlyThis && one.state === 'sending')
+            one.key === key || (!onlyThis && one.state === 'sending')
               ? { ...one, state: 'failed' }
               : one,
           );
@@ -120,20 +126,23 @@ export class Outbox {
     );
   }
 
-  private change(conversationId: string, to: (message: Message) => Message): void {
+  private change(conversationId: string, to: (message: ShownMessage) => ShownMessage): void {
     this.entries.update((all) =>
       all.map((entry) =>
-        entry.partner.id === conversationId ? { ...entry, message: to(entry.message) } : entry,
+        entry.target.id === conversationId ? { ...entry, message: to(entry.message) } : entry,
       ),
     );
   }
 }
 
 /** The loaded messages with those of the outbox: first in the order of the server, then the ones without a place yet. */
-export function withOutbox(loaded: readonly Message[], outbox: readonly Message[]): Message[] {
-  const known = new Set(loaded.map(({ id }) => id));
-  const place = ({ order }: Message) => order ?? Number.MAX_SAFE_INTEGER;
-  return [...loaded, ...outbox.filter(({ id }) => !known.has(id))].sort(
+export function withOutbox(
+  loaded: readonly ShownMessage[],
+  outbox: readonly ShownMessage[],
+): ShownMessage[] {
+  const known = new Set(loaded.map(({ key }) => key));
+  const place = ({ stored }: ShownMessage) => stored?.seq ?? Number.MAX_SAFE_INTEGER;
+  return [...loaded, ...outbox.filter(({ key }) => !known.has(key))].sort(
     (a, b) => place(a) - place(b),
   );
 }

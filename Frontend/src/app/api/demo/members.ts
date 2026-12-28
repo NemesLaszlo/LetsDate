@@ -1,17 +1,17 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Member, MemberFilter, MemberQuery, MembersApi, MemberSummary } from '../members-api';
-import { Page } from '../page';
+import { membersPerPage, Page } from '../page';
 import { isVisible, me, others, Person, visiblePerson } from './people';
 import { answerData, pageOf } from './scenario';
 
 @Injectable()
 export class DemoMembersApi extends MembersApi {
   search(query: MemberQuery): Observable<Page<MemberSummary>> {
-    const order = query.orderBy === 'created' ? 'createdAt' : 'lastActiveAt';
+    const order = query.orderBy === 'Created' ? 'createdAt' : 'lastActiveAt';
     return answerData(() => {
       const found = matching(query).sort((a, b) => b[order].getTime() - a[order].getTime());
-      return pageOf(found, query.page, 12);
+      return pageOf(found.map(summary), query.page, membersPerPage);
     });
   }
 
@@ -29,12 +29,24 @@ export function matching({ gender, minAge, maxAge }: MemberFilter): Person[] {
     .filter((one) => one.age >= minAge && one.age <= maxAge);
 }
 
-/** What other members get: no user name, and only the approved photos. */
+/** What other members get in a list. No user name: people sign in with it. */
+export function summary(person: Person): MemberSummary {
+  const { id, knownAs, age, city, country, mainPhotoId, lastActiveAt, likedByMe } = person;
+  return { id, knownAs, age, city, country, mainPhotoId, lastActiveAt, likedByMe };
+}
+
+/** What other members get of a whole profile: only the approved photos. */
 export function visible(person: Person): Member {
-  const member: Member & Partial<Pick<Person, 'userName'>> = {
-    ...person,
-    photos: person.photos.filter(({ state }) => state === 'Approved'),
+  const { gender, aboutMe, facts, answers, interests, photos, createdAt, likesMe } = person;
+  return {
+    ...summary(person),
+    gender,
+    aboutMe,
+    facts,
+    answers: answers.map(({ question, answer }) => ({ question, answer })),
+    interests: interests.map(({ name }) => name),
+    photos: photos.filter(({ state }) => state === 'Approved').map(({ id }) => ({ id })),
+    createdAt,
+    likesMe,
   };
-  delete member.userName;
-  return member;
 }

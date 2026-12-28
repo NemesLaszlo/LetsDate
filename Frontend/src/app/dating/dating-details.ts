@@ -1,9 +1,8 @@
 import { apply, maxDate, maxLength, minDate, required, schema } from '@angular/forms/signals';
 import { OwnFields } from '../api/account-api';
+import { Gender } from '../api/members-api';
 import { isoDay } from '../core/local-day';
 import { Choice } from '../shared/form/select-field';
-
-export type Gender = 'Female' | 'Male';
 
 /** What LetsDate asks for on top of an account. */
 export interface DatingDetails {
@@ -43,9 +42,14 @@ export const placeRules = schema<Pick<DatingDetails, 'city' | 'country'>>((path)
   required(path.country, { message: 'Choose your country from the list.' });
 });
 
-export const datingRules = schema<DatingDetails>((path) => {
+/** The name that others see, also on the own profile. */
+export const nameRules = schema<Pick<DatingDetails, 'knownAs'>>((path) => {
   required(path.knownAs, { message: 'Enter the name that others see.' });
   maxLength(path.knownAs, 50, { message: 'Use at most 50 characters.' });
+});
+
+export const datingRules = schema<DatingDetails>((path) => {
+  apply(path, nameRules);
   required(path.birthDate, { message: 'Enter your date of birth, like 4/23/1990.' });
   minDate(path.birthDate, new Date(1900, 0, 1), { message: 'Enter a date after 1900.' });
   maxDate(path.birthDate, () => latestBirthDate(), {
