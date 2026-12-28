@@ -10,7 +10,8 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { AccountApi, SignedInUser } from '../api/account-api';
 import { homePath } from './app-info';
-import { canModerate, isAdministrator, Session } from './session';
+import { Permission } from './permissions';
+import { Session } from './session';
 
 /** The error page, without changing the address, so that a reload tries the same page again. */
 function serverErrorPage(router: Router, url: string): RedirectCommand {
@@ -66,16 +67,17 @@ export const registrationGuard: CanActivateFn = async () => {
   }
 };
 
-/** Everybody without the role gets the same answer as for an address that does not exist. */
-const onlyFor = (allowed: (user: SignedInUser | null) => boolean) =>
-  withUser(
-    (user, router) =>
-      allowed(user) ||
-      new RedirectCommand(router.createUrlTree(['/not-found']), { skipLocationChange: true }),
-  );
+/** "You may not open this", without changing the address. */
+export function forbiddenPage(router: Router): RedirectCommand {
+  return new RedirectCommand(router.createUrlTree(['/forbidden']), { skipLocationChange: true });
+}
 
-export const moderatorGuard: CanActivateFn = onlyFor(canModerate);
-export const administratorGuard: CanActivateFn = onlyFor(isAdministrator);
+/** Only decides what is shown: the server checks the permission again for everything that the page asks for. */
+export function permissionGuard(permission: Permission): CanActivateFn {
+  return withUser(
+    (user, router) => !!user?.permissions.includes(permission) || forbiddenPage(router),
+  );
+}
 
 /** A page that may ask before it is left, for example because of unsaved changes. */
 export interface CanLeave {

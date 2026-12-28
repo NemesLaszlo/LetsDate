@@ -1,12 +1,10 @@
 import { AppError } from '../../core/http/app-error';
 import type { Gender } from '../../dating/dating-details';
-import { Role } from '../account-api';
 import { Member, Photo } from '../members-api';
 import { drawPlace, drawPortrait, Portrait } from './portraits';
 
 export interface Person extends Member {
   userName: string;
-  roles: Role[];
   /** Likes the signed-in user. */
   likesMe: boolean;
 }
@@ -274,12 +272,6 @@ function toPerson(
     interests: interests[index % interests.length],
     liked: ['mark', 'samuel', 'nora'].includes(userName),
     likesMe: ['mark', 'adam', 'gabriel', 'nora'].includes(userName),
-    roles:
-      userName === 'anna'
-        ? ['Member', 'Moderator', 'Admin']
-        : userName === 'klara'
-          ? ['Member', 'Moderator']
-          : ['Member'],
   };
 }
 

@@ -23,7 +23,7 @@ export const withoutProfile: Scenario = { user: 'anna', incomplete: true };
 
 export const isPhone = () => test.info().project.name === 'phone';
 export const mainNavigation = (page: Page) => page.getByRole('navigation', { name: 'Main' });
-export const userMenu = (page: Page) => page.getByRole('button', { name: /^Menu of Anna/ });
+export const userMenu = (page: Page) => page.getByRole('button', { name: /^Menu of / });
 
 /** Fails the test for every error in the console, for example something that the Content-Security-Policy blocks. */
 export function collectErrors(page: Page): string[] {
@@ -42,6 +42,19 @@ export async function ready(page: Page, heading: string): Promise<void> {
   await page.waitForFunction(() =>
     [...document.images].every((image) => image.complete || image.loading === 'lazy'),
   );
-  // The end of short animations.
+  await settled(page);
+}
+
+/** Waits for the end of the short animations: a text that is still fading in has too little contrast. */
+export async function settled(page: Page): Promise<void> {
+  // Time for them to start
   await page.waitForTimeout(300);
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((one) => Number.isFinite(one.effect?.getComputedTiming().endTime))
+        .map((one) => one.finished),
+    ),
+  );
 }

@@ -314,6 +314,10 @@ mat-form-field {
     margin-bottom: 68px !important;
   }
 }
+// Material only keeps buttons apart that are direct neighbors.
+mat-dialog-actions app-submit-button {
+  margin-left: 0.5rem;
+}
 mat-hint {
   color: var(--mat-sys-on-surface-variant);
 }

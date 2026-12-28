@@ -1,6 +1,7 @@
 import { Observable, of, switchMap, throwError, timer } from 'rxjs';
 import { AppError, ErrorKind } from '../../core/http/app-error';
-import { Role, SignInOptions } from '../account-api';
+import type { Permission } from '../../core/permissions';
+import { SignInOptions } from '../account-api';
 import { Page } from '../page';
 
 /**
@@ -20,8 +21,8 @@ export interface Scenario {
   failSending?: boolean;
   /** The signed-in user has no profile yet. */
   incomplete?: boolean;
-  /** Other roles for the signed-in user than those of the demo person. */
-  roles?: Role[];
+  /** Other permissions for the signed-in user than those of the account. An empty list is an ordinary member. */
+  permissions?: Permission[];
   options?: Partial<SignInOptions>;
 }
 

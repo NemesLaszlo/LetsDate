@@ -2,7 +2,6 @@ import { Observable } from 'rxjs';
 
 // Nothing in this file knows what the application is about, so that another one can use it as it is.
 
-export type Role = 'Member' | 'Moderator' | 'Admin';
 export type SignInProvider = 'microsoft' | 'google';
 export type SignInMethod = 'local' | SignInProvider;
 
@@ -21,7 +20,8 @@ export interface SignedInUser {
   email: string | null;
   displayName: string;
   photoUrl: string | null;
-  roles: Role[];
+  /** Everything the user may do, with what each permission includes already in it. */
+  permissions: string[];
   /** False while the application's own fields are missing: for the first administrator, and after a login with a provider. */
   profileComplete: boolean;
 }

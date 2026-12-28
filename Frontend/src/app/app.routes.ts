@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { homePath } from './core/app-info';
-import { administratorGuard, moderatorGuard, signedInGuard } from './core/guards';
+import { signedInGuard } from './core/guards';
 import { incompleteProfileGuard, profileGuard } from './dating/profile-guards';
 import { accountRoutes, signedOutRoutes } from './features/account/routes';
 import { ServerErrorPage } from './features/errors/server-error-page';
@@ -62,13 +62,17 @@ export const routes: Routes = [
       { path: 'account', children: accountRoutes },
       {
         path: 'moderation',
-        canActivate: [moderatorGuard],
         loadChildren: () => import('./features/moderation/routes'),
       },
       {
         path: 'admin',
-        canActivate: [administratorGuard],
         loadChildren: () => import('./features/admin/routes'),
+      },
+      {
+        path: 'forbidden',
+        title: 'No permission',
+        loadComponent: () =>
+          import('./features/errors/forbidden-page').then((m) => m.ForbiddenPage),
       },
       {
         // Also for an address that does not exist

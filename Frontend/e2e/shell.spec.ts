@@ -69,8 +69,8 @@ test('has everything else in the menu of the own picture', async ({ page }) => {
   for (const [name, address, heading] of [
     ['Your profile', '/profile', 'Your profile'],
     ['Your account', '/account', 'Your account'],
-    ['Moderation 5 to review', '/moderation/photos', 'Photos'],
     ['Administration', '/admin/users', 'Users'],
+    ['Moderation 5 to review', '/moderation/photos', 'Photos'],
   ]) {
     await userMenu(page).click();
     await page.getByRole('menuitem', { name }).click();
@@ -80,9 +80,10 @@ test('has everything else in the menu of the own picture', async ({ page }) => {
 });
 
 test('offers a member neither moderation nor administration', async ({ page }) => {
-  await useScenario(page, { ...signedIn, roles: ['Member'] });
+  await useScenario(page, { ...signedIn, permissions: [] });
   await page.goto('/admin/users');
-  await expect(page.getByText('This page does not exist')).toBeVisible();
+  await expect(page.getByText('You may not open this')).toBeVisible();
+  await expect(page).toHaveURL('/admin/users');
   await expect(userMenu(page)).toHaveAccessibleName('Menu of Anna');
   await userMenu(page).click();
   await expect(page.getByRole('menuitem')).toHaveText(['Your profile', 'Your account', 'Sign out']);

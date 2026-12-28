@@ -9,19 +9,21 @@ import {
   SignInOptions,
   SignInProvider,
 } from '../account-api';
+import { accountOf } from './accounts';
 import { me, person } from './people';
+import { held } from './permissions';
 import { answer, answerData, changeScenario, scenario } from './scenario';
 
 function signedIn(userName: string): SignedInUser {
-  const { id, knownAs, photoUrl, roles } = person(userName) ?? me;
-  const { incomplete, roles: otherRoles } = scenario();
+  const { id, displayName, photoUrl, permissions, hasProfile } = accountOf(userName)!;
+  const { incomplete = !hasProfile, permissions: others } = scenario();
   return {
     id,
     userName,
     email: `${userName}@example.com`,
-    displayName: knownAs,
+    displayName,
     photoUrl: incomplete ? null : photoUrl,
-    roles: otherRoles ?? roles,
+    permissions: held(others ?? permissions),
     profileComplete: !incomplete,
   };
 }
@@ -46,15 +48,17 @@ export class DemoAccountApi extends AccountApi {
     });
   }
 
-  signIn({ password }: Credentials): Observable<SignedInUser> {
+  signIn({ userName, password }: Credentials): Observable<SignedInUser> {
     if (password === 'wrong') {
       return throwError(() => new AppError('invalid', 'The user name or the password is wrong.'));
     }
-    return this.enter({});
+    // The conversations and likes of the demo are those of "Anna", so every other member name signs in as her.
+    const account = accountOf(userName.trim().toLowerCase());
+    return this.enter({ user: account?.hasProfile === false ? account.userName : me.userName });
   }
 
   startSignIn(_provider: SignInProvider, returnUrl: string): void {
-    changeScenario({ user: me.userName, incomplete: true, roles: ['Member'] });
+    changeScenario({ user: me.userName, incomplete: true, permissions: [] });
     this.document.location.assign(returnUrl);
   }
 
@@ -64,7 +68,7 @@ export class DemoAccountApi extends AccountApi {
         () => new AppError('invalid', null, { fields: { userName: 'This user name is taken.' } }),
       );
     }
-    return this.enter({ roles: ['Member'] });
+    return this.enter({ permissions: [] });
   }
 
   setUp(): Observable<SignedInUser> {
@@ -76,7 +80,9 @@ export class DemoAccountApi extends AccountApi {
   }
 
   signOut(): Observable<void> {
-    return answer(() => changeScenario({ user: undefined, incomplete: false, roles: undefined }));
+    return answer(() =>
+      changeScenario({ user: undefined, incomplete: undefined, permissions: undefined }),
+    );
   }
 
   deleteAccount(password: string): Observable<void> {
@@ -90,8 +96,9 @@ export class DemoAccountApi extends AccountApi {
 
   private enter(change: Parameters<typeof changeScenario>[0]): Observable<SignedInUser> {
     return answer(() => {
-      changeScenario({ user: me.userName, ...change });
-      return signedIn(me.userName);
+      const { user = me.userName } = { ...scenario(), ...change };
+      changeScenario({ ...change, user });
+      return signedIn(user);
     });
   }
 }

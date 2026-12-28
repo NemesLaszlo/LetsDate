@@ -1,22 +1,8 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
-import {
-  AccountApi,
-  Credentials,
-  NewAccount,
-  OwnFields,
-  Role,
-  SignedInUser,
-} from '../api/account-api';
-
-export function canModerate(user: SignedInUser | null): boolean {
-  return !!user && (user.roles.includes('Moderator') || user.roles.includes('Admin'));
-}
-
-export function isAdministrator(user: SignedInUser | null): boolean {
-  return !!user && user.roles.includes('Admin' satisfies Role);
-}
+import { AccountApi, Credentials, NewAccount, OwnFields, SignedInUser } from '../api/account-api';
+import { Permission } from './permissions';
 
 /** Who is signed in. The session itself is a cookie that scripts cannot read. */
 @Injectable({ providedIn: 'root' })
@@ -29,8 +15,11 @@ export class Session {
   readonly user = this.current.asReadonly();
   /** Changes when somebody else signs in, and is undefined when nobody is. What belongs to one person starts again with it. */
   readonly userId = computed(() => this.current()?.id);
-  readonly canModerate = computed(() => canModerate(this.current()));
-  readonly isAdministrator = computed(() => isAdministrator(this.current()));
+
+  /** Whether the signed-in user may do this, directly or through a permission that includes it. */
+  has(permission: Permission): boolean {
+    return this.current()?.permissions.includes(permission) ?? false;
+  }
 
   /** Asks the server once who is signed in. After a failure, the next call asks again. */
   load(): Promise<SignedInUser | null> {

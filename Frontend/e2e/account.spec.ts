@@ -15,7 +15,7 @@ testPages([
     name: 'complete-profile',
     path: '/complete-profile',
     heading: 'Complete your profile',
-    scenario: { user: 'anna', incomplete: true, roles: ['Member'] },
+    scenario: { user: 'anna', incomplete: true, permissions: [] },
   },
   { name: 'account', path: '/account', heading: 'Your account' },
   {

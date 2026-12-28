@@ -1,19 +1,17 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Session } from '../core/session';
+import { Area, openPages } from './areas';
 
-/**
- * The frame of a group of pages with a navigation of its own, such as the administration. The navigation comes from the
- * routes: every child with a title and an address without parameters is in it, in the same order. A new page is therefore
- * only one more route. The name of the group is `data: { section: 'Administration' }`.
- */
+/** The frame of an area: its name, and a navigation with the pages that the signed-in user may open. */
 @Component({
-  selector: 'app-section-layout',
+  selector: 'app-area-layout',
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   template: `
-    <p class="small muted">{{ name }}</p>
-    @if (pages.length > 1) {
-      <nav [attr.aria-label]="name">
-        @for (page of pages; track page.path) {
+    <p class="small muted">{{ area.title }}</p>
+    @if (pages().length > 1) {
+      <nav [attr.aria-label]="area.title">
+        @for (page of pages(); track page.path) {
           <a [routerLink]="page.path" routerLinkActive="active" ariaCurrentWhenActive="page">
             {{ page.title }}
           </a>
@@ -37,12 +35,13 @@ import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@ang
       display: grid;
       place-items: center;
       min-height: 44px;
-      padding: 0 1rem;
+      padding: 0 0.25rem;
       border-radius: 8px;
       font-size: 0.9375rem;
       font-weight: 500;
       text-decoration: none;
-      white-space: nowrap;
+      text-align: center;
+      line-height: 1.25rem;
       color: var(--mat-sys-on-surface-variant);
     }
     a:hover {
@@ -56,13 +55,14 @@ import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@ang
       nav {
         display: inline-flex;
       }
+      a {
+        padding: 0 1rem;
+      }
     }
   `,
 })
-export class SectionLayout {
-  private readonly route = inject(ActivatedRoute).snapshot;
-  protected readonly name = this.route.data['section'] as string;
-  protected readonly pages = (this.route.routeConfig?.children ?? []).filter(
-    ({ path, title }) => title && path && !path.includes(':'),
-  );
+export class AreaLayout {
+  private readonly session = inject(Session);
+  protected readonly area = inject(ActivatedRoute).snapshot.data['area'] as Area;
+  protected readonly pages = computed(() => openPages(this.area, this.session.user()));
 }

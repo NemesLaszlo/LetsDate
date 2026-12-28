@@ -4,6 +4,7 @@ import { MatButton } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
 import { homePath } from '../core/app-info';
 import { Session } from '../core/session';
+import { firstOpenPage } from '../layout/areas';
 import { FormError } from '../shared/form/form-error';
 import { submission } from '../shared/form/submission';
 import { SubmitButton } from '../shared/submit-button';
@@ -26,8 +27,8 @@ import { DatingFields } from './dating-fields';
         <app-dating-fields [details]="form" />
         <app-submit-button [busy]="form().submitting()">Save and continue</app-submit-button>
       </form>
-      @if (session.canModerate()) {
-        <a matButton [routerLink]="session.isAdministrator() ? '/admin' : '/moderation'">Not now</a>
+      @if (workPage) {
+        <a matButton [routerLink]="workPage">Not now</a>
       } @else {
         <button matButton type="button" (click)="signOut.run()">Sign out</button>
       }
@@ -36,9 +37,12 @@ import { DatingFields } from './dating-fields';
   styleUrl: '../layout/account-page.scss',
 })
 export class CompleteProfilePage {
-  protected readonly session = inject(Session);
+  private readonly session = inject(Session);
   private readonly router = inject(Router);
   protected readonly signOut = inject(SignOut);
+
+  /** For somebody who looks after the application, which needs no profile. */
+  protected readonly workPage = firstOpenPage(this.session.user());
 
   private readonly model = signal<DatingDetails>({
     ...emptyDatingDetails,

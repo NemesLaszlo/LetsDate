@@ -1,18 +1,12 @@
-import { Routes } from '@angular/router';
-import { SectionLayout } from '../../layout/section-layout';
-import { PhotosPage } from './photos-page';
-import { ReportsPage } from './reports-page';
+import { AreaPageRoute, areaRoutes } from '../../layout/area-routes';
+import { moderation } from '../../layout/areas';
 
-/** Every page with a title is in the navigation of the section. */
-export default [
-  {
-    path: '',
-    component: SectionLayout,
-    data: { section: 'Moderation' },
-    children: [
-      { path: '', pathMatch: 'full', redirectTo: 'photos' },
-      { path: 'photos', title: 'Photos', component: PhotosPage },
-      { path: 'reports', title: 'Reports', component: ReportsPage },
-    ],
-  },
-] satisfies Routes;
+const placeholder: AreaPageRoute = {
+  loadComponent: () => import('../../layout/placeholder-page').then((m) => m.PlaceholderPage),
+};
+
+export default areaRoutes(moderation, {
+  photos: { loadComponent: () => import('./photos-page').then((m) => m.PhotosPage) },
+  reports: placeholder,
+  members: placeholder,
+});

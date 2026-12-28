@@ -3,15 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
-import { AccountApi, Role, SignedInUser, SignInOptions } from '../api/account-api';
+import { AccountApi, SignedInUser, SignInOptions } from '../api/account-api';
 import { incompleteProfileGuard, profileGuard } from '../dating/profile-guards';
-import {
-  administratorGuard,
-  moderatorGuard,
-  registrationGuard,
-  signedInGuard,
-  signedOutGuard,
-} from './guards';
+import { permissionGuard, registrationGuard, signedInGuard, signedOutGuard } from './guards';
 import { AppError } from './http/app-error';
 
 @Component({ template: '' })
@@ -23,7 +17,7 @@ const anna: SignedInUser = {
   email: 'anna@example.com',
   displayName: 'Anna',
   photoUrl: null,
-  roles: ['Member'],
+  permissions: ['Public'],
   profileComplete: true,
 };
 const options: SignInOptions = { methods: ['local'], registrationOpen: true, setupNeeded: false };
@@ -44,9 +38,13 @@ async function open(
         { path: 'complete-profile', component: Page, canActivate: [incompleteProfileGuard] },
         { path: 'members', component: Page, canActivate: [signedInGuard, profileGuard] },
         { path: 'account', component: Page, canActivate: [signedInGuard] },
-        { path: 'moderation', component: Page, canActivate: [signedInGuard, moderatorGuard] },
-        { path: 'admin', component: Page, canActivate: [signedInGuard, administratorGuard] },
-        { path: 'not-found', component: Page },
+        {
+          path: 'moderation/reports',
+          component: Page,
+          canActivate: [signedInGuard, permissionGuard('Moderator')],
+        },
+        { path: 'admin/audit', component: Page },
+        { path: 'forbidden', component: Page },
         { path: 'server-error', component: Page },
       ]),
       {
@@ -65,7 +63,7 @@ async function open(
 
 describe('guards', () => {
   it('lead somebody who is not signed in to the login and back', async () => {
-    expect(await open('/admin', null)).toBe('/sign-in?returnUrl=%2Fadmin');
+    expect(await open('/account', null)).toBe('/sign-in?returnUrl=%2Faccount');
   });
 
   it('let a member in', async () => {
@@ -84,19 +82,17 @@ describe('guards', () => {
     expect(await open('/sign-in', anna)).toBe('/members');
   });
 
-  it.each<[string, Role, string]>([
-    ['/moderation', 'Member', '/not-found'],
-    ['/moderation', 'Moderator', '/moderation'],
-    ['/moderation', 'Admin', '/moderation'],
-    ['/admin', 'Moderator', '/not-found'],
-    ['/admin', 'Admin', '/admin'],
-  ])('lead from %s as %s to %s', async (url, role, expected) => {
-    expect(await open(url, { ...anna, roles: [role] })).toBe(expected);
+  it.each([
+    ['PhotoModerator', '/forbidden'],
+    ['Moderator', '/moderation/reports'],
+  ])('lead with %s from a page for moderators to %s', async (permission, expected) => {
+    const user = { ...anna, permissions: ['Public', permission] };
+    expect(await open('/moderation/reports', user)).toBe(expected);
   });
 
-  it('lead an administrator without a profile to the administration', async () => {
-    const admin: SignedInUser = { ...anna, roles: ['Admin'], profileComplete: false };
-    expect(await open('/members', admin)).toBe('/admin');
+  it('lead somebody with other work and without a profile to the first page of it', async () => {
+    const auditor = { ...anna, permissions: ['Public', 'AuditReader'], profileComplete: false };
+    expect(await open('/members', auditor)).toBe('/admin/audit');
   });
 
   it('let somebody without a profile to the own account', async () => {

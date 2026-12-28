@@ -1,5 +1,4 @@
 import { Observable } from 'rxjs';
-import { Role } from './account-api';
 import { Page } from './page';
 
 export interface UserQuery {
@@ -7,17 +6,27 @@ export interface UserQuery {
   page: number;
 }
 
-/** An account as administrators see it. */
+/** An account as the people see it who look after the accounts. */
 export interface UserAccount {
   id: string;
   userName: string;
   displayName: string;
   photoUrl: string | null;
-  roles: Role[];
+  /** As they were given: without those that another one includes, and without `Public`. */
+  permissions: string[];
 }
 
-/** The accounts, for administrators. */
+export interface PermissionInfo {
+  name: string;
+  /** All permissions that it includes, also through other ones. */
+  includes: string[];
+}
+
+/** The accounts, for people with `UserReader`. */
 export abstract class UsersApi {
   abstract search(query: UserQuery): Observable<Page<UserAccount>>;
-  abstract setRoles(userId: string, roles: Role[]): Observable<void>;
+  /** Every permission of the application, in the order in which they are shown. */
+  abstract permissions(): Observable<PermissionInfo[]>;
+  /** Replaces the permissions of an account. Only administrators may do it, and the last one of them stays one. */
+  abstract setPermissions(userId: string, permissions: readonly string[]): Observable<void>;
 }

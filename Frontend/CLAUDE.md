@@ -21,15 +21,15 @@ Playwright needs its browser once: `npx playwright install chromium`.
 
 ## Where things are
 
-| Folder in `src/app/` | What                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `api/`               | the data: for each area one file with its abstract class and its types, and `providers.ts`, which says who implements it |
-| `api/demo/`          | demo data in the memory of the page, one file for each area, until the server has the endpoints                          |
-| `core/`              | one of each: name of the application, session, guards, errors, connection, counts, theme, title, focus, visible area     |
-| `layout/`            | the frame with the main navigation, the frame of a section with pages of its own, the frame of the account pages         |
-| `dating/`            | what makes this a dating application: gender, date of birth, the complete profile and whom the list shows first          |
-| `shared/`            | parts that more than one feature uses                                                                                    |
-| `features/`          | the pages, one folder for each feature, with its `routes.ts`                                                             |
+| Folder in `src/app/` | What                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `api/`               | the data: for each area one file with its abstract class and its types, and `providers.ts`, which says who implements it    |
+| `api/demo/`          | demo data in the memory of the page, one file for each area, until the server has the endpoints                             |
+| `core/`              | one of each: name of the application, session, guards, errors, connection, counts, theme, title, focus, visible area        |
+| `layout/`            | the frame with the main navigation, the areas (administration, moderation) with their pages, the frame of the account pages |
+| `dating/`            | what makes this a dating application: gender, date of birth, the complete profile and whom the list shows first             |
+| `shared/`            | parts that more than one feature uses                                                                                       |
+| `features/`          | the pages, one folder for each feature, with its `routes.ts`                                                                |
 
 ESLint keeps the borders: a feature does not import from another one, and nothing outside imports from a feature except `app.routes.ts`.
 What two features need goes to `shared/`, or to `dating/` when it is about dating.
@@ -66,11 +66,26 @@ and the start page are in `core/app-info.ts` and nowhere else, except the `<titl
 1. Write the component in `features/<name>/`, with one `<h1>`.
 2. Add its route with a `title` to `features/<name>/routes.ts`. For a new feature, create this file and add one line with `loadChildren`
    and its guard to `app.routes.ts`.
-3. A page of the moderation or the administration needs no more: the navigation of the section lists every route with a title. For the main
-   navigation, change `layout/navigation.ts`; it has room for the four entries that it has.
+3. A page of the administration or the moderation is one entry in `layout/areas.ts` with its title and its permission, instead of a `title`
+   and a guard in its route. The menus, the guard and the first page of each person follow from it, and `routes.ts` does not compile until
+   it names the component. For the main navigation, change `layout/navigation.ts`; it has room for the four entries that it has.
 4. An icon that only this feature uses goes to `provideIcons({ … })` in its `routes.ts`, one for everybody to `shared/icons.ts`.
 5. Add the page to the list in `e2e/<name>.spec.ts`. It is then checked and photographed at all sizes.
 6. Run `npm run build`, `npm run e2e` and `npm run screenshots`, and look at the pictures.
+
+## Add a permission
+
+The server knows the permissions and which one includes which others. The signed-in user has a flat list with everything that is
+included, so the pages only ask for the one that they need and never look at the tree.
+
+1. Add an entry with its group, name and sentence to `core/permissions.ts`. The list of checkboxes in the dialog "Permissions" has it from
+   then on, and `Permission` accepts its name. `permissions.spec.ts` fails for a permission of the server without a text.
+2. Name it where it counts: for a page in `layout/areas.ts`, for any other route `canActivate: [permissionGuard('AuditReader')]`, and for a
+   button or a text `session.has('AuditReader')`. The server checks it again for every request.
+3. As long as there is demo data: say in `api/demo/permissions.ts` what it includes, and give it to an account in `api/demo/accounts.ts`.
+4. Add the account to the last test in `e2e/admin.spec.ts`.
+
+Everybody who is signed in has `Public`. Pages about members ask for a profile with `profileGuard`, not for a permission.
 
 ## Add an area of data
 
@@ -97,6 +112,8 @@ and the start page are in `core/app-info.ts` and nowhere else, except the `<titl
 | `<app-avatar [name] [photoUrl] [online] [size]>`                                                             | photo or first letter, with the online mark                                                                                                           |
 | `<app-member-grid [members]>`, `<app-member-card>`, `<app-photo-grid>`                                       | members with the like button, photos                                                                                                                  |
 | `<app-paginator [page] [pageSize] [total]>`                                                                  | changes `?page=` by itself, leads from a page past the end to the last one, and is hidden when everything fits on one page. Show it while `total > 0` |
+| `<app-permission-matrix [available] [formField]>`                                                            | the permissions as checkboxes in groups. Ticking one ticks what it includes, unticking one unticks what includes it                                   |
+| `stayOpenWhile(() => busy())`                                                                                | in the constructor of a dialog that must not be closed while it saves                                                                                 |
 | `<app-tab-bar label [tabs] [selected]>`                                                                      | tabs in the query parameter `tab`; `tabOrFirst` reads it                                                                                              |
 | `<mat-icon svgIcon="name">`                                                                                  | an icon from the list in `shared/icons.ts`; or from the `routes.ts` of the feature                                                                    |
 
@@ -120,8 +137,10 @@ and the start page are in `core/app-info.ts` and nowhere else, except the `<titl
 ## Demo data
 
 All of `api/` answers from `api/demo/` at the moment, **also in the production build**. Any user name works for signing in, and the
-password `wrong` is refused. `sessionStorage['letsdate.demo']` changes the behavior (`Scenario` in `api/demo/scenario.ts`), for example
-`{"user":"anna","fail":"server"}` or `{"options":{"setupNeeded":true}}`. The tests use it through `useScenario` in `e2e/app.ts`.
+password `wrong` is refused. The accounts in `api/demo/accounts.ts`, such as `auditor` or `moderator`, have one permission each and no
+profile; every other name signs in as Anna, who is an administrator. `sessionStorage['letsdate.demo']` changes the behavior (`Scenario` in
+`api/demo/scenario.ts`), for example `{"user":"anna","fail":"server"}` or `{"options":{"setupNeeded":true}}`. The tests use it through
+`useScenario` in `e2e/app.ts`.
 
 To replace an area, extend its abstract class with one that calls the generated client, and name it in `api/providers.ts`. The pages do
 not change. When the last one is replaced, delete `api/demo/` and give the browser tests answers with `page.route`.
@@ -134,6 +153,9 @@ Rules the real implementation has to keep:
 - `MessagesApi.open(memberId)` gives the id of the conversation and creates it when there is none. Use `OpenConversation` for a button.
 - A message keeps the `id` that the browser gave it for its whole life. It is sent again with the same one, and the server must not store it
   twice. `order` comes from the server and gives the place in the conversation; the clock of the browser does not count.
+- `SignedInUser.permissions` holds the included ones too, `UserAccount.permissions` only those that were given. `PermissionInfo.includes` names
+  all that a permission includes, not only the direct ones.
+- The last administrator stays one. The server refuses the change with a sentence, which the dialog shows.
 - Members never get the user name of somebody else, because people sign in with it.
 - `MemberQuery.gender` is missing when the address does not name one. The server then lists the other gender than that of the user.
 

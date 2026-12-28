@@ -12,17 +12,21 @@
           <app-avatar [name]="user.displayName" [photoUrl]="user.photoUrl" />
           <div class="who">
             <p>{{ user.displayName }}</p>
-            <p class="small muted">{{ user.userName }}</p>
+            @if (user.userName !== user.displayName) {
+              <p class="small muted">{{ user.userName }}</p>
+            }
           </div>
-          <p class="roles small">{{ user.roles.join(', ') }}</p>
-          <button
-            matButton="outlined"
-            type="button"
-            [attr.aria-label]="'Edit roles of ' + user.displayName"
-            (click)="editRoles(user)"
-          >
-            Edit roles
-          </button>
+          <p class="permissions small">{{ namesOf(user) }}</p>
+          @if (session.has('SuperAdmin')) {
+            <button
+              matButton="outlined"
+              type="button"
+              [attr.aria-label]="'Permissions of ' + user.displayName"
+              (click)="editPermissions(user)"
+            >
+              Permissions
+            </button>
+          }
         </li>
       }
     </ul>

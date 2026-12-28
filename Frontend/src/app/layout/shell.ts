@@ -49,7 +49,7 @@ export class Shell {
 
   protected readonly homePath = homePath;
   protected readonly navigation = mainNavigation;
-  /** Without a profile, there are no member pages to go to, only the own account and the pages for moderators. */
+  /** Without a profile, there are no member pages to go to, only the own account and the areas. */
   protected readonly hasProfile = computed(() => this.session.user()?.profileComplete ?? false);
 
   /** On phones, a page with `data: { fill: true }` gets the whole screen and brings a bar of its own. */
@@ -64,7 +64,7 @@ export class Shell {
 
   constructor() {
     if (this.hasProfile()) this.unread.refresh();
-    if (this.session.canModerate()) inject(OpenWork).refresh();
+    if (this.session.has('PhotoModerator')) inject(OpenWork).refresh();
   }
 
   protected skip(event: Event): void {

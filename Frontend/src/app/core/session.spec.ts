@@ -11,7 +11,7 @@ const anna: SignedInUser = {
   email: null,
   displayName: 'Anna',
   photoUrl: null,
-  roles: ['Member'],
+  permissions: ['Public', 'PhotoModerator'],
   profileComplete: true,
 };
 
@@ -82,6 +82,13 @@ describe('Session', () => {
     late.next(anna);
     await refreshed;
     expect(session.user()).toBeNull();
+  });
+
+  it('knows what the user may do, and nothing while nobody is signed in', async () => {
+    expect(session.has('Public')).toBe(false);
+    await session.load();
+    expect(session.has('PhotoModerator')).toBe(true);
+    expect(session.has('Moderator')).toBe(false);
   });
 
   it('keeps the user when "refresh" fails', async () => {

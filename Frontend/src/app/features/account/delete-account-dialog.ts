@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { form, FormRoot, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import {
@@ -9,6 +9,7 @@ import {
   MatDialogTitle,
 } from '@angular/material/dialog';
 import { Session } from '../../core/session';
+import { stayOpenWhile } from '../../shared/dialog/stay-open';
 import { FormError } from '../../shared/form/form-error';
 import { submission } from '../../shared/form/submission';
 import { TextField } from '../../shared/form/text-field';
@@ -74,8 +75,6 @@ export class DeleteAccountDialog {
 
   constructor() {
     // Closing it now would leave the person on a page of an account that is about to be gone.
-    effect(() => {
-      this.dialog.disableClose = this.form().submitting();
-    });
+    stayOpenWhile(() => this.form().submitting());
   }
 }

@@ -8,7 +8,7 @@ testPages([
 ]);
 
 test('reviews a photo, and the mark at the own picture counts down', async ({ page }) => {
-  await useScenario(page, { ...signedIn, roles: ['Member', 'Moderator'] });
+  await useScenario(page, { ...signedIn, permissions: ['Moderator'] });
   await page.goto('/moderation');
   await expect(page).toHaveURL('/moderation/photos');
   await expect(userMenu(page)).toHaveAccessibleName('Menu of Anna, 5 to review');

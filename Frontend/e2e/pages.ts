@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 import { join } from 'node:path';
 import type { Scenario } from '../src/app/api/demo/scenario';
-import { collectErrors, ready, signedIn, useScenario } from './app';
+import { collectErrors, ready, settled, signedIn, useScenario } from './app';
 
 export interface TestedPage {
   /** Also the name of the picture. */
@@ -59,7 +59,7 @@ async function show(page: Page, { path, heading, scenario, open, fixed }: Tested
   if (!scenario?.hang) await ready(page, heading);
   if (open) {
     await open(page);
-    await page.waitForTimeout(400);
+    await settled(page);
   }
   if (!fixed) await showEverything(page);
 }
@@ -145,6 +145,8 @@ async function expectTouchTargets(page: Page): Promise<void> {
       .filter((element) => {
         if (!element.checkVisibility() || element.closest('p, .visually-hidden, .skip'))
           return false;
+        // Away from the edges, where a bar or the end of a scrolling area would cover a part of it
+        element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
         const box = element.getBoundingClientRect();
         const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
         // Outside of the window, or behind a dialog

@@ -11,6 +11,7 @@ import { Avatar } from '../shared/avatar';
 import { Badge } from '../shared/badge';
 import { ChoiceItem } from '../shared/choice';
 import { SignOut } from '../shared/sign-out';
+import { Area, areas, moderation, openPages } from './areas';
 
 /** Behind the own picture: everything that is not about other members. */
 @Component({
@@ -57,23 +58,19 @@ import { SignOut } from '../shared/sign-out';
           <mat-icon svgIcon="account" />
           <span>Your account</span>
         </a>
-        @if (session.canModerate()) {
+        @if (areas().length > 0) {
           <mat-divider />
-          <a mat-menu-item routerLink="/moderation">
-            <mat-icon svgIcon="moderation" />
+        }
+        @for (area of areas(); track area.path) {
+          <a mat-menu-item [routerLink]="area.path">
+            <mat-icon [svgIcon]="area.icon" />
             <span class="entry">
-              Moderation
-              @if (work()) {
+              {{ area.title }}
+              @if (area === moderation && work()) {
                 <app-badge [count]="work()" />
                 <span class="visually-hidden">{{ workText() }}</span>
               }
             </span>
-          </a>
-        }
-        @if (session.isAdministrator()) {
-          <a mat-menu-item routerLink="/admin">
-            <mat-icon svgIcon="admin" />
-            <span>Administration</span>
           </a>
         }
         <mat-divider />
@@ -123,7 +120,13 @@ export class UserMenu {
   protected readonly theme = inject(Theme);
   protected readonly signOut = inject(SignOut);
 
-  /** Photos and reports that wait. It stays 0 for people who are not moderators. */
+  /** Those with a page that the user may open. */
+  protected readonly areas = computed(() =>
+    areas.filter((area) => openPages(area, this.session.user()).length > 0),
+  );
+  protected readonly moderation: Area = moderation;
+
+  /** Photos and reports that wait. It stays 0 for people who may not review them. */
   protected readonly work = inject(OpenWork).count;
   protected readonly workText = computed(() => `${this.work()} to review`);
 

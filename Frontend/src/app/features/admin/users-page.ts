@@ -4,10 +4,10 @@ import { debounce, form } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { Role } from '../../api/account-api';
 import { UserAccount, UserQuery, UsersApi } from '../../api/users-api';
 import { numberIn } from '../../core/number-in';
-import { OneAtATime } from '../../core/one-at-a-time';
+import { permissionName } from '../../core/permissions';
+import { Session } from '../../core/session';
 import { Avatar } from '../../shared/avatar';
 import { TextField } from '../../shared/form/text-field';
 import { lastValue } from '../../shared/last-value';
@@ -15,7 +15,7 @@ import { Paginator } from '../../shared/paginator';
 import { LoadState } from '../../shared/states/load-state';
 import { StatePanel } from '../../shared/states/state-panel';
 import { Toasts } from '../../shared/toasts';
-import { RolesDialog } from './roles-dialog';
+import { PermissionsDialog } from './permissions-dialog';
 
 @Component({
   selector: 'app-users-page',
@@ -28,7 +28,7 @@ export class UsersPage {
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
   private readonly toasts = inject(Toasts);
-  private readonly once = new OneAtATime();
+  protected readonly session = inject(Session);
 
   // Both are in the address, so that a link, a reload and the back button keep them.
   readonly search = input<string>();
@@ -66,24 +66,24 @@ export class UsersPage {
     });
   }
 
-  protected editRoles(user: UserAccount): void {
-    this.dialog
-      .open<RolesDialog, UserAccount, Role[]>(RolesDialog, { data: user, width: '24rem' })
-      .afterClosed()
-      .subscribe((roles) => {
-        if (roles) this.save(user, roles);
-      });
+  protected namesOf({ permissions }: UserAccount): string {
+    return permissions.map(permissionName).join(', ');
   }
 
-  private save(user: UserAccount, roles: Role[]): void {
-    this.once
-      .run(user.id, () => this.api.setRoles(user.id, roles))
-      .subscribe({
-        next: () => {
-          this.users.reload();
-          this.toasts.done(`Roles of ${user.displayName} saved`);
-        },
-        error: (error: unknown) => this.toasts.failed(error),
+  protected editPermissions(user: UserAccount): void {
+    this.dialog
+      .open<PermissionsDialog, UserAccount, boolean>(PermissionsDialog, {
+        data: user,
+        width: '48rem',
+        maxWidth: 'calc(100vw - 2rem)',
+        // Not the first checkbox, which cannot be changed.
+        autoFocus: 'dialog',
+      })
+      .afterClosed()
+      .subscribe((saved) => {
+        if (!saved) return;
+        this.users.reload();
+        this.toasts.done(`Permissions of ${user.displayName} saved`);
       });
   }
 }

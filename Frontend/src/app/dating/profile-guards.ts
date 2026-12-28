@@ -1,17 +1,15 @@
 import { CanActivateFn } from '@angular/router';
 import { homePath } from '../core/app-info';
 import { withUser } from '../core/guards';
-import { canModerate, isAdministrator } from '../core/session';
+import { firstOpenPage } from '../layout/areas';
 
 /**
- * For the pages about other members, which need a profile. Without one, people complete it first. Administrators and
- * moderators can work without a profile, so they get to their own pages, where a line offers to complete it.
+ * For the pages about other members, which need a profile. Without one, people complete it first. Whoever looks
+ * after the application can do that without a profile and gets to those pages, where a line offers to complete it.
  */
 export const profileGuard: CanActivateFn = withUser((user, router) => {
   if (user?.profileComplete) return true;
-  if (isAdministrator(user)) return router.createUrlTree(['/admin']);
-  if (canModerate(user)) return router.createUrlTree(['/moderation']);
-  return router.createUrlTree(['/complete-profile']);
+  return router.createUrlTree([firstOpenPage(user) ?? '/complete-profile']);
 });
 
 /** For the page that asks for the missing profile. */
