@@ -23,6 +23,12 @@ public static class Errors
     public static AppException InvalidInput(string message, object? details = null, int status = StatusCodes.Status400BadRequest) =>
         new AppException<ErrorCode>(ErrorCode.InvalidInput, details, message, status);
 
+    /// <summary>For what only the database can tell about a field. The form is the one of every other wrong field.</summary>
+    /// <param name="field">The name of the property.</param>
+    /// <param name="message">What is wrong with it.</param>
+    public static AppException InvalidField(string field, string message) =>
+        InvalidInput("The input is not valid.", new Dictionary<string, string[]> { [field] = [message] });
+
     public static AppException LoginRequired() =>
         new AppException<ErrorCode>(ErrorCode.LoginRequired, "Log in first.", StatusCodes.Status401Unauthorized);
 
@@ -45,6 +51,9 @@ public static class Errors
     /// <summary>Younger than <see cref="MemberLimits.MinAge"/>.</summary>
     public static AppException MemberTooYoung() =>
         new AppException<ErrorCode>(ErrorCode.MemberTooYoung, "Members have to be 18 years old.", StatusCodes.Status400BadRequest);
+
+    /// <summary>The page is older than the last time a moderator cleared the texts, and saving it would bring them back.</summary>
+    public static AppException ProfileChanged() => conflict(ErrorCode.ProfileChanged, "The profile has changed. Load it again.");
 
     /// <summary>The member has <see cref="PhotoSettings.MaxPhotosPerMember"/> photos.</summary>
     public static AppException PhotoLimitReached() => conflict(ErrorCode.PhotoLimitReached, "There are as many photos as there can be.");

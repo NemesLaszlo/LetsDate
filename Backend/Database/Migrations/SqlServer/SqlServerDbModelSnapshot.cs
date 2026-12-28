@@ -320,6 +320,12 @@ namespace LetsDate.Database.Migrations.SqlServer
                     b.Property<long>("Revision")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("SearchName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.Property<string>("Smoking")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
@@ -332,6 +338,9 @@ namespace LetsDate.Database.Migrations.SqlServer
                     b.Property<string>("SuspendedReason")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<long>("TextsClearedRevision")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Work")
                         .HasMaxLength(60)

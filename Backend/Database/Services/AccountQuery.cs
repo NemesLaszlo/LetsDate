@@ -9,6 +9,7 @@ internal sealed class AccountQuery(AppDb db) : IAccountQuery
     {
         Id = member.Id,
         UserName = "",
+        SearchName = "",
         Disabled = true,
         HasPermissions = false
     });

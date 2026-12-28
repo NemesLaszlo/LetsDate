@@ -65,6 +65,12 @@ public abstract partial class AppDb(DbContextOptions options) : AppDbContext(opt
 
     public DbSet<Report> Reports => Set<Report>();
 
+    /// <summary>
+    /// The collation that compares texts character by character. With the usual ones, MySQL finds "Zoe" in "Zoë", and each engine sorts names in
+    /// an order of its own. Null when the engine compares like this anyway.
+    /// </summary>
+    protected abstract string? ExactCollation { get; }
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcConverter>();
@@ -75,6 +81,7 @@ public abstract partial class AppDb(DbContextOptions options) : AppDbContext(opt
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Member>().Property(m => m.SearchName).UseCollation(ExactCollation);
         // The tables write their rules as "[Position] >= 0". Entity Framework hands such a text to the database as it is, and each engine has
         // its own marks around a name.
         var sql = Database.GetService<ISqlGenerationHelper>();
@@ -90,10 +97,22 @@ public abstract partial class AppDb(DbContextOptions options) : AppDbContext(opt
     private static partial Regex columnName();
 }
 
-public class SqliteDb(DbContextOptions<SqliteDb> options) : AppDb(options);
+public class SqliteDb(DbContextOptions<SqliteDb> options) : AppDb(options)
+{
+    protected override string? ExactCollation => null;
+}
 
-public class PostgresDb(DbContextOptions<PostgresDb> options) : AppDb(options);
+public class PostgresDb(DbContextOptions<PostgresDb> options) : AppDb(options)
+{
+    protected override string ExactCollation => "C";
+}
 
-public class SqlServerDb(DbContextOptions<SqlServerDb> options) : AppDb(options);
+public class SqlServerDb(DbContextOptions<SqlServerDb> options) : AppDb(options)
+{
+    protected override string ExactCollation => "Latin1_General_100_BIN2";
+}
 
-public class MySqlDb(DbContextOptions<MySqlDb> options) : AppDb(options);
+public class MySqlDb(DbContextOptions<MySqlDb> options) : AppDb(options)
+{
+    protected override string ExactCollation => "utf8mb4_bin";
+}

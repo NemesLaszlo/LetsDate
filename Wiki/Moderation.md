@@ -93,7 +93,8 @@ every photo that is waiting, approved or rejected, with the reason of a rejectio
 that were deleted do not count. The pictures of rejected photos no longer exist.
 
 - **Clear the texts** removes everything the person wrote on the profile. The display name becomes "Member", the town, "About me" and work are
-  emptied, and the answers are deleted. Use it when the words are the problem and the person may stay. The person gets no notice.
+  emptied, and the answers are deleted. Use it when the words are the problem and the person may stay. The person gets no notice. If they have
+  their profile open at that moment, the page cannot bring the old texts back: saving is refused with `ProfileChanged` (409).
 - **Suspend** hides the member from everybody and closes their conversations. This needs a reason, up to 200 characters. The person can still sign in,
   read it, download their data, and delete the account. Nothing is deleted by the suspension.
 - **Lift the suspension** and everything is as before.

@@ -1687,6 +1687,7 @@
           "Members"
         ],
         "summary": "Changes one\u0027s own profile. Answers, interests and photos have addresses of their own.",
+        "description": "Errors: ProfileChanged.",
         "operationId": "Members_UpdateOwn",
         "requestBody": {
           "content": {
@@ -1739,6 +1740,7 @@
           "Members"
         ],
         "summary": "Replaces all answers of one\u0027s own profile.",
+        "description": "Errors: ProfileChanged.",
         "operationId": "Members_SetAnswers",
         "requestBody": {
           "content": {
@@ -3612,6 +3614,7 @@
               "ProfileIncomplete",
               "MemberSuspended",
               "MemberTooYoung",
+              "ProfileChanged",
               "PhotoLimitReached",
               "FileTooLarge",
               "NotAPicture",
@@ -3673,6 +3676,7 @@
               "ProfileIncomplete",
               "MemberSuspended",
               "MemberTooYoung",
+              "ProfileChanged",
               "PhotoLimitReached",
               "FileTooLarge",
               "NotAPicture",
@@ -4731,6 +4735,7 @@
       "OwnMemberDTO": {
         "required": [
           "id",
+          "revision",
           "knownAs",
           "birthDate",
           "age",
@@ -4753,6 +4758,11 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Send it back with a change of the profile or of the answers, so that the server knows which state the page shows.",
+            "format": "int64"
           },
           "knownAs": {
             "type": "string",
@@ -5796,10 +5806,16 @@
       },
       "SetAnswersDTO": {
         "required": [
+          "revision",
           "answers"
         ],
         "type": "object",
         "properties": {
+          "revision": {
+            "type": "integer",
+            "description": "The \u0060revision\u0060 of the profile that the page has. After a moderator cleared the texts, an older one answers \u0060ProfileChanged\u0060: the page would bring them back.",
+            "format": "int64"
+          },
           "answers": {
             "maxItems": 3,
             "type": "array",
@@ -5909,6 +5925,7 @@
       },
       "UpdateMemberDTO": {
         "required": [
+          "revision",
           "knownAs",
           "city",
           "country",
@@ -5917,6 +5934,11 @@
         ],
         "type": "object",
         "properties": {
+          "revision": {
+            "type": "integer",
+            "description": "The \u0060revision\u0060 of the profile that the page has. After a moderator cleared the texts, an older one answers \u0060ProfileChanged\u0060: the page would bring them back.",
+            "format": "int64"
+          },
           "knownAs": {
             "maxLength": 50,
             "minLength": 0,

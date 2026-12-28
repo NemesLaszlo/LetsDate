@@ -85,17 +85,17 @@ public sealed class EndpointTests
     [TestCase("GET", "/api/members?orderBy=Likes")]
     [TestCase("GET", "/api/members?count=51")]
     [TestCase("GET", "/api/members?offset=-1")]
-    [TestCase("PUT", "/api/members/me", """{"knownAs":" ","city":"Budapest","country":"HU","aboutMe":"","facts":{}}""")]
-    [TestCase("PUT", "/api/members/me", """{"knownAs":"Ada\nAda","city":"Budapest","country":"HU","aboutMe":"","facts":{}}""")]
-    [TestCase("PUT", "/api/members/me", """{"knownAs":"Ada","city":"","country":"HU","aboutMe":"","facts":{}}""")]
-    [TestCase("PUT", "/api/members/me", """{"knownAs":"Ada","city":"Budapest","country":"Any","aboutMe":"","facts":{}}""")]
-    [TestCase("PUT", "/api/members/me", """{"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":null}""")]
-    [TestCase("PUT", "/api/members/me", """{"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":{"heightCm":119}}""")]
-    [TestCase("PUT", "/api/members/me", """{"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":{"languages":["hu","en","de","fr","it","es"]}}""")]
-    [TestCase("PUT", "/api/members/me", """{"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":{"languages":["xx"]}}""")]
-    [TestCase("PUT", "/api/members/me", """{"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"{long}","facts":{}}""")]
-    [TestCase("PUT", "/api/members/me/answers", $$"""{"answers":[{"questionId":"{{AnyId}}","answer":""}]}""")]
-    [TestCase("PUT", "/api/members/me/answers", """{"answers":null}""")]
+    [TestCase("PUT", "/api/members/me", """{"revision":0,"knownAs":" ","city":"Budapest","country":"HU","aboutMe":"","facts":{}}""")]
+    [TestCase("PUT", "/api/members/me", """{"revision":0,"knownAs":"Ada\nAda","city":"Budapest","country":"HU","aboutMe":"","facts":{}}""")]
+    [TestCase("PUT", "/api/members/me", """{"revision":0,"knownAs":"Ada","city":"","country":"HU","aboutMe":"","facts":{}}""")]
+    [TestCase("PUT", "/api/members/me", """{"revision":0,"knownAs":"Ada","city":"Budapest","country":"Any","aboutMe":"","facts":{}}""")]
+    [TestCase("PUT", "/api/members/me", """{"revision":0,"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":null}""")]
+    [TestCase("PUT", "/api/members/me", """{"revision":0,"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":{"heightCm":119}}""")]
+    [TestCase("PUT", "/api/members/me", """{"revision":0,"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":{"languages":["hu","en","de","fr","it","es"]}}""")]
+    [TestCase("PUT", "/api/members/me", """{"revision":0,"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":{"languages":["xx"]}}""")]
+    [TestCase("PUT", "/api/members/me", """{"revision":0,"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"{long}","facts":{}}""")]
+    [TestCase("PUT", "/api/members/me/answers", $$"""{"revision":0,"answers":[{"questionId":"{{AnyId}}","answer":""}]}""")]
+    [TestCase("PUT", "/api/members/me/answers", """{"revision":0,"answers":null}""")]
     [TestCase("PUT", "/api/members/me/interests", $$"""{"interestIds":["{{AnyId}}","{{AnyId}}","{{AnyId}}","{{AnyId}}","{{AnyId}}","{{AnyId}}"]}""")]
     [TestCase("POST", "/api/admin/questions", """{"text":"","enabled":true}""")]
     [TestCase("POST", "/api/admin/questions", """{"text":"What makes you laugh?"}""")]
@@ -175,7 +175,7 @@ public sealed class EndpointTests
     {
         null => null,
         EndpointTable.Picture => new MultipartFormDataContent { { fileOf(body), "file", "me.png" }, { new StringContent(AnyId), "clientMessageId" } },
-        _ => new StringContent(body, Encoding.UTF8, "application/json")
+        _ => new StringContent(body.Replace(EndpointTable.NewName, $"{Guid.NewGuid():N}"), Encoding.UTF8, "application/json")
     };
 
     private static ByteArrayContent fileOf(string content)

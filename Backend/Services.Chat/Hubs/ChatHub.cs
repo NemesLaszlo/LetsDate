@@ -20,7 +20,7 @@ namespace LetsDate.Services.Chat.Hubs;
 /// browser then knows as little as after a lost connection, and sends again.
 /// </remarks>
 [Authorize(nameof(Permission.Public))]
-public class ChatHub(ICurrentMember members) : Hub<IChatClient>
+public class ChatHub(ICurrentMember members, IMemberActivity activity) : Hub<IChatClient>
 {
     public const string Path = "/hubs/chat";
 
@@ -85,13 +85,15 @@ public class ChatHub(ICurrentMember members) : Hub<IChatClient>
     {
         if (input == null || !Validator.TryValidateObject(input, new ValidationContext(input), null, validateAllProperties: true))
             throw Errors.InvalidInput("The input is not valid.");
-        switch (await members.GetStatusAsync(Context.User!.GetAccountId(), Context.ConnectionAborted))
+        var accountId = Context.User!.GetAccountId();
+        switch (await members.GetStatusAsync(accountId, Context.ConnectionAborted))
         {
             case MemberStatus.NoProfile:
                 throw Errors.ProfileIncomplete();
             case MemberStatus.Suspended:
                 throw Errors.MemberSuspended();
         }
+        await activity.NoteAsync(accountId, Context.ConnectionAborted);
     }
 
     private static int? secondsOf(AppException refusal) => (refusal as LimitReachedException)?.RetryAfterSeconds;

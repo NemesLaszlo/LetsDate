@@ -9,5 +9,8 @@ internal static class MemberRegistration
         services.AddScoped<ICurrentMember, CurrentMember>()
             .AddScoped<IMemberVisibility, MemberVisibility>()
             .AddScoped<IMemberReader, MemberReader>()
+            .AddScoped<IMemberActivity, MemberActivity>()
+            .AddScoped<MemberFilter>()
+            .AddScoped<IMemberService, MemberService>()
             .AddScoped<IMemberModerationService, MemberModerationService>();
 }

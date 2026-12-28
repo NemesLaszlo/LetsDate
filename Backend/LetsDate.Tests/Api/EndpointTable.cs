@@ -11,6 +11,13 @@ public static class EndpointTable
     /// <summary>Stands for a form with a file.</summary>
     public const string Picture = "a picture";
 
+    /// <summary>Stands for a name that nothing has yet.</summary>
+    public const string NewName = "{new}";
+
+    // A new installation has both.
+    private const string ShippedQuestionId = "01980000-0000-7000-8000-000100000001";
+    private const string ShippedInterestId = "01980000-0000-7000-8000-000200000001";
+
     private const string Member = $$"""{"memberId":"{{AnyId}}"}""";
     private const string SendErrors = "NotFound, ConversationClosed, ChatNotAllowed, RateLimited, DailyLimitReached";
 
@@ -21,19 +28,19 @@ public static class EndpointTable
         new("GET", "/api/members", Public, Active, "200 PaginationDTOOfMemberCardDTO"),
         new("GET", "/api/members/{id}", Public, Active, "200 MemberDTO", "NotFound"),
         new("GET", "/api/members/me", Public, AlsoSuspended, "200 OwnMemberDTO"),
-        new("PUT", "/api/members/me", Public, Active, "200 OwnMemberDTO", Body: """
-            {"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":{"heightCm":170,"work":null,"lookingFor":"LongTerm","languages":["hu","en"]}}
+        new("PUT", "/api/members/me", Public, Active, "200 OwnMemberDTO", "ProfileChanged", """
+            {"revision":0,"knownAs":"Ada","city":"Budapest","country":"HU","aboutMe":"","facts":{"heightCm":170,"work":null,"lookingFor":"LongTerm","languages":["hu","en"]}}
             """),
-        new("PUT", "/api/members/me/answers", Public, Active, "200 OwnMemberDTO",
-            Body: $$"""{"answers":[{"questionId":"{{AnyId}}","answer":"The night train."}]}"""),
-        new("PUT", "/api/members/me/interests", Public, Active, "200 OwnMemberDTO", Body: $$"""{"interestIds":["{{AnyId}}"]}"""),
+        new("PUT", "/api/members/me/answers", Public, Active, "200 OwnMemberDTO", "ProfileChanged",
+            $$"""{"revision":0,"answers":[{"questionId":"{{ShippedQuestionId}}","answer":"The night train."}]}"""),
+        new("PUT", "/api/members/me/interests", Public, Active, "200 OwnMemberDTO", Body: $$"""{"interestIds":["{{ShippedInterestId}}"]}"""),
         new("GET", "/api/members/me/export", Public, None, "200 application/zip"),
         new("GET", "/api/profile-catalog", Public, None, "200 ProfileCatalogDTO"),
         new("GET", "/api/admin/questions", ProfileCatalogAdmin, None, "200 AdminQuestionDTO[]"),
         new("POST", "/api/admin/questions", ProfileCatalogAdmin, None, "201 AdminQuestionDTO", Body: """{"text":"What makes you laugh?","enabled":true}"""),
         new("PUT", "/api/admin/questions/{id}", ProfileCatalogAdmin, None, "200 AdminQuestionDTO", "NotFound", """{"text":"What makes you laugh?","enabled":false}"""),
         new("GET", "/api/admin/interests", ProfileCatalogAdmin, None, "200 AdminInterestDTO[]"),
-        new("POST", "/api/admin/interests", ProfileCatalogAdmin, None, "201 AdminInterestDTO", Body: """{"name":"Chess","enabled":true}"""),
+        new("POST", "/api/admin/interests", ProfileCatalogAdmin, None, "201 AdminInterestDTO", Body: $$"""{"name":"{{NewName}}","enabled":true}"""),
         new("PUT", "/api/admin/interests/{id}", ProfileCatalogAdmin, None, "200 AdminInterestDTO", "NotFound", """{"name":"Chess","enabled":false}"""),
 
         new("GET", "/api/discover", Public, Active, "200 MemberDTO[]"),

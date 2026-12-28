@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using CommonLibraries;
+using LetsDate.Common.Models;
 using LetsDate.Common.Settings;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -27,7 +28,7 @@ public class Interest : DbModel<Interest>
     /// The engines do not agree on this: MySQL and SQL Server take "Chess" for "chess", and MySQL also "Pate" for "Pâté".
     /// </summary>
     public static string KeyOf(string name) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().Normalize().ToLowerInvariant())));
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Texts.ForSearch(name))));
 
     protected override void OnModelCreating(EntityTypeBuilder<Interest> builder)
     {

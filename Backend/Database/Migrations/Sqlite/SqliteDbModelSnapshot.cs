@@ -315,6 +315,11 @@ namespace LetsDate.Database.Migrations.Sqlite
                     b.Property<long>("Revision")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("SearchName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Smoking")
                         .HasMaxLength(30)
                         .HasColumnType("TEXT");
@@ -327,6 +332,9 @@ namespace LetsDate.Database.Migrations.Sqlite
                     b.Property<string>("SuspendedReason")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("TextsClearedRevision")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Work")
                         .HasMaxLength(60)

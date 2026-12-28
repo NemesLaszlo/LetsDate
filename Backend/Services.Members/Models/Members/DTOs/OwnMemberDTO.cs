@@ -8,6 +8,9 @@ public class OwnMemberDTO
 {
     public required Guid Id { get; init; }
 
+    /// <summary>Send it back with a change of the profile or of the answers, so that the server knows which state the page shows.</summary>
+    public required long Revision { get; init; }
+
     /// <summary>The name that others see. <c>Member</c> after a moderator cleared the texts.</summary>
     public required string KnownAs { get; init; }
 

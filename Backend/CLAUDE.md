@@ -61,6 +61,7 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
 6. New settings: a comment above each value in `LetsDate/appsettings.json`, and a check that `LetsDate/SettingsCheck.cs` calls.
    `ReadSection` finds wrong forms, `CheckJob` also a wrong schedule. How a comment looks is under [Settings](#settings).
 7. Tests in `LetsDate.Tests/`. `TestEngines` runs a class on all four engines, `TestLogin` signs in, and `TestMembers` adds people to an application.
+   `TwoServers` has two of them on one database, for what happens at the same moment.
    Each endpoint gets a line in `Api/EndpointTable.cs`, and a public one also in [Public endpoints](#public-endpoints).
 
 ## Patterns
@@ -75,28 +76,41 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
   so a rule that needs more than that stops the command.
 - **Rows as locks:** whoever changes photos, answers or interests first raises `Member.Revision`, and whoever changes something in a conversation, or
   blocks, first raises `Conversation.Revision`. That holds the row until the end of the transaction. Only then look at limits and rules.
+  For members, `MemberRow` does it: `TakeOwnAsync` as the first statement also refuses somebody who was suspended a moment ago.
+- **Texts that a moderator cleared** stay cleared. Whoever changes texts sends the `revision` of the page along, and `TakeOwnForTextsAsync` answers
+  `ProfileChanged` when the page is older than the last clearing.
 - **Lists of members** can pass thousands of rows, so the indexes of `Member` for the two orders also have the columns of the filters. A new filter needs its
   column there. Two more things keep SQL Server from a plan that takes seconds: the offset is a constant and no parameter, and Discover sorts by
   an expression. `MemberListSpeedTests` has both and says why.
 - **DTOs** are named `<Entity>DTO` when they go out, `<Action><Entity>DTO` when they come in, and `Query<Entity>DTO` for a filter. Entities never leave a controller.
-- **Text of people** is plain text with `[StringLength]` and `[PlainText]`, which refuses characters that nobody can see. `Trim()` it when it is stored.
+- **Text of people** is plain text with `[StringLength]` and `[PlainText]`, which refuses control characters. Store it with `Texts.OneLine`, or with
+  `Texts.Lines` when it can have several.
+- **Search and order by a name:** a column of its own with `Texts.ForSearch`, and `UseCollation(ExactCollation)` in `AppDb`. Upper case does not count and
+  accents do, and every engine finds the same rows in the same order. In a query on the name itself, each engine decides that differently.
 - **Who takes part:** `ActiveMemberFilter` lets only active members into an endpoint that needs a login. `[AllowSuspended]` also lets in members whom a
   moderator suspended, and `[AllowIncompleteProfile]` everybody with an account. The second one stands on everything for moderators and administrators, because
-  the first administrator has no profile. The hub asks `ICurrentMember` at every call.
+  the first administrator has no profile. The hub asks `ICurrentMember` at every call. Both then call `IMemberActivity.NoteAsync`, which writes the last
+  activity every five minutes at most. Only for the person who is signed in: nobody is active because somebody else opens their profile.
 - **Who sees whom:** start at `IMemberVisibility.VisibleToAsync(viewerId)` in every query that shows a member or something of one. Who is missing there
   answers 404 `NotFound`, the same as somebody who does not exist: nobody may find out that they were blocked.
+- **Whom somebody searches for** is made of a `MemberFilterDTO` by `MemberFilter`, for the list and for Discover.
+- **What moderators do with a member** goes through `IMemberModerationService`, which joins the transaction of the caller. It checks inside the transaction that the
+  member is not the moderator, and that only an administrator touches an account with a permission.
 - **What somebody sees of a member** is made by `IMemberReader` and nowhere else: cards, profiles, one's own profile and the one for moderators. The user
   name goes only to moderators.
 - **Accounts:** `User.GetAccountId()` is the signed-in person, in controllers and in the hub (`Context.User`), and the id of the profile. `IAccountQuery` has the user
   names. The features know nothing else about accounts. There is no login yet, so `Database/Services/AccountQuery.cs` has no accounts and nobody is visible.
+- **The first profile** is made by `IMemberService.CreateAsync` with a `CreateMemberDTO`, for the registration. It checks the age and changes nothing for an account that
+  has a profile.
 - **Accounts that are being deleted:** somebody can delete the account while a request of it is on its way. Save its rows inside
-  `IAccountQuery.SaveForAsync`, so the answer is 401 and not 500.
+  `IAccountQuery.SaveForAsync`, so the answer is 401 and not 500. Whoever has taken the row of the member does not need it: the row cannot go away meanwhile.
 - **Transactions:** `ITransactionService.RunAsync`. A service that is called inside the work of another one joins its transaction. Messages to browsers and the
   deletion of files go into `AfterCommit`, because nobody can take them back.
 - **Limits:** what an administrator may change is in `<Name>Settings` with a `[Range]`, and is read through `IOptionsMonitor` each time. Everything else is a
   constant in `<Name>Limits`. Lengths of columns and of input use the same constant.
 - **Own data:** a feature that stores something of a member adds it to the download in its `OwnDataPart`.
 - **Errors:** `throw Errors.NotFound("There is no such member.")`. Every error has the same body, also a 404 for an unknown address below `/api`.
+  What only the database can tell about a field is `Errors.InvalidField(nameof(input.Name), "…")`, which looks like every other wrong field.
   A new code goes to its group in `ErrorCode` and gets a method in `Errors`, with a fixed text: what a person typed goes into the details. A limit throws
   `LimitReachedException`, which adds the header `Retry-After`.
 - **Unique rows:** insert, and look for the other row when `SaveChangesAsync` throws `DbUpdateException`. Each engine reports it differently.

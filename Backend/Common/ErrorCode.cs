@@ -18,6 +18,10 @@ public enum ErrorCode
     ProfileIncomplete,
     MemberSuspended,
     MemberTooYoung,
+
+    /// <summary>Load the profile again before you save it.</summary>
+    ProfileChanged,
+
     PhotoLimitReached,
     FileTooLarge,
     NotAPicture,

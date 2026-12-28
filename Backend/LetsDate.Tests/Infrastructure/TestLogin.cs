@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
-using LetsDate.Authorization;
 using LetsDate.Common.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,7 +37,7 @@ public class TestLogin(IOptionsMonitor<AuthenticationSchemeOptions> options, ILo
         var user = new ClaimsPrincipal(new ClaimsIdentity(
         [
             new Claim(ClaimTypes.NameIdentifier, words[0]), new Claim(ClaimTypes.Name, "Ada Example"),
-            .. words[1..].Select(permission => new Claim(PermissionPolicies.ClaimType, permission))
+            .. words[1..].Select(permission => new Claim(AccountClaims.Permission, permission))
         ], Scheme.Name));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(user, Scheme.Name)));
     }

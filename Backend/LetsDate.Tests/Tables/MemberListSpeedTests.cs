@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Services.Members.Models.Blocks;
 using LetsDate.Services.Members.Models.Discover;
 using LetsDate.Services.Members.Models.Likes;
 using LetsDate.Services.Members.Models.Members;
+using LetsDate.Services.Members.Models.Members.DTOs;
 using LetsDate.Services.Members.Models.Profile;
 using LetsDate.Services.Members.Services.Members;
 using LetsDate.Tests.Infrastructure;
@@ -77,31 +79,26 @@ public sealed class MemberListSpeedTests(DbType type)
     public async Task Every_page_of_the_list_is_fast()
     {
         await using var db = _database.Open();
-        foreach (var (where, country) in new (string, Country?)[] { ("large country", LargeCountry), ("small country", SmallCountry), ("any country", null) })
-        {
-            var members = await visibleMembersAsync(db, _caller);
-            if (country != null)
-                members = members.Where(m => m.Country == country);
-            var one = _interests[..1];
-            var five = _interests[..5];
-            var filters = new (string Name, IQueryable<Member> Members)[]
+        var visibility = new MemberVisibility(new CurrentMember(db), new TestAccounts(db), db);
+        var settings = new TestSettings<ProfileSettings>(new());
+        var filter = new MemberFilter(db, settings, new TestClock(now));
+        var reader = new MemberReader(db, visibility, new TestAccounts(db), settings, new TestClock(now));
+        foreach (var (where, country) in new[] { ("large country", $"{LargeCountry}"), ("small country", $"{SmallCountry}"), ("any country", MemberFilterDTO.AnyCountry) })
+            foreach (var (what, lookingFor, interests) in new (string, LookingFor?, Guid[])[]
             {
-                ("no filter", members), ("looking for", members.Where(m => m.LookingFor == LookingFor.LongTerm)),
-                ("one interest", members.Where(m => db.MemberInterests.Any(i => i.MemberId == m.Id && one.Contains(i.InterestId)))),
-                ("five interests", members.Where(m => db.MemberInterests.Any(i => i.MemberId == m.Id && five.Contains(i.InterestId))))
-            };
-            foreach (var (filter, found) in filters)
+                ("no filter", null, []), ("looking for", LookingFor.LongTerm, []), ("one interest", null, _interests[..1]), ("five interests", null, _interests[..5])
+            })
             {
-                await measureAsync($"list, {where}, {filter}, number of all", found.GroupBy(_ => 1).Select(all => all.Count()));
+                // The widest range of ages. The caller is a man, so without a gender he looks for women.
+                var fits = await filter.CreateAsync(_caller,
+                    new QueryMemberDTO { Country = country, MinAge = 18, MaxAge = 99, LookingFor = lookingFor, Interests = interests }, CancellationToken.None);
+                var found = fits(await visibility.VisibleToAsync(_caller, CancellationToken.None));
+                await measureAsync($"list, {where}, {what}, number of all", () => found.CountAsync(), found.GroupBy(_ => 1).Select(all => all.Count()));
                 foreach (var offset in new[] { 0, 5000 })
-                {
-                    await measureAsync($"list, {where}, {filter}, last active, from {offset}",
-                        cards(db, page(found.OrderByDescending(m => m.LastActiveAt).ThenByDescending(m => m.Id), offset)));
-                    await measureAsync($"list, {where}, {filter}, created, from {offset}",
-                        cards(db, page(found.OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id), offset)));
-                }
+                    foreach (var order in Enum.GetValues<MemberOrder>())
+                        await measureAsync($"list, {where}, {what}, {order}, from {offset}",
+                            reader.SelectCards(MemberService.InOrder(found, order), _caller, offset, 12));
             }
-        }
         assertAllWereFast();
     }
 
@@ -138,28 +135,20 @@ public sealed class MemberListSpeedTests(DbType type)
             .Where(m => m.Gender == Gender.Female && m.BirthDate <= youngest && m.BirthDate > oldest);
     }
 
-    private static IQueryable<Member> page(IOrderedQueryable<Member> members, int offset) => MemberReader.Skip(members, offset).Take(12);
+    private Task<int> measureAsync<T>(string name, IQueryable<T> query) =>
+        measureAsync(name, async () => (await query.ToArrayAsync()).Length, query);
 
-    private IQueryable<object> cards(AppDb db, IQueryable<Member> members) => members.Select(m => new
+    /// <param name="name">For the file.</param>
+    /// <param name="run">Runs the query, and gives the number of rows or of members.</param>
+    /// <param name="query">For the plan.</param>
+    private async Task<int> measureAsync(string name, Func<Task<int>> run, IQueryable query)
     {
-        m.Id,
-        m.KnownAs,
-        m.BirthDate,
-        m.City,
-        m.Country,
-        m.MainPhotoId,
-        m.LastActiveAt,
-        LikedByMe = db.MemberLikes.Any(l => l.SourceId == _caller && l.TargetId == m.Id)
-    });
-
-    private async Task<int> measureAsync<T>(string name, IQueryable<T> query)
-    {
-        var rows = (await query.ToArrayAsync()).Length; // the first one also reads from the disk and makes the plan
+        var rows = await run(); // the first one also reads from the disk and makes the plan
         var times = new List<TimeSpan>();
         for (var i = 0; i < 10; i++)
         {
             var start = Stopwatch.GetTimestamp();
-            await query.ToArrayAsync();
+            await run();
             times.Add(Stopwatch.GetElapsedTime(start));
         }
         times.Sort();

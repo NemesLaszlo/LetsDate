@@ -1,4 +1,5 @@
 using CommonLibraries;
+using LetsDate.Common.Models;
 using LetsDate.Common.Settings;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,11 +15,24 @@ namespace LetsDate.Services.Members.Models.Members;
 /// </remarks>
 public class Member : DbModel<Member>
 {
+    /// <summary>The display name after a moderator cleared the texts.</summary>
+    public const string ClearedName = "Member";
+
     /// <summary>The id of the account.</summary>
     public required Guid Id { get; init; }
 
     /// <summary>The name that others see. Not the user name, which is half of the login.</summary>
-    public required string KnownAs { get; set; }
+    public required string KnownAs
+    {
+        get;
+        set => (field, SearchName) = (value, Texts.ForSearch(value));
+    }
+
+    /// <summary>
+    /// The display name as <see cref="Texts.ForSearch"/> makes it. Moderators search in it and see the members in this order.
+    /// <c>ExecuteUpdateAsync</c> goes past the property above, so it has to set both.
+    /// </summary>
+    public string SearchName { get; private set; } = "";
 
     /// <summary>Never changes after the registration, because the check of the age would be worth nothing.</summary>
     public required DateOnly BirthDate { get; init; }
@@ -67,6 +81,12 @@ public class Member : DbModel<Member>
     /// <summary>Has no meaning of its own. Raising it takes the row, see the remarks of the class.</summary>
     public long Revision { get; set; }
 
+    /// <summary>
+    /// The <see cref="Revision"/> at which a moderator last cleared the texts, or 0. A page with an older one still shows the old texts and may
+    /// not save them.
+    /// </summary>
+    public long TextsClearedRevision { get; set; }
+
     public required DateTime CreatedAt { get; init; }
 
     /// <summary>When the member last used the application. Written every few minutes only.</summary>
@@ -76,6 +96,7 @@ public class Member : DbModel<Member>
     {
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Property(m => m.KnownAs).HasMaxLength(MemberLimits.NameLength);
+        builder.Property(m => m.SearchName).HasMaxLength(MemberLimits.SearchNameLength);
         builder.Property(m => m.City).HasMaxLength(MemberLimits.CityLength);
         builder.Property(m => m.Country).HasMaxLength(2);
         builder.Property(m => m.AboutMe).HasMaxLength(MemberLimits.AboutMeLength);

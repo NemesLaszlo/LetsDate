@@ -320,6 +320,12 @@ namespace LetsDate.Database.Migrations.MySql
                     b.Property<long>("Revision")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("SearchName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)")
+                        .UseCollation("utf8mb4_bin");
+
                     b.Property<string>("Smoking")
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
@@ -332,6 +338,9 @@ namespace LetsDate.Database.Migrations.MySql
                     b.Property<string>("SuspendedReason")
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
+
+                    b.Property<long>("TextsClearedRevision")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Work")
                         .HasMaxLength(60)

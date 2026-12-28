@@ -320,6 +320,12 @@ namespace LetsDate.Database.Migrations.Postgres
                     b.Property<long>("Revision")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("SearchName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .UseCollation("C");
+
                     b.Property<string>("Smoking")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
@@ -332,6 +338,9 @@ namespace LetsDate.Database.Migrations.Postgres
                     b.Property<string>("SuspendedReason")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<long>("TextsClearedRevision")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Work")
                         .HasMaxLength(60)

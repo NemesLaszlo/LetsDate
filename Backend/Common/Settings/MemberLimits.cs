@@ -9,7 +9,13 @@ public static class MemberLimits
     /// <summary>The oldest age that a search takes.</summary>
     public const int MaxAge = 120;
 
+    /// <summary>An earlier date of birth is a typing error.</summary>
+    public static readonly DateOnly EarliestBirthDate = new(1900, 1, 1);
+
     public const int NameLength = 50;
+
+    /// <summary>The column for the search. One character can become up to three when a text is brought into its usual form.</summary>
+    public const int SearchNameLength = 3 * NameLength;
 
     public const int CityLength = 100;
 
@@ -35,4 +41,7 @@ public static class MemberLimits
     public const int DefaultDiscoverCount = 5;
 
     public const int MaxDiscoverCount = 10;
+
+    /// <summary>How exactly the application knows when a member was here last. A write for every request would be a lot for a green dot.</summary>
+    public static readonly TimeSpan ActivityInterval = TimeSpan.FromMinutes(5);
 }

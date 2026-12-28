@@ -9,6 +9,7 @@ using LetsDate.Services.Members.Models.Photos;
 using LetsDate.Services.Members.Models.Photos.DTOs;
 using LetsDate.Services.Members.Models.Profile;
 using LetsDate.Services.Members.Models.Profile.DTOs;
+using LetsDate.Services.Members.Services.Profile;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -20,22 +21,16 @@ internal sealed class MemberReader(IMembersDbContext db, IMemberVisibility visib
     /// <summary>What belongs to some members in other tables, each in the order in which pages show it.</summary>
     private sealed record Details(ILookup<Guid, MemberAnswer> Answers, ILookup<Guid, InterestDTO> Interests, ILookup<Guid, Photo> Photos);
 
+    /// <summary>What a card needs of a member.</summary>
+    internal sealed record CardRow(Guid Id, string KnownAs, DateOnly BirthDate, string City, Country Country, Guid? MainPhotoId, DateTime LastActiveAt,
+        bool LikedByMe);
+
     public async Task<PaginationDTO<MemberCardDTO>> ListCardsAsync(Guid viewerId, Func<IQueryable<Member>, IQueryable<Member>> choose,
         IPaginationInput page, CancellationToken cancelToken)
     {
         var found = choose(await visibility.VisibleToAsync(viewerId, cancelToken));
         var (offset, count) = (page.Offset ?? 0, page.Count ?? PageLimits.DefaultCount);
-        var rows = await Skip(found, offset).Take(count).Select(m => new
-        {
-            m.Id,
-            m.KnownAs,
-            m.BirthDate,
-            m.City,
-            m.Country,
-            m.MainPhotoId,
-            m.LastActiveAt,
-            LikedByMe = db.MemberLikes.Any(l => l.SourceId == viewerId && l.TargetId == m.Id)
-        }).ToArrayAsync(cancelToken);
+        var rows = await SelectCards(found, viewerId, offset, count).ToArrayAsync(cancelToken);
         return new()
         {
             Offset = offset,
@@ -104,6 +99,7 @@ internal sealed class MemberReader(IMembersDbContext db, IMemberVisibility visib
         return new()
         {
             Id = member.Id,
+            Revision = member.Revision,
             KnownAs = member.KnownAs,
             BirthDate = member.BirthDate,
             Age = ageOf(member.BirthDate),
@@ -154,11 +150,16 @@ internal sealed class MemberReader(IMembersDbContext db, IMemberVisibility visib
         };
     }
 
+    /// <summary>The query for one page. The test that measures it uses it too.</summary>
+    internal IQueryable<CardRow> SelectCards(IQueryable<Member> found, Guid viewerId, int offset, int count) =>
+        skip(found, offset).Take(count).Select(m => new CardRow(m.Id, m.KnownAs, m.BirthDate, m.City, m.Country, m.MainPhotoId, m.LastActiveAt,
+            db.MemberLikes.Any(l => l.SourceId == viewerId && l.TargetId == m.Id)));
+
     /// <summary>
     /// Leaves out the first members. The Skip of Entity Framework would make a parameter of the number, and SQL Server would use the plan of the
     /// first page for all others. As a constant, each number gets a plan of its own.
     /// </summary>
-    internal static IQueryable<Member> Skip(IQueryable<Member> members, int offset)
+    private static IQueryable<Member> skip(IQueryable<Member> members, int offset)
     {
         Expression<Func<int>> constant = () => EF.Constant(offset);
         return members.Provider.CreateQuery<Member>(Expression.Call(typeof(Queryable), nameof(Queryable.Skip), [typeof(Member)], members.Expression,
@@ -173,7 +174,7 @@ internal sealed class MemberReader(IMembersDbContext db, IMemberVisibility visib
         var photos = await db.Photos.AsNoTracking().Where(p => memberIds.Contains(p.MemberId)).OrderBy(p => p.Position).ThenBy(p => p.Id)
             .ToArrayAsync(cancelToken);
         return new(answers.ToLookup(a => a.MemberId),
-            interests.OrderBy(i => i.Name, StringComparer.InvariantCultureIgnoreCase).ToLookup(i => i.MemberId, i => new InterestDTO { Id = i.Id, Name = i.Name }),
+            interests.InAlphabet(i => i.Name).ToLookup(i => i.MemberId, i => new InterestDTO { Id = i.Id, Name = i.Name }),
             photos.ToLookup(p => p.MemberId));
     }
 

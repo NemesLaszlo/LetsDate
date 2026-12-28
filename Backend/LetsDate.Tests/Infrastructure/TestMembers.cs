@@ -1,3 +1,4 @@
+using LetsDate.Common.Models;
 using LetsDate.Database;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Tests.Tables;
@@ -26,7 +27,8 @@ internal static class TestMembers
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
         var id = Guid.CreateVersion7();
-        await TestAccounts.AddAsync(db, new() { Id = id, UserName = name, Disabled = disabled, HasPermissions = false });
+        await TestAccounts.AddAsync(db,
+            new() { Id = id, UserName = name, SearchName = Texts.ForSearch(name), Disabled = disabled, HasPermissions = false });
         if (state is { } own)
         {
             var member = TestRows.Member(id);
