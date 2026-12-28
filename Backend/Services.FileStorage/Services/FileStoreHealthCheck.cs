@@ -1,13 +1,12 @@
-using CommonLibraries;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace LetsDate.Services.App.Health;
+namespace LetsDate.Services.FileStorage.Services;
 
-internal sealed class CacheHealthCheck(ICache cache) : IHealthCheck
+internal sealed class FileStoreHealthCheck(IFileStore files) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
-        await cache.GetArrayAsync<string>("health-check", cancellationToken).WaitAsync(cancellationToken);
+        await files.CheckAsync(cancellationToken);
         return HealthCheckResult.Healthy();
     }
 }

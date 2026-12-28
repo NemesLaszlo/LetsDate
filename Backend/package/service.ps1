@@ -22,6 +22,10 @@ commands as often as you like, also to finish what was interrupted.
 
 After a change of DataFolder in the settings, run "install" again: it gives the service the right to write there.
 
+The service runs under an account that Windows makes for it. If it needs one of your domain, for example because the database knows it by that
+account, choose it in the window "Services" (LetsDate, Properties, Log On), and run "install" again: it gives that account its rights. An update
+keeps it.
+
 If Windows does not allow scripts: powershell -ExecutionPolicy Bypass -File service.ps1 install
 service.sh does the same for Linux.
 #>
@@ -135,6 +139,8 @@ function Install-LetsDate {
     }
     # A new service runs as LocalSystem, which may do everything. If you chose another account later, it stays.
     if ((Get-ServiceInfo).StartName -eq 'LocalSystem') { Invoke-Tool sc.exe @('config', $name, 'obj=', $account) }
+    # The account that gets the rights below. Windows shows one of this computer as ".\name", which icacls does not know.
+    $script:account = (Get-ServiceInfo).StartName -replace '^\.\\', "$env:COMPUTERNAME\"
 
     # 3. The program.
     New-Item -ItemType Directory -Force $program | Out-Null

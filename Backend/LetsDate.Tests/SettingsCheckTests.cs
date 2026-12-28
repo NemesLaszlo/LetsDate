@@ -1,8 +1,8 @@
 using CommonLibraries;
 using CommonLibraries.AspNetCore.SecurityHeaders;
 using LetsDate.Database;
-using LetsDate.Services.Email;
-using LetsDate.Services.FileStorage;
+using LetsDate.Services.Email.Settings;
+using LetsDate.Services.FileStorage.Settings;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;

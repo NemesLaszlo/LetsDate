@@ -17,7 +17,7 @@ namespace LetsDate.Database.Migrations.Sqlite
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
-            modelBuilder.Entity("LetsDate.Services.App.Jobs.JobRun", b =>
+            modelBuilder.Entity("LetsDate.Services.App.Models.Jobs.JobRun", b =>
                 {
                     b.Property<string>("Job")
                         .HasMaxLength(100)

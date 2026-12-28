@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 
-namespace LetsDate.Services.FileStorage;
+namespace LetsDate.Services.FileStorage.Services;
 
 public static class FileResults
 {

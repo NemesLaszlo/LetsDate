@@ -22,7 +22,7 @@ namespace LetsDate.Database.Migrations.Postgres
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("LetsDate.Services.App.Jobs.JobRun", b =>
+            modelBuilder.Entity("LetsDate.Services.App.Models.Jobs.JobRun", b =>
                 {
                     b.Property<string>("Job")
                         .HasMaxLength(100)

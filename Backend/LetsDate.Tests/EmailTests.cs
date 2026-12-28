@@ -1,4 +1,6 @@
-using LetsDate.Services.Email;
+using LetsDate.Services.Email.Models;
+using LetsDate.Services.Email.Services;
+using LetsDate.Services.Email.Settings;
 using LetsDate.Tests.Infrastructure;
 using MailKit.Net.Smtp;
 using Microsoft.Extensions.DependencyInjection;

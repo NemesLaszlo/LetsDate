@@ -25,7 +25,7 @@ namespace LetsDate.Database.Migrations.SqlServer
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("LetsDate.Services.App.Jobs.JobRun", b =>
+            modelBuilder.Entity("LetsDate.Services.App.Models.Jobs.JobRun", b =>
                 {
                     b.Property<string>("Job")
                         .HasMaxLength(100)

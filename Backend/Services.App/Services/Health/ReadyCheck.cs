@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace LetsDate.Services.App.Health;
+namespace LetsDate.Services.App.Services.Health;
 
 /// <summary>Registers what <c>/health/ready</c> asks.</summary>
 public static class ReadyCheck

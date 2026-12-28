@@ -1,5 +1,7 @@
 using LetsDate.Common;
-using LetsDate.Services.App.Health;
+using LetsDate.Services.App.Services.Health;
+using LetsDate.Services.FileStorage.Services;
+using LetsDate.Services.FileStorage.Settings;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

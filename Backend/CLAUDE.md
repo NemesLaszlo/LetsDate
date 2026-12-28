@@ -24,12 +24,27 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 | `Services.Email/` | `IEmailSender`: mail over SMTP |
 | `submodules/` | CommonLibraries and Cloud.File.Storage.Manager. Never edit them here. The empty files next to them keep our build settings out |
 
+## Folders of a project
+
+| Place | What |
+|---|---|
+| the project itself | `Startup.cs` and `I<Name>DbContext.cs`, nothing else |
+| `Controllers/` | controllers only |
+| `Models/` | what is stored, one entity in a file. A project with several areas has a folder for each: `Models/<Area>/` |
+| `Models/DTOs/`, `Models/<Area>/DTOs/` | what goes over the wire, one class in a file with the name of the class |
+| `Services/`, `Services/<Area>/` | the work: `I<Name>Service` next to `<Name>Service`, and what only they use |
+| `Settings/` | the settings classes |
+| `Jobs/`, `Filters/`, `Authorization/` | scheduled jobs, filters, permissions |
+
+The namespace is that of the folder. The solution shows the projects in the same order: Common, Services, Tests, submodules.
+
 ## A new feature
 
 1. Create the project: a folder `Services.<Name>/` with a copy of `Services.App/Services.App.csproj`, then
    `dotnet sln LetsDate.slnx add Services.<Name>`. The build settings and the namespace come from `Directory.Build.props`.
 2. Reference it twice, with `dotnet add <project> reference Services.<Name>`: from `Database`, which has its tables, and from `LetsDate`, which starts it.
-3. Write in it `Models/`, `DTOs/`, `Controllers/`, `I<Name>DbContext : IDbContext` with a `DbSet` for each table, and `Startup.cs` with
+3. Put things into the folders of [Folders of a project](#folders-of-a-project). Write `I<Name>DbContext : IDbContext` with a `DbSet` for each table,
+   and `Startup.cs` with
    `Add<Name><TDb>() where TDb : I<Name>DbContext`, which registers `AddScoped<I<Name>DbContext>(s => s.GetRequiredService<TDb>())`.
    The build tells MVC about the controllers.
 4. Add the interface and its tables to `Database/AppDb.cs`, and one line to `LetsDate/Program.cs`.

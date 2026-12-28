@@ -1,5 +1,6 @@
 using CommonLibraries;
-using LetsDate.Services.App.Jobs;
+using LetsDate.Services.App;
+using LetsDate.Services.App.Models.Jobs;
 using Microsoft.EntityFrameworkCore;
 
 namespace LetsDate.Database;

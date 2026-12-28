@@ -1,6 +1,6 @@
 using CommonLibraries.AspNetCore.HostedJobs;
 using LetsDate.Database;
-using LetsDate.Services.App.Jobs;
+using LetsDate.Services.App.Settings;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;

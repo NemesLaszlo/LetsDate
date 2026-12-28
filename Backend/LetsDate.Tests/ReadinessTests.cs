@@ -1,4 +1,4 @@
-using LetsDate.Services.App.Health;
+using LetsDate.Services.App.Services.Health;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;

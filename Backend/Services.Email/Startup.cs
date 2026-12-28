@@ -1,4 +1,6 @@
 using LetsDate.Common;
+using LetsDate.Services.Email.Services;
+using LetsDate.Services.Email.Settings;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MimeKit;

@@ -1,5 +1,6 @@
 using LetsDate.Database;
-using LetsDate.Services.App.Jobs;
+using LetsDate.Services.App;
+using LetsDate.Services.App.Services.Jobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 

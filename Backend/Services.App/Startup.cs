@@ -1,5 +1,5 @@
-using LetsDate.Services.App.Health;
-using LetsDate.Services.App.Jobs;
+using LetsDate.Services.App.Services.Health;
+using LetsDate.Services.App.Services.Jobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 

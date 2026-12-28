@@ -1,5 +1,5 @@
 using System.Reflection;
-using LetsDate.Services.App.DTOs;
+using LetsDate.Services.App.Models.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

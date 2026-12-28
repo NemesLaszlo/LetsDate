@@ -1,4 +1,4 @@
-namespace LetsDate.Services.Email;
+namespace LetsDate.Services.Email.Settings;
 
 /// <summary>How the way to the mail server is encrypted.</summary>
 public enum EmailEncryption

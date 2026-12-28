@@ -1,4 +1,6 @@
-namespace LetsDate.Services.FileStorage;
+using LetsDate.Services.FileStorage.Models;
+
+namespace LetsDate.Services.FileStorage.Services;
 
 /// <summary>
 /// Keeps files outside the database, in the store that the settings choose. It knows nothing about people: whoever calls it has
@@ -43,8 +45,3 @@ public interface IFileStore
     /// <summary>Asks the store something, and throws when it does not answer.</summary>
     Task CheckAsync(CancellationToken cancelToken);
 }
-
-/// <summary>A file that is open for reading.</summary>
-/// <param name="Content">The content. Not every store can move back in it.</param>
-/// <param name="Length">The size in bytes.</param>
-public sealed record StoredFile(Stream Content, long Length);

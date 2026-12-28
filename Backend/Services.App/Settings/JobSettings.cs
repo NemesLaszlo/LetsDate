@@ -2,7 +2,7 @@ using CommonLibraries.AspNetCore.HostedJobs;
 using LetsDate.Common;
 using Microsoft.Extensions.Configuration;
 
-namespace LetsDate.Services.App.Jobs;
+namespace LetsDate.Services.App.Settings;
 
 public static class JobSettings
 {

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace LetsDate.Services.App.Health;
+namespace LetsDate.Services.App.Services.Health;
 
 /// <summary>
 /// Runs the checks at most once in a few seconds. Everybody may ask for the state, so it must not be a way to keep the database and

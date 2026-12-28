@@ -1,4 +1,4 @@
-namespace LetsDate.Services.App.DTOs;
+namespace LetsDate.Services.App.Models.DTOs;
 
 public class AppInfoDTO
 {

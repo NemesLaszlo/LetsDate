@@ -1,9 +1,10 @@
 using CommonLibraries.AspNetCore.HostedJobs;
+using LetsDate.Services.App.Models.Jobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace LetsDate.Services.App.Jobs;
+namespace LetsDate.Services.App.Services.Jobs;
 
 internal sealed class JobRunService(IServiceScopeFactory scopes, TimeProvider time, ILogger<JobRunService> log) : IJobRunService
 {

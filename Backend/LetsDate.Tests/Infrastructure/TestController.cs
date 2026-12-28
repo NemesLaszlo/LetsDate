@@ -1,4 +1,4 @@
-using LetsDate.Services.FileStorage;
+using LetsDate.Services.FileStorage.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

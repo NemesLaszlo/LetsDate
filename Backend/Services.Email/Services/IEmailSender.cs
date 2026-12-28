@@ -1,4 +1,6 @@
-namespace LetsDate.Services.Email;
+using LetsDate.Services.Email.Models;
+
+namespace LetsDate.Services.Email.Services;
 
 /// <summary>Sends mail over SMTP.</summary>
 public interface IEmailSender
@@ -10,10 +12,3 @@ public interface IEmailSender
     /// <returns>False when no mail server is set. A server that does not take the mail causes an exception.</returns>
     Task<bool> SendAsync(EmailMessage message, CancellationToken cancelToken);
 }
-
-/// <summary>A mail to one person.</summary>
-/// <param name="To">The address, without a name.</param>
-/// <param name="Subject">One line.</param>
-/// <param name="Text">The mail for programs that show no HTML.</param>
-/// <param name="Html">The mail as HTML, if there is one. Whoever builds it encodes the texts in it.</param>
-public sealed record EmailMessage(string To, string Subject, string Text, string? Html = null);

@@ -144,6 +144,13 @@ try {
     Assert-That 'it shows the reason from the log' { $script:output.Contains('cannot start (addresses)') }
     $other.Stop()
 
+    Write-Host 'Another account'
+    # One that every Windows has, and that has no rights on the folders yet.
+    sc.exe config LetsDate obj= 'NT AUTHORITY\LocalService' | Out-Null
+    Assert-That 'installs again' { Invoke-Service install }
+    Assert-That 'the service keeps the account' { (Get-ServiceInfo).StartName -eq 'NT AUTHORITY\LocalService' }
+    Assert-That 'the server is ready' { Test-Answer $port }
+
     Write-Host 'The removal'
     # From the program folder, as somebody does who has not kept the other one.
     Assert-That 'removes the service' { Invoke-Service remove $program }

@@ -1,6 +1,6 @@
 using LetsDate.Common;
 using LetsDate.Database;
-using LetsDate.Services.App.Jobs;
+using LetsDate.Services.App.Models.Jobs;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;

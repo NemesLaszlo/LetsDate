@@ -2,8 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using LetsDate.Database;
-using LetsDate.Services.Email;
-using LetsDate.Services.FileStorage;
+using LetsDate.Services.Email.Services;
+using LetsDate.Services.FileStorage.Services;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
