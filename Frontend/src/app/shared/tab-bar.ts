@@ -36,6 +36,9 @@ export interface Tab {
       padding: 0;
       margin-right: 1.5rem;
     }
+    button:last-of-type {
+      margin-right: 0;
+    }
     mat-tab-nav-panel {
       display: block;
       padding-top: 1.25rem;

@@ -85,7 +85,7 @@ const longest = 500;
             <p class="muted">A moderator will read your report. The person does not learn of it.</p>
             <app-form-error [form]="form" />
             <app-select-field label="Reason" [choices]="reasons" [field]="form.reason" />
-            <app-text-field label="What happened? (optional)" [rows]="3" [field]="form.text" />
+            <app-text-field label="Details (optional)" [rows]="3" [field]="form.text" />
             @if (data.blockable) {
               <mat-checkbox [formField]="form.alsoBlock">Also block this person</mat-checkbox>
             }

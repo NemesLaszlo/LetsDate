@@ -1,19 +1,18 @@
 import { inject, Injectable } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { firstValueFrom } from 'rxjs';
 import { Confirmation, ConfirmDialog } from './confirm-dialog';
+import { Dialogs } from './dialogs';
 
 @Injectable({ providedIn: 'root' })
 export class ConfirmService {
-  private readonly dialog = inject(MatDialog);
+  private readonly dialogs = inject(Dialogs);
 
   /** True when the person confirmed; Escape and a click next to the dialog mean no. */
   async ask(confirmation: Confirmation): Promise<boolean> {
-    const dialog = this.dialog.open<ConfirmDialog, Confirmation, boolean>(ConfirmDialog, {
+    const answer = await this.dialogs.open<boolean, Confirmation>(ConfirmDialog, {
       data: confirmation,
       role: 'alertdialog',
       width: '26rem',
     });
-    return (await firstValueFrom(dialog.afterClosed())) ?? false;
+    return answer ?? false;
   }
 }

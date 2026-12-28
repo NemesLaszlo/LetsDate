@@ -9,8 +9,14 @@ const betweenFeatures =
 
 /** @returns {import('eslint').Linter.RulesRecord} */
 function noImport(regex, message) {
-  return { 'no-restricted-imports': ['error', { patterns: [{ regex, message }] }] };
+  return { 'no-restricted-imports': ['error', { patterns: [{ regex, message }, noMatDialog] }] };
 }
+
+const noMatDialog = {
+  regex: '^@angular/material/dialog$',
+  importNames: ['MatDialog'],
+  message: 'Open it with Dialogs from shared/dialog/, which never loses the result.',
+};
 
 export default defineConfig([
   globalIgnores(['dist', '.angular', 'test-results', 'playwright-report']),
@@ -50,6 +56,7 @@ export default defineConfig([
       'Nothing depends on a feature, except the routes in app.routes.ts.',
     ),
   },
+  { files: ['src/app/shared/dialog/dialogs.ts'], rules: { 'no-restricted-imports': 'off' } },
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],

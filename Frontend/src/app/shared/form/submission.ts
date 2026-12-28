@@ -23,8 +23,7 @@ export function submission<T extends object>(
         wrong.fieldTree().focusBoundControl();
         return undefined;
       }
-      // A new value, also an equal one, takes away the error of the last time.
-      (tree().value as WritableSignal<T>).update((value) => ({ ...value }));
+      forgetServerErrors(tree);
       try {
         await send(tree().value());
         return undefined;
@@ -38,6 +37,23 @@ export function submission<T extends object>(
       }
     },
   };
+}
+
+/**
+ * Takes away the errors of the last time. Angular keeps them until the value changes, so each value is another one for a
+ * moment, in which nothing is drawn. It notices that only when somebody reads the errors in between.
+ */
+function forgetServerErrors<T extends object>(tree: FieldTree<T>): void {
+  (tree().value as WritableSignal<T>).update((value) => ({ ...value }));
+  for (const { kind, fieldTree } of tree().errorSummary()) {
+    if (kind !== 'server') continue;
+    const field = fieldTree();
+    const value = field.value as WritableSignal<unknown>;
+    const now = value();
+    value.set(typeof now === 'string' ? `${now} ` : null);
+    field.errors();
+    value.set(now);
+  }
 }
 
 type Children = Record<string, FieldTree<unknown>>;

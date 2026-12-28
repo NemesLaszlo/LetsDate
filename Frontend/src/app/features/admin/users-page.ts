@@ -2,7 +2,6 @@ import { Component, computed, effect, inject, input, linkedSignal, untracked } f
 import { rxResource } from '@angular/core/rxjs-interop';
 import { debounce, form } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { UserAccount, UserQuery, UsersApi } from '../../api/users-api';
 import { numberIn } from '../../core/number-in';
@@ -15,6 +14,7 @@ import { Paginator } from '../../shared/paginator';
 import { LoadState } from '../../shared/states/load-state';
 import { StatePanel } from '../../shared/states/state-panel';
 import { Toasts } from '../../shared/toasts';
+import { Dialogs } from '../../shared/dialog/dialogs';
 import { PermissionsDialog } from './permissions-dialog';
 
 @Component({
@@ -26,7 +26,7 @@ import { PermissionsDialog } from './permissions-dialog';
 export class UsersPage {
   private readonly api = inject(UsersApi);
   private readonly router = inject(Router);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialogs = inject(Dialogs);
   private readonly toasts = inject(Toasts);
   protected readonly session = inject(Session);
 
@@ -70,20 +70,16 @@ export class UsersPage {
     return permissions.map(permissionName).join(', ');
   }
 
-  protected editPermissions(user: UserAccount): void {
-    this.dialog
-      .open<PermissionsDialog, UserAccount, boolean>(PermissionsDialog, {
-        data: user,
-        width: '48rem',
-        maxWidth: 'calc(100vw - 2rem)',
-        // Not the first checkbox, which cannot be changed.
-        autoFocus: 'dialog',
-      })
-      .afterClosed()
-      .subscribe((saved) => {
-        if (!saved) return;
-        this.users.reload();
-        this.toasts.done(`Permissions of ${user.displayName} saved`);
-      });
+  protected async editPermissions(user: UserAccount): Promise<void> {
+    const saved = await this.dialogs.open<boolean, UserAccount>(PermissionsDialog, {
+      data: user,
+      width: '48rem',
+      maxWidth: 'calc(100vw - 2rem)',
+      // Not the first checkbox, which cannot be changed.
+      autoFocus: 'dialog',
+    });
+    if (!saved) return;
+    this.users.reload();
+    this.toasts.done(`Permissions of ${user.displayName} saved`);
   }
 }

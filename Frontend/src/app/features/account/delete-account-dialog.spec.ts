@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { Dialogs } from '../../shared/dialog/dialogs';
 import { registerIcons } from '../../shared/icons';
 import { Session } from '../../core/session';
 import { DeleteAccountDialog } from './delete-account-dialog';
@@ -11,11 +11,8 @@ it('cannot be closed while the account is deleted', async () => {
     providers: [{ provide: Session, useValue: { deleteAccount } }],
   });
   TestBed.runInInjectionContext(registerIcons);
-  const dialog = TestBed.inject(MatDialog).open<DeleteAccountDialog, unknown, boolean>(
-    DeleteAccountDialog,
-  );
   const closed = vi.fn();
-  dialog.afterClosed().subscribe(closed);
+  void TestBed.inject(Dialogs).open<boolean>(DeleteAccountDialog, {}).then(closed);
   const settle = async () => {
     TestBed.tick();
     await new Promise((done) => setTimeout(done, 20));
@@ -26,16 +23,16 @@ it('cannot be closed while the account is deleted', async () => {
   const cancel = [...element.querySelectorAll('button')].find(
     (button) => button.textContent?.trim() === 'Cancel',
   )!;
-  expect(dialog.disableClose).toBe(false);
 
   const password = element.querySelector('input')!;
   password.value = 'secret';
   password.dispatchEvent(new Event('input'));
   await settle();
   element.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+  // At once, before Angular has rendered anything
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 27, bubbles: true }));
   await settle();
   expect(deleteAccount).toHaveBeenCalledExactlyOnceWith('secret');
-  expect(dialog.disableClose).toBe(true);
   expect(cancel.disabled).toBe(true);
   cancel.click();
   await settle();
