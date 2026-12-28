@@ -18,15 +18,14 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
-defaults:
-  run:
-    working-directory: Backend
-
 jobs:
   backend:
     name: Backend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Backend
     strategy:
       fail-fast: false
       matrix:
@@ -39,16 +38,34 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: Backend/global.json
+      # On GitHub, Directory.Build.props makes every warning in the projects of the application an error.
       - run: dotnet build LetsDate.slnx -c Release
       - run: dotnet test LetsDate.slnx -c Release --no-build
-      - name: Format
-        if: runner.os == 'Linux'
-        run: dotnet format LetsDate.slnx --verify-no-changes --exclude submodules/
+
+  format:
+    name: Backend format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: Backend/global.json
+      - run: dotnet format LetsDate.slnx --verify-no-changes --exclude submodules/
 
   published:
     name: Published application
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,9 +90,27 @@ jobs:
           test -z "$(find "$RUNNER_TEMP/app" -name '*.backup.*')"
 
   servers:
-    name: Databases, cache, file stores and mail
+    name: Live tests (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend
+    strategy:
+      fail-fast: false
+      # In groups, because all servers with all tests at once need a lot of memory.
+      matrix:
+        include:
+          - name: PostgreSQL and MySQL
+            servers: postgres mysql
+            tests: Name~Postgres|Name~MySql
+          - name: SQL Server
+            servers: sqlserver
+            tests: Name~SqlServer
+          # All the other tests, so none is left out. A new one that needs a server of another group fails here, and then gets its place.
+          - name: Redis, file stores and mail
+            servers: redis minio azurite smtp4dev
+            tests: Name!~Postgres&Name!~MySql&Name!~SqlServer
     env:
       LETSDATE_LIVE_TESTS: 1
     steps:
@@ -87,12 +122,177 @@ jobs:
         with:
           global-json-file: Backend/global.json
       - name: Start the servers
-        run: docker compose -f LetsDate.Tests/Live/compose.yaml up -d --wait --wait-timeout 180
+        run: docker compose -f LetsDate.Tests/Live/compose.yaml up -d --wait --wait-timeout 180 ${{ matrix.servers }}
       - run: dotnet build LetsDate.slnx -c Release
-      - run: dotnet test LetsDate.slnx -c Release --no-build --filter TestCategory=Live -- RunConfiguration.TreatNoTestsAsError=true
+      - name: Test
+        run: >-
+          dotnet test LetsDate.slnx -c Release --no-build
+          --filter "TestCategory=Live&(${{ matrix.tests }})" -- RunConfiguration.TreatNoTestsAsError=true
       - name: Server logs
         if: failure()
         run: docker compose -f LetsDate.Tests/Live/compose.yaml logs --tail 50
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm test
+      - name: Known vulnerabilities in what is shipped
+        run: npm audit --omit=dev
+
+  browser:
+    name: Frontend in a browser (part ${{ matrix.part }} of 3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # In parts, because every page at four sizes, light and dark, takes one runner about ten minutes.
+      matrix:
+        part: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm ci
+      # Also checks the types, those in the templates too.
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- --shard=${{ matrix.part }}/3
+      # Every step of a failed test, with pictures: npx playwright show-trace <trace.zip>. All people in it are invented.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-tests-${{ matrix.part }}
+          path: Frontend/test-results/
+          retention-days: 7
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      # The image stays on the runner. Nothing here pushes it to a registry.
+      - name: Build it and start one server
+        run: bash run.sh
+      - name: Start two servers behind a proxy
+        run: docker compose --file compose.cluster.yaml up --build --detach --wait --wait-timeout 300
+      - name: Check the two servers
+        run: bash smoke.sh
+      - name: Logs
+        if: failure()
+        run: |
+          docker compose logs --tail 50
+          docker compose --file compose.cluster.yaml logs --tail 50
+
+  chart:
+    name: Helm chart (Helm ${{ matrix.helm }}, Kubernetes ${{ matrix.kubernetes }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest versions that the chart is for, and the newest ones.
+          - helm: 3.22.2
+            kubernetes: 1.30.0
+          - helm: 4.3.3
+            kubernetes: 1.38.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm --volume "$PWD/Docker/helm:/helm:ro" alpine/helm:${{ matrix.helm }} lint --strict /helm/letsdate
+      # Writes the objects of some installations into the folder that the next step reads.
+      - name: Test
+        run: >-
+          docker run --rm --volume "$PWD/Docker/helm:/helm:ro" --volume "$RUNNER_TEMP/objects:/objects"
+          --entrypoint /helm/test.sh alpine/helm:${{ matrix.helm }} /objects
+      - name: Compare the objects with the rules of Kubernetes
+        run: >-
+          docker run --rm --volume "$RUNNER_TEMP/objects:/objects:ro" ghcr.io/yannh/kubeconform:v0.8.0
+          -strict -summary -kubernetes-version ${{ matrix.kubernetes }} /objects
+
+  service-linux:
+    name: Service on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend/package
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: Backend/global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: bash publish.sh linux-x64
+      - run: sudo bash test.sh publish/linux-x64
+
+  service-windows:
+    name: Service on Windows (${{ matrix.shell }})
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows PowerShell 5.1, the only one that a new Windows Server has, and PowerShell 7. The runner is an administrator in both.
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+        working-directory: Backend/package
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: Backend/global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: ./publish.ps1 win-x64
+      - run: ./test.ps1 publish/win-x64
 
   dependencies:
     name: Dependency review
