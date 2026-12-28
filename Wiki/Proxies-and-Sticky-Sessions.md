@@ -4,7 +4,7 @@ A proxy is a server that stands in front of the application. The browser talks t
 HTTPS certificates, to serve several applications from one address, and to spread the visitors over several servers. nginx, Traefik and HAProxy are
 well-known ones.
 
-The chat of LetsDate needs a little more from a proxy than ordinary pages do. This page says what, with settings to copy for these three.
+The chat of LetsDate needs a little more from a proxy than ordinary pages do. This page says what, with settings to copy for these three and for IIS.
 
 Without a proxy, for example on your own computer, you need nothing from this page.
 
@@ -14,7 +14,7 @@ Without a proxy, for example on your own computer, you need nothing from this pa
 - [When you need them](#when-you-need-them)
 - [Checklist](#checklist)
 - [Check that it works](#check-that-it-works)
-- [In detail](#in-detail): [nginx](#nginx), [Traefik](#traefik), [HAProxy](#haproxy), [Kubernetes](#kubernetes)
+- [In detail](#in-detail): [nginx](#nginx), [Traefik](#traefik), [HAProxy](#haproxy), [IIS](#iis), [Kubernetes](#kubernetes)
 - [Sources](#sources)
 
 ## What the chat needs from a proxy
@@ -54,6 +54,8 @@ HttpSettings__TrustedProxies__0=10.20.30.4
 ```
 
 Both apply after a restart.
+
+If the proxy runs on the same computer, its address is `127.0.0.1`. LetsDate does not believe that one by itself either.
 
 Without `TrustedProxies`, all visitors look like one person to the application. The limit for wrong passwords then counts for all of them together,
 and one visitor can lock out the others.
@@ -283,6 +285,56 @@ backend letsdate
 
 For one server, leave out the `cookie` line, the second `server` line and `cookie s1`.
 
+### IIS
+
+IIS is the web server of Windows. It passes requests on with two additions from Microsoft. This is for one server, with LetsDate on the same computer:
+
+1. Install [URL Rewrite](https://www.iis.net/downloads/microsoft/url-rewrite) and
+   [Application Request Routing](https://www.iis.net/downloads/microsoft/application-request-routing). Also add the part "WebSocket Protocol" of IIS.
+   On Windows Server, this does it:
+
+   ```powershell
+   Install-WindowsFeature Web-WebSockets
+   ```
+
+2. In the IIS Manager, click the server, then Application Request Routing Cache > Server Proxy Settings, and set:
+
+   | Field | Value | Why |
+   |---|---|---|
+   | Enable proxy | on | without it, IIS passes nothing on |
+   | Time-out (seconds) | at least 100 | a question in long polling waits for up to 90 seconds |
+   | Reverse rewrite host in response headers | off | otherwise IIS changes the address when a sign-in sends the browser to another site |
+   | Response buffer threshold (KB) | 0 | otherwise IIS holds back Server-Sent Events |
+
+   Leave `X-Forwarded-For` in the field for the client IP address.
+3. Click the server again, then URL Rewrite > View Server Variables, and add `HTTP_X_FORWARDED_PROTO` and `HTTP_X_FORWARDED_HOST`. IIS lets a rule
+   set only the names on this list.
+4. Make a website with an empty folder of its own. Give it one binding: `https`, port 443, your name and your certificate.
+5. Put a file `web.config` into this folder:
+
+   ```xml
+   <configuration>
+     <system.webServer>
+       <rewrite>
+         <rules>
+           <rule name="LetsDate" stopProcessing="true">
+             <match url="(.*)" />
+             <serverVariables>
+               <set name="HTTP_X_FORWARDED_PROTO" value="https" />
+               <set name="HTTP_X_FORWARDED_HOST" value="{HTTP_HOST}" />
+             </serverVariables>
+             <action type="Rewrite" url="http://127.0.0.1:5100/{R:1}" />
+           </rule>
+         </rules>
+       </rewrite>
+     </system.webServer>
+   </configuration>
+   ```
+
+6. In LetsDate, set `HttpSettings:PublicUrl` to your address and `HttpSettings:TrustedProxies` to `127.0.0.1`.
+
+IIS accepts uploads of up to about 28 MB as installed, which is enough. For several servers, take one of the three proxies above.
+
 ### Kubernetes
 
 The ingress controller is the proxy here, and each one has its own way to switch on sticky sessions. For Traefik these are annotations on the
@@ -331,3 +383,5 @@ the first address that is not in `TrustedProxies`: that is the visitor. So enter
   [Kubernetes annotations](https://doc.traefik.io/traefik/reference/routing-configuration/kubernetes/ingress/)
 - HAProxy: [configuration manual](https://www.haproxy.org/download/3.2/doc/configuration.txt)
 - Kubernetes: [the end of Ingress NGINX](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)
+- IIS: [URL Rewrite and Application Request Routing](https://learn.microsoft.com/iis/extensions/url-rewrite-module/reverse-proxy-with-url-rewrite-v2-and-application-request-routing),
+  [headers in URL Rewrite](https://learn.microsoft.com/iis/extensions/url-rewrite-module/setting-http-request-headers-and-iis-server-variables)
