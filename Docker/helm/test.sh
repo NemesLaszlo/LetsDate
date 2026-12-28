@@ -81,6 +81,14 @@ has "two servers" "$out" "replicas: 2"
 has "the new server starts first" "$out" "type: RollingUpdate"
 hasNot "no volume that has to be kept" "$out" "kind: PersistentVolumeClaim"
 has "the host of the ingress is that of publicUrl" "$out" "host: letsdate.example.com"
+has "the ingress lets the pieces of a large file through" "$out" "nginx.ingress.kubernetes.io/proxy-body-size: 50m"
+has "and waits for an answer" "$out" 'nginx.ingress.kubernetes.io/proxy-read-timeout: "600"'
+has "and for the server to take a piece" "$out" 'nginx.ingress.kubernetes.io/proxy-send-timeout: "600"'
+own=$(render "$web --set ingress.enabled=true,ingress.annotations.mine=kept --set ingress.annotations.nginx\\.ingress\\.kubernetes\\.io/proxy-body-size=200m")
+has "an own size wins" "$own" "nginx.ingress.kubernetes.io/proxy-body-size: 200m"
+hasNot "and stands there once" "$own" "proxy-body-size: 50m"
+has "the other own annotations are kept" "$own" "mine: kept"
+has "next to the times of the chart" "$own" 'nginx.ingress.kubernetes.io/proxy-read-timeout: "600"'
 has "the Secret is named" "$out" "name: letsdate-secrets"
 has "the Secret with files too" "$out" "secretName: letsdate-key"
 has "and it becomes a folder" "$out" "mountPath: /etc/letsdate/letsdate-key"

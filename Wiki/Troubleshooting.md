@@ -121,7 +121,7 @@ curl http://localhost:5100/health/ready
 | The page opens on the server, and not on another computer | as shipped, only the computer itself can open LetsDate. This is on purpose, see [Open it for others](Install.md#open-it-for-others) |
 | A changed setting has no effect | LetsDate reads settings only at the start. With Docker, run `docker compose up --detach`, because `docker compose restart` takes the old values. If the setting is in the file and in a variable, the variable counts |
 | Photos are missing, and the log says `The folder for the files does not exist: ...` | the folder or the network share is not there. With a share, check that it is mounted. In a container, the folder has to be a volume |
-| A large photo is refused with the status 413 | it is larger than `PhotoSettings:MaxUploadSize`, or larger than the proxy allows |
+| A large photo is refused with the status 413 | it is larger than `PhotoSettings:MaxUploadSize`, or a piece of it is larger than the proxy allows, see [Proxies](Proxies-and-Sticky-Sessions.md#faults-and-what-they-look-like) |
 | The browser shows an empty page after a change of `SecurityHeaders:ContentSecurityPolicy:Value` | the policy forbids a part of the page. The console of the browser says which. F12 opens it |
 | The browser goes to `https://` by itself, and nothing is there | it remembers `Strict-Transport-Security` from an earlier visit over HTTPS. Set up HTTPS again, or delete this address from the memory of the browser |
 | The log says `A change is stored, but what follows it failed. ...` | if it comes often, look at Redis and at the file storage |

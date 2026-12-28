@@ -93,7 +93,7 @@ together. With several servers you need both, see [Several servers](Several-Serv
 2. `Upgrade` and `Connection` are passed on for WebSockets.
 3. The time without data is at least 100 seconds.
 4. Answers below `/hubs/` are not buffered.
-5. Uploads can be a little larger than `PhotoSettings:MaxUploadSize`, which is 10 MB as shipped.
+5. Requests of 50 MB are allowed. Large files arrive in pieces of 25 MB, and a request is a little larger than its piece.
 6. `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` are set by the proxy.
 7. `HttpSettings:PublicUrl` and `HttpSettings:TrustedProxies` are set in the application.
 8. With several servers: sticky sessions are on, and the proxy asks `/health/ready` to find out which servers are there.
@@ -157,9 +157,12 @@ server {
     ssl_certificate     /etc/nginx/certs/letsdate.crt;
     ssl_certificate_key /etc/nginx/certs/letsdate.key;
 
-    client_max_body_size 11m;
+    client_max_body_size 50m;
 
     proxy_http_version 1.1;
+    proxy_request_buffering off;
+    proxy_read_timeout 600s;
+    proxy_send_timeout 600s;
     proxy_set_header Host              $host;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -174,7 +177,6 @@ server {
     location /hubs/ {
         proxy_pass http://letsdate;
         proxy_buffering off;
-        proxy_read_timeout 100s;
     }
 }
 ```
@@ -184,8 +186,9 @@ server {
 | `map`, `Upgrade`, `Connection` | nginx does not pass these two headers on by itself. The `map` sends `upgrade` only when the browser asked for it |
 | `proxy_http_version 1.1` | WebSockets need it. Before nginx 1.29.7 the default was 1.0 |
 | `proxy_buffering off` | the default is `on`, which holds back Server-Sent Events |
-| `proxy_read_timeout 100s` | the default is 60 seconds, and a question in long polling waits for up to 90 |
-| `client_max_body_size 11m` | the default is 1 MB. A larger picture would be refused with 413 before the application sees it |
+| `proxy_read_timeout 600s`, `proxy_send_timeout 600s` | how long nginx waits when no data comes or goes. The default is 60 seconds, but a question in long polling waits for up to 90, and the store for the files can need a while for a piece |
+| `client_max_body_size 50m` | the default is 1 MB. Files arrive in pieces of 25 MB, and nginx would refuse them with 413 before the application sees them |
+| `proxy_request_buffering off` | the default is `on`, so nginx would write each piece to its own disk before it passes it on |
 
 Keep the `proxy_set_header` lines in the `server` block. A `location` that has a line of this kind takes over none of those above it.
 
@@ -244,7 +247,7 @@ Two values of the entry point matter, in the static configuration of Traefik:
 
 | Setting | Default | What to do |
 |---|---|---|
-| `entryPoints.websecure.transport.respondingTimeouts.readTimeout` | 60 seconds | It covers a whole request with its content. A 10 MB picture over a slow line can take longer, so raise it, for example to `300s` |
+| `entryPoints.websecure.transport.respondingTimeouts.readTimeout` | 60 seconds | It covers a whole request with its content. Set it to `600s`: a piece of 25 MB takes longer than 60 seconds below about 3.5 Mbit/s, which is common on a phone. There is no limit for the size |
 | `entryPoints.websecure.forwardedHeaders.trustedIPs` | empty | Only needed when another proxy stands in front of Traefik. Enter its address, otherwise Traefik throws its headers away |
 
 ### HAProxy
@@ -333,7 +336,7 @@ IIS is the web server of Windows. It passes requests on with two additions from 
 
 6. In LetsDate, set `HttpSettings:PublicUrl` to your address and `HttpSettings:TrustedProxies` to `127.0.0.1`.
 
-IIS accepts uploads of up to about 28 MB as installed, which is enough. For several servers, take one of the three proxies above.
+IIS accepts requests of up to about 28 MB as installed, which is enough for pieces of 25 MB. For several servers, take one of the three proxies above.
 
 ### Kubernetes
 
@@ -369,8 +372,8 @@ the first address that is not in `TrustedProxies`: that is the visitor. So enter
 | Connections come and go, with `404` below `/hubs/chat` | sticky sessions are missing |
 | `403` for `/hubs/chat/negotiate`, and in the log "A request was refused, because its page is at ..." | `PublicUrl` is wrong or missing, or the proxy is not in `TrustedProxies` |
 | In the log "Forwarded headers from ... are ignored, because it is not a known proxy" | enter this address in `TrustedProxies`, if it is your proxy |
-| A picture is refused with `413`, although it is smaller than `MaxUploadSize` | the limit of the proxy, `client_max_body_size` in nginx |
-| Large uploads break off after 60 seconds | `readTimeout` in Traefik |
+| A picture is refused with `413`, although it is smaller than `MaxUploadSize` | the proxy allows less than a piece of 25 MB. Raise its limit, `client_max_body_size` in nginx. If nobody can change the proxy, make `FileUploadSettings:ChunkSize` smaller, for example `1mb` |
+| Large uploads over a slow connection break off after 60 seconds | `readTimeout` in Traefik, see [above](#traefik). Set it to `600s` |
 
 ## Sources
 

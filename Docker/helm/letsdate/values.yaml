@@ -244,15 +244,29 @@ ingress:
   # Example: letsdate-tls
   tlsSecretName: ""
   # (Optional) Notes for the ingress controller. Default: empty.
-  # NOTE: The chat needs WebSockets, answers that are passed on at once, and at least 100 seconds without data. Photos need requests of 11 MB.
-  # Traefik does this as installed. Only an upload that takes longer than 60 seconds needs a higher "respondingTimeouts.readTimeout" of its
-  # entry point. The others need these lines, and some have the cookie for several servers here:
+  # NOTE: The chat needs WebSockets, answers that are passed on at once, and at least 100 seconds without data. Large files arrive in pieces of
+  # 25 MB, so requests of 50 MB should be allowed.
+  # The chart always adds these three, which the controllers with the names "nginx.ingress.kubernetes.io" need for it. Others ignore them.
+  # To change one, write it here with your value. Your other lines are kept:
+  #   nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+  #   nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+  #   nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+  # Traefik has no limit for the size, but it allows 60 seconds for a whole request. Uploads over a slow connection need more: a piece takes
+  # longer below about 3.5 Mbit/s, as on many phones. This chart cannot set it, because it belongs to the Traefik of the cluster. In the values
+  # of the Helm chart of Traefik:
+  #   ports:
+  #     websecure:
+  #       transport:
+  #         respondingTimeouts:
+  #           readTimeout: 600s
+  # The others need these lines, and some have the cookie for several servers here:
   # - NGINX Ingress Controller of F5. "letsdate" is the name of the installation, "letsdate-server" that of the cookie:
   #     annotations:
   #       nginx.org/websocket-services: letsdate
   #       nginx.org/proxy-buffering: "false"
-  #       nginx.org/proxy-read-timeout: 100s
-  #       nginx.org/client-max-body-size: 11m
+  #       nginx.org/proxy-read-timeout: 600s
+  #       nginx.org/proxy-send-timeout: 600s
+  #       nginx.org/client-max-body-size: 50m
   #       nginx.org/sticky-cookie-services: serviceName=letsdate letsdate-server httponly secure path=/
   # - HAProxy Kubernetes Ingress Controller. Its cookie is under "service.annotations", and "timeout-client: 100s" goes into its ConfigMap:
   #     annotations:

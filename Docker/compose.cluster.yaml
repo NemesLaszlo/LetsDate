@@ -53,6 +53,9 @@ services:
     image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
     command:
       - --entryPoints.web.address=:8000
+      # How long a whole request may take, with its content. A piece of a large file has 25 MB, which takes longer than the default of
+      # 60 seconds over a slow connection.
+      - --entryPoints.web.transport.respondingTimeouts.readTimeout=600s
       - --providers.file.filename=/etc/traefik/routes.yaml
       # For the health check below.
       - --ping=true

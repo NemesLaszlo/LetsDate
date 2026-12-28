@@ -1,4 +1,6 @@
 # What Traefik does with the requests in compose.cluster.yaml: all of them go to one of the two servers.
+# Traefik has no limit for the size of a request, so the pieces of a large file need no setting here.
+# The time for a request is in compose.cluster.yaml.
 http:
   routers:
     letsdate:

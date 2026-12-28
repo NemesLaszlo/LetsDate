@@ -132,6 +132,20 @@ helm upgrade letsdate ./letsdate --namespace letsdate --values my-values.yaml
 Traefik passes the chat on as installed. Other controllers need a few lines for it, under `ingress.annotations`. The file
 [`values.yaml`](../Docker/helm/letsdate/values.yaml) has them ready for the controllers of F5 (NGINX), HAProxy and AWS.
 
+**Traefik needs one setting for uploads over a slow connection.** It allows 60 seconds for a whole request, and a piece of 25 MB takes longer below
+about 3.5 Mbit/s, which is common on a phone. The setting belongs to the Traefik of your cluster, so the chart cannot make it. If Traefik was
+installed with its Helm chart, put this into the values of that chart, and run its `helm upgrade`:
+
+```yaml
+ports:
+  websecure:
+    transport:
+      respondingTimeouts:
+        readTimeout: 600s
+```
+
+`websecure` is the entry point for HTTPS. In another installation the setting is `entryPoints.websecure.transport.respondingTimeouts.readTimeout`.
+
 Everything in the range of `trustedProxies` can claim to be any visitor. If it is the range of all pods, add a NetworkPolicy, a firewall rule inside
 the cluster, that lets only the ingress controller reach LetsDate.
 
