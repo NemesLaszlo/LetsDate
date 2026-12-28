@@ -53,6 +53,9 @@ internal sealed class TwoServers : IAsyncDisposable
         }
     };
 
+    /// <summary>Where the database of both is.</summary>
+    public DatabaseConnection Connection => _database.Connection;
+
     /// <summary>A connection of its own to the database of both.</summary>
     public AppDb Open() => _database.Open();
 

@@ -112,6 +112,9 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
   `IAccountQuery.SaveForAsync`, so the answer is 401 and not 500. Whoever has taken the row of the member does not need it: the row cannot go away meanwhile.
 - **Transactions:** `ITransactionService.RunAsync`. A service that is called inside the work of another one joins its transaction. Messages to browsers and the
   deletion of files go into `AfterCommit`, because nobody can take them back.
+- **Two transactions that wait for each other:** the database ends one of them, a deadlock, and `RunAsync` then runs the whole work again. So the work loads and
+  creates by itself what it changes. A save outside a transaction does the same with `db.SaveDespiteDeadlocksAsync(...)`. Whoever catches a `DbUpdateException`
+  inside a transaction and goes on adds `when (!ex.IsDeadlock())`, because the transaction is over then.
 - **Limits:** what an administrator may change is in `<Name>Settings` with a `[Range]`, and is read through `IOptionsMonitor` each time. Everything else is a
   constant in `<Name>Limits`. Lengths of columns and of input use the same constant.
 - **Own data:** a feature that stores something of a member adds it to the download in its `OwnDataPart`.
@@ -119,7 +122,7 @@ does nothing, and the other one registers the real thing later: `IMemberNotifier
   What only the database can tell about a field is `Errors.InvalidField(nameof(input.Name), "…")`, which looks like every other wrong field.
   A new code goes to its group in `ErrorCode` and gets a method in `Errors`, with a fixed text: what a person typed goes into the details. A limit throws
   `LimitReachedException`, which adds the header `Retry-After`.
-- **Unique rows:** insert, and look for the other row when `SaveChangesAsync` throws `DbUpdateException`. Each engine reports it differently.
+- **Unique rows:** insert with `SaveDespiteDeadlocksAsync`, and look for the other row when it throws `DbUpdateException`. Each engine reports it differently.
   A refused insert is not logged as an error (`AppDbFactory`).
 - **Changes that two servers can make at once:** `ExecuteUpdateAsync` with the old state in the condition, then check the number of rows.
 - **Scheduled jobs:** an `IHostedJob` of CommonLibraries runs on every server. Its `Run` calls `IJobRunService.RunOnceAsync`, which lets one server

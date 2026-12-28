@@ -9,6 +9,8 @@ public interface ITransactionService
     /// <summary>
     /// Runs the work and commits. Inside the work of a caller it only runs the work, and the commit is that of the caller. An exception undoes
     /// everything.
+    /// When the database ends the transaction as a deadlock, the whole work runs again. So the work itself loads and creates what it changes,
+    /// and what cannot be undone goes into <see cref="AfterCommit"/>.
     /// </summary>
     /// <param name="work">Reads and changes the database.</param>
     /// <param name="cancelToken">Stops the work.</param>

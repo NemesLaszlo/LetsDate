@@ -1,4 +1,5 @@
 using CommonLibraries;
+using LetsDate.Common.Services.Saving;
 using Microsoft.EntityFrameworkCore;
 
 namespace LetsDate.Services.Members.Services.Members;
@@ -27,10 +28,10 @@ internal static class RowOnce
         var entry = rows.Add(row);
         try
         {
-            await db.SaveChangesAsync(cancelToken);
+            await db.SaveDespiteDeadlocksAsync(cancelToken);
             return true;
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (!ex.IsDeadlock())
         {
             // The context has to forget the row, or the next save would try it once more.
             entry.State = EntityState.Detached;
