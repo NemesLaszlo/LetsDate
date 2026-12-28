@@ -218,7 +218,7 @@ jobs:
   chart:
     name: Helm chart (Helm ${{ matrix.helm }}, Kubernetes ${{ matrix.kubernetes }})
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -228,6 +228,9 @@ jobs:
             kubernetes: 1.30.0
           - helm: 4.3.3
             kubernetes: 1.38.0
+    env:
+      # What kubeconform calls the kinds of objects in the chart. A kind that is missing here fails the last step, and then gets its place.
+      RULES: configmap-v1 deployment-apps-v1 ingress-networking-v1 persistentvolumeclaim-v1 service-v1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -238,10 +241,27 @@ jobs:
         run: >-
           docker run --rm --volume "$PWD/Docker/helm:/helm:ro" --volume "$RUNNER_TEMP/objects:/objects"
           --entrypoint /helm/test.sh alpine/helm:${{ matrix.helm }} /objects
+      # The rules of a version do not change. GitHub keeps them, because their server does not answer every time.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: rules
+        with:
+          path: ${{ runner.temp }}/rules
+          key: kubernetes-rules ${{ matrix.kubernetes }} ${{ env.RULES }}
+      - name: Download the rules of Kubernetes
+        if: steps.rules.outputs.cache-hit != 'true'
+        run: |
+          folder=v${{ matrix.kubernetes }}-standalone-strict
+          for rule in $RULES; do
+            curl --silent --show-error --fail --retry 7 --retry-all-errors --connect-timeout 10 --max-time 60 --create-dirs \
+              --output "$RUNNER_TEMP/rules/$folder/$rule.json" \
+              "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/$folder/$rule.json"
+          done
+      # Without a network, so it can only take the rules from the folder.
       - name: Compare the objects with the rules of Kubernetes
         run: >-
-          docker run --rm --volume "$RUNNER_TEMP/objects:/objects:ro" ghcr.io/yannh/kubeconform:v0.8.0
-          -strict -summary -kubernetes-version ${{ matrix.kubernetes }} /objects
+          docker run --rm --network none --volume "$RUNNER_TEMP/objects:/objects:ro" --volume "$RUNNER_TEMP/rules:/rules:ro"
+          ghcr.io/yannh/kubeconform:v0.8.0
+          -strict -summary -schema-location /rules -kubernetes-version ${{ matrix.kubernetes }} /objects
 
   service-linux:
     name: Service on Linux
