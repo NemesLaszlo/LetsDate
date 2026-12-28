@@ -110,7 +110,7 @@ test('a login with a provider leads to the missing profile fields', async ({ pag
   await expect(page).toHaveURL('/complete-profile');
   await fillDetails(page);
   await page.getByRole('button', { name: 'Save and continue' }).click();
-  await expect(page).toHaveURL('/members');
+  await expect(page).toHaveURL('/discover');
 });
 
 test('registers, after the errors are corrected', async ({ page }) => {
@@ -132,7 +132,7 @@ test('registers, after the errors are corrected', async ({ page }) => {
 
   await page.getByLabel('User name').fill('vera');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL('/members');
+  await expect(page).toHaveURL('/discover');
 });
 
 test('the first administrator gets to the administration, without a profile', async ({ page }) => {
@@ -158,7 +158,7 @@ test('the first administrator gets to the administration, without a profile', as
   await expect(page).toHaveURL('/complete-profile');
   await fillDetails(page);
   await page.getByRole('button', { name: 'Save and continue' }).click();
-  await expect(page).toHaveURL('/members');
+  await expect(page).toHaveURL('/discover');
 });
 
 test('registration is closed while there is no administrator', async ({ page }) => {
@@ -180,8 +180,16 @@ test('deletes the own account after the password', async ({ page }) => {
   await confirm.click();
   await expect(dialog.getByText('This password is wrong.')).toBeVisible();
   await dialog.getByLabel('Password', { exact: true }).fill('the right one');
+  // Escape at any moment, also while the dialog closes, neither cancels it nor loses its result.
+  await page.evaluate(() => {
+    setInterval(() => {
+      const init = { key: 'Escape', keyCode: 27, bubbles: true };
+      if (document.querySelector('.mdc-dialog--closing')) {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', init));
+      }
+    }, 5);
+  });
   await confirm.click();
-  // Escape does not close the question any more, so nobody stays behind in the application.
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/sign-in');
   await expect(page.getByText('Your account was deleted')).toBeVisible();

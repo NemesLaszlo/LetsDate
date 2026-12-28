@@ -21,10 +21,10 @@
     Filter{{ filterCount() ? ' (' + filterCount() + ')' : '' }}
   </button>
   <div id="member-filter" class="filter" [class.open]="filterOpen()">
-    <app-member-filter
-      [query]="query()"
+    <app-member-filter-form
+      [filter]="query()"
       [preferred]="preferred.gender()"
-      (queryChange)="apply($event)"
+      (filterChange)="apply($event)"
     />
   </div>
   <button class="sort" matButton="outlined" type="button" [matMenuTriggerFor]="order">
@@ -53,7 +53,7 @@
     <app-paginator [page]="page.page" [pageSize]="page.pageSize" [total]="page.total" />
   } @else if (filterCount() > 0) {
     <app-state-panel heading="Nobody matches" text="Try a wider range of ages, or show everyone.">
-      <button matButton="outlined" type="button" (click)="reset()">Reset the filter</button>
+      <button matButton="outlined" type="button" (click)="apply(noFilter)">Reset the filter</button>
     </app-state-panel>
   } @else {
     <app-state-panel

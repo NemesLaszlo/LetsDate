@@ -16,9 +16,9 @@ export class Likes {
    */
   set(memberId: string, liked: boolean, show: (liked: boolean) => void): void {
     this.once
-      .run(memberId, () => {
+      .run<unknown>(memberId, () => {
         show(liked);
-        return this.api.setLiked(memberId, liked);
+        return liked ? this.api.like(memberId) : this.api.unlike(memberId);
       })
       .subscribe({
         error: (error: unknown) => {

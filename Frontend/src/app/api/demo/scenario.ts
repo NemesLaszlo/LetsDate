@@ -21,6 +21,10 @@ export interface Scenario {
   failSending?: boolean;
   /** Nobody can be blocked. */
   failBlocking?: boolean;
+  /** Nobody can be liked or passed. */
+  failChoosing?: boolean;
+  /** The signed-in user has no photo, or only one in this state. */
+  ownPhoto?: 'none' | 'Pending' | 'Rejected';
   /** The signed-in user has no profile yet. */
   incomplete?: boolean;
   /** Other permissions for the signed-in user than those of the account. An empty list is an ordinary member. */
@@ -57,6 +61,12 @@ export function answerData<T>(value: () => T): Observable<T> {
   if (hang) return new Observable<T>();
   if (fail) return timer(150).pipe(switchMap(() => throwError(() => new AppError(fail))));
   return answer(value);
+}
+
+/** The same for liking and passing somebody. */
+export function choosing<T>(value: () => T): Observable<T> {
+  if (!scenario().failChoosing) return answer(value);
+  return timer(150).pipe(switchMap(() => throwError(() => new AppError('server'))));
 }
 
 /** Cuts one page out of a list. */

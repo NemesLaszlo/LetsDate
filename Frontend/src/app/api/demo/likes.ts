@@ -4,7 +4,7 @@ import { LikeList, LikesApi } from '../likes-api';
 import { MemberSummary } from '../members-api';
 import { Page } from '../page';
 import { isVisible, others, visiblePerson } from './people';
-import { answer, answerData, pageOf } from './scenario';
+import { answer, answerData, choosing, pageOf } from './scenario';
 
 @Injectable()
 export class DemoLikesApi extends LikesApi {
@@ -18,9 +18,17 @@ export class DemoLikesApi extends LikesApi {
     });
   }
 
-  setLiked(memberId: string, liked: boolean): Observable<void> {
+  like(memberId: string): Observable<{ mutual: boolean }> {
+    return choosing(() => {
+      const person = visiblePerson(memberId);
+      person.likedByMe = true;
+      return { mutual: person.likesMe };
+    });
+  }
+
+  unlike(memberId: string): Observable<void> {
     return answer(() => {
-      visiblePerson(memberId).likedByMe = liked;
+      visiblePerson(memberId).likedByMe = false;
     });
   }
 }

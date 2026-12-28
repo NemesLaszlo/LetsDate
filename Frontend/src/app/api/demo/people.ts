@@ -230,7 +230,8 @@ function toPerson(
   const photos = photosOf(userName, portrait).map((drawing, number): OwnPhoto => {
     const id = `${userName}-${number + 1}`;
     drawings.set(id, drawing);
-    return { id, state: userName === 'anna' && number === 2 ? 'Pending' : 'Approved' };
+    const state = userName === 'anna' && number === 2 ? 'Pending' : 'Approved';
+    return { id, state, rejectReason: null };
   });
   return {
     id: `m${index + 1}`,

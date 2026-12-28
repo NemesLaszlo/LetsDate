@@ -64,11 +64,15 @@ export interface Member extends MemberSummary {
 
 export type MemberOrder = 'lastActive' | 'created';
 
-export interface MemberQuery {
+/** Whom the list and Discover show. */
+export interface MemberFilter {
   /** Without it, the server lists the other gender than that of the signed-in user. */
   gender?: Gender | 'all';
   minAge: number;
   maxAge: number;
+}
+
+export interface MemberQuery extends MemberFilter {
   orderBy: MemberOrder;
   page: number;
 }

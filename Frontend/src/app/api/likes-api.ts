@@ -7,5 +7,7 @@ export type LikeList = 'liked' | 'liked-by' | 'mutual';
 
 export abstract class LikesApi {
   abstract list(list: LikeList, page: number): Observable<Page<MemberSummary>>;
-  abstract setLiked(memberId: string, liked: boolean): Observable<void>;
+  /** `mutual`: the member likes the signed-in user too. */
+  abstract like(memberId: string): Observable<{ mutual: boolean }>;
+  abstract unlike(memberId: string): Observable<void>;
 }

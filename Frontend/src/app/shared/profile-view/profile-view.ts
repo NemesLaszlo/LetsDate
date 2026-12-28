@@ -24,6 +24,9 @@ export function nameAndAge({ knownAs, age }: Pick<Member, 'knownAs' | 'age'>): s
  *       <h1>Mark, 34</h1>
  *       <div profileActions>…</div>
  *     </app-profile-view>
+ *
+ * `--app-profile-move`, `--app-profile-fade` and `--app-profile-glide` give a transform, an opacity and a transition to all of
+ * it except the buttons.
  */
 @Component({
   selector: 'app-profile-view',

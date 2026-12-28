@@ -46,11 +46,11 @@ test('leads through the main pages', async ({ page }) => {
   const errors = collectErrors(page);
   await useScenario(page, signedIn);
   await page.goto('/');
-  await expect(page).toHaveURL('/members');
+  await expect(page).toHaveURL('/discover');
 
   const navigation = mainNavigation(page);
   await expect(navigation.getByRole('link')).toHaveCount(4);
-  for (const name of ['Discover', 'Likes', 'Messages', 'Members']) {
+  for (const name of ['Members', 'Likes', 'Messages', 'Discover']) {
     await navigation.getByRole('link', { name }).click();
     const heading = page.getByRole('heading', { level: 1, name });
     await expect(heading).toBeVisible();

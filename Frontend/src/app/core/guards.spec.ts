@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { AccountApi, SignedInUser, SignInOptions } from '../api/account-api';
 import { incompleteProfileGuard, profileGuard } from '../dating/profile-guards';
+import { homePath } from './app-info';
 import { permissionGuard, registrationGuard, signedInGuard, signedOutGuard } from './guards';
 import { AppError } from './http/app-error';
 
@@ -37,6 +38,7 @@ async function open(
         { path: 'register', component: Page, canActivate: [signedOutGuard, registrationGuard] },
         { path: 'complete-profile', component: Page, canActivate: [incompleteProfileGuard] },
         { path: 'members', component: Page, canActivate: [signedInGuard, profileGuard] },
+        { path: homePath.slice(1), component: Page },
         { path: 'account', component: Page, canActivate: [signedInGuard] },
         {
           path: 'moderation/reports',
@@ -75,11 +77,11 @@ describe('guards', () => {
   });
 
   it('do not ask for a profile that is complete', async () => {
-    expect(await open('/complete-profile', anna)).toBe('/members');
+    expect(await open('/complete-profile', anna)).toBe(homePath);
   });
 
   it('keep a signed-in member away from the login', async () => {
-    expect(await open('/sign-in', anna)).toBe('/members');
+    expect(await open('/sign-in', anna)).toBe(homePath);
   });
 
   it.each([

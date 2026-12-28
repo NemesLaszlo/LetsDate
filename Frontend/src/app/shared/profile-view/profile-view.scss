@@ -15,6 +15,13 @@ header,
 .card {
   gap: 1rem;
 }
+.card > app-profile-photo,
+header,
+.about {
+  transform: var(--app-profile-move, none);
+  opacity: var(--app-profile-fade, 1);
+  transition: var(--app-profile-glide, none);
+}
 .about {
   gap: 1rem;
 }

@@ -6,10 +6,6 @@ export async function useScenario(page: Page, scenario: Scenario): Promise<void>
   await page.addInitScript((value) => {
     // Only at the start, so that a reload in the test keeps what the application changed.
     sessionStorage['letsdate.demo'] ??= value;
-    // A message that something is done disappears after four seconds. A slow computer may look for it later than that.
-    const start = window.setTimeout.bind(window);
-    window.setTimeout = ((run: () => void, wait?: number) =>
-      start(run, wait === 4000 ? 60_000 : wait)) as typeof window.setTimeout;
   }, JSON.stringify(scenario));
 }
 

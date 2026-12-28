@@ -1,6 +1,7 @@
 import { Provider } from '@angular/core';
 import { AccountApi } from './account-api';
 import { DemoAccountApi } from './demo/account';
+import { DemoDiscoverApi } from './demo/discover';
 import { DemoLikesApi } from './demo/likes';
 import { DemoMembersApi } from './demo/members';
 import { DemoMessagesApi } from './demo/messages';
@@ -9,6 +10,7 @@ import { DemoPhotosApi } from './demo/photos';
 import { DemoProfileApi } from './demo/profile';
 import { DemoSafetyApi } from './demo/safety';
 import { DemoUsersApi } from './demo/users';
+import { DiscoverApi } from './discover-api';
 import { LikesApi } from './likes-api';
 import { MembersApi } from './members-api';
 import { MessagesApi } from './messages-api';
@@ -26,6 +28,7 @@ export function provideApis(): Provider[] {
   return [
     { provide: AccountApi, useClass: DemoAccountApi },
     { provide: MembersApi, useClass: DemoMembersApi },
+    { provide: DiscoverApi, useClass: DemoDiscoverApi },
     { provide: LikesApi, useClass: DemoLikesApi },
     { provide: SafetyApi, useClass: DemoSafetyApi },
     { provide: PhotosApi, useClass: DemoPhotosApi },

@@ -4,7 +4,9 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { Router } from '@angular/router';
-import { MemberOrder, MemberQuery, MembersApi } from '../../api/members-api';
+import { MemberFilter, MemberOrder, MemberQuery, MembersApi } from '../../api/members-api';
+import { countFilters, noFilter } from '../../dating/member-filter/member-filter';
+import { MemberFilterForm } from '../../dating/member-filter/member-filter-form';
 import { PreferredGender } from '../../dating/preferred-gender';
 import { ChoiceItem } from '../../shared/choice';
 import { lastValue } from '../../shared/last-value';
@@ -12,8 +14,7 @@ import { MemberGrid } from '../../shared/member/member-grid';
 import { Paginator } from '../../shared/paginator';
 import { LoadState } from '../../shared/states/load-state';
 import { StatePanel } from '../../shared/states/state-panel';
-import { MemberFilter } from './member-filter';
-import { countFilters, defaultQuery, readQuery, writeQuery } from './member-query';
+import { readQuery, writeQuery } from './member-query';
 
 @Component({
   selector: 'app-members-page',
@@ -25,7 +26,7 @@ import { countFilters, defaultQuery, readQuery, writeQuery } from './member-quer
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
-    MemberFilter,
+    MemberFilterForm,
     MemberGrid,
     Paginator,
     StatePanel,
@@ -67,25 +68,22 @@ export class MembersPage {
   protected readonly orderLabel = computed(
     () => this.orders.find((order) => order.value === this.query().orderBy)?.label,
   );
+  protected readonly noFilter = noFilter;
   protected readonly filterCount = computed(() => countFilters(this.query()));
   /** Only for phones, where the filter is closed at first. */
   protected readonly filterOpen = signal(false);
   private readonly toggle = viewChild.required('toggle', { read: ElementRef<HTMLElement> });
 
-  protected apply(query: MemberQuery): void {
+  protected apply(filter: MemberFilter): void {
     if (this.filterOpen()) {
       // The button that was pressed disappears with the filter, so the keyboard goes on where the filter was opened.
       this.toggle().nativeElement.focus();
       this.filterOpen.set(false);
     }
-    this.change(query);
+    this.change({ ...this.query(), ...filter, page: 1 });
   }
 
   protected change(query: MemberQuery): void {
     void this.router.navigate([], { queryParams: writeQuery(query) });
-  }
-
-  protected reset(): void {
-    this.change({ ...defaultQuery, orderBy: this.query().orderBy });
   }
 }

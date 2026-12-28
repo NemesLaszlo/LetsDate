@@ -220,14 +220,18 @@ mat-icon svg {
 .muted {
   color: var(--mat-sys-on-surface-variant);
 }
-// Only for a screen reader
-.visually-hidden {
+// Only for a screen reader. `LiveAnnouncer` puts its text at the end of the page and has no style of its own for it.
+.visually-hidden,
+.cdk-live-announcer-element {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+.cdk-live-announcer-element {
+  top: 0;
 }
 .small {
   font-size: 0.875rem;
@@ -293,8 +297,14 @@ mat-checkbox .mat-internal-form-field {
 .mat-button-toggle {
   min-width: $control-height;
 
+  // With a wide font, "Not answered" takes two lines there.
   &.mat-button-toggle-appearance-standard .mat-button-toggle-label-content {
+    display: inline-flex;
+    align-items: center;
+    min-height: $control-height;
     padding: 0 0.5rem;
+    line-height: 1.2;
+    white-space: normal;
   }
 }
 // The check mark of the chosen entry in a menu (see shared/choice.ts), in the place that Material keeps for its focus ring
@@ -325,6 +335,21 @@ mat-checkbox .mat-internal-form-field {
 @media (max-width: 719.98px) {
   .mat-mdc-snack-bar-container {
     margin-bottom: 68px !important;
+  }
+}
+// On Discover, also above its buttons, which are at the bottom edge until the profile has two columns.
+@media (max-width: 959.98px) {
+  html:has(app-discover-page) {
+    scroll-padding-bottom: 9rem;
+
+    .mat-mdc-snack-bar-container {
+      margin-bottom: 72px !important;
+    }
+  }
+}
+@media (max-width: 719.98px) {
+  html:has(app-discover-page) .mat-mdc-snack-bar-container {
+    margin-bottom: 133px !important;
   }
 }
 .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {

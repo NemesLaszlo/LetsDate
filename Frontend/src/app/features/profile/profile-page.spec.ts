@@ -22,8 +22,8 @@ describe('ProfilePage', () => {
       country: 'HU',
       mainPhotoId: 'p1',
       photos: [
-        { id: 'p1', state: 'Approved' },
-        { id: 'p2', state: 'Approved' },
+        { id: 'p1', state: 'Approved', rejectReason: null },
+        { id: 'p2', state: 'Approved', rejectReason: null },
       ],
     };
     const save = vi.fn<ProfileApi['save']>(() => saved);

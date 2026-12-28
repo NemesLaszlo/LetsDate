@@ -13,6 +13,8 @@ export type PhotoState = 'Pending' | 'Approved' | 'Rejected';
 export interface OwnPhoto {
   id: string;
   state: PhotoState;
+  /** What the moderator wrote, for a rejected photo. */
+  rejectReason: string | null;
 }
 
 /** The own profile, with the photos that nobody else can see yet. */

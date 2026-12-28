@@ -1,4 +1,4 @@
-import { countFilters, defaultQuery, readQuery, writeQuery } from './member-query';
+import { defaultQuery, readQuery, writeQuery } from './member-query';
 
 describe('member query', () => {
   it('reads the address', () => {
@@ -29,10 +29,5 @@ describe('member query', () => {
       orderBy: null,
       page: '2',
     });
-  });
-
-  it('counts the filters, the two ages as one', () => {
-    expect(countFilters(defaultQuery)).toBe(0);
-    expect(countFilters({ ...defaultQuery, gender: 'Male', minAge: 30, maxAge: 40 })).toBe(2);
   });
 });

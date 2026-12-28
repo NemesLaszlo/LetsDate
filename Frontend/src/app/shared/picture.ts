@@ -4,9 +4,10 @@ import { Component, computed, input } from '@angular/core';
 @Component({
   selector: 'app-picture',
   template: `
-    @if (url(); as address) {
+    <!-- A new element for each address: the old one would show the photo before until the next has arrived. -->
+    @for (address of addresses(); track address) {
       <img [src]="address" [alt]="alt()" loading="lazy" />
-    } @else {
+    } @empty {
       <span aria-hidden="true" [attr.data-letter]="letter()"></span>
     }
   `,
@@ -41,5 +42,9 @@ export class Picture {
   readonly name = input.required<string>();
   /** Only where the name is not written next to it. */
   readonly alt = input('');
+  protected readonly addresses = computed(() => {
+    const url = this.url();
+    return url ? [url] : [];
+  });
   protected readonly letter = computed(() => this.name().trim().charAt(0).toUpperCase());
 }

@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import { AccountApi, Credentials, NewAccount, OwnFields, SignedInUser } from '../api/account-api';
+import { AccountMemory } from './account-memory';
 import { Permission } from './permissions';
 
 /** Who is signed in. The session itself is a cookie that scripts cannot read. */
@@ -9,6 +10,7 @@ import { Permission } from './permissions';
 export class Session {
   private readonly api = inject(AccountApi);
   private readonly router = inject(Router);
+  private readonly memory = inject(AccountMemory);
   private readonly current = signal<SignedInUser | null>(null);
   private loading: Promise<SignedInUser | null> | null = null;
 
@@ -26,6 +28,8 @@ export class Session {
     this.loading ??= firstValueFrom(this.api.me()).then(
       (user) => {
         this.current.set(user);
+        // The session can have ended while the application was closed.
+        if (!user) this.memory.forget();
         return user;
       },
       (error: unknown) => {
@@ -87,6 +91,7 @@ export class Session {
   /** The only way out: whoever is gone gets to the sign-in page, whatever page or dialog was open. */
   private async leave(returnUrl?: string): Promise<void> {
     this.current.set(null);
+    this.memory.forget();
     await this.router.navigate(['/sign-in'], { queryParams: { returnUrl } });
   }
 }

@@ -220,7 +220,7 @@ test('the report can be written and sent while the keyboard is open', async ({ p
   await useScenario(page, signedIn);
   await page.goto('/members/m2');
   await openReport(page);
-  const text = page.getByRole('textbox', { name: 'What happened? (optional)' });
+  const text = page.getByRole('textbox', { name: 'Details (optional)' });
   await text.focus();
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   await page.setViewportSize({ width, height: height - 300 });

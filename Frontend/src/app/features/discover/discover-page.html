@@ -1,0 +1,86 @@
+<div class="page-head">
+  <h1>Discover</h1>
+  <button matButton="outlined" type="button" (click)="changeFilter()">
+    <mat-icon svgIcon="filter" />
+    Filters{{ filterCount() ? ' (' + filterCount() + ')' : '' }}
+  </button>
+</div>
+
+@if (notice(); as line) {
+  <p class="notice panel small">
+    {{ line.text }}
+    <a routerLink="/profile" [queryParams]="{ tab: 'photos' }">{{ line.link }}</a>
+  </p>
+}
+
+@if (shown(); as member) {
+  <div
+    class="card"
+    appSwipe
+    [class.gliding]="gliding()"
+    [style.--app-profile-move]="move()"
+    [style.--app-profile-fade]="fade()"
+    (dragged)="follow($event)"
+    (swiped)="choose($event)"
+  >
+    <app-profile-view [member]="member" reportable (blocked)="deck.remove(member)">
+      <h2>{{ nameAndAge(member) }}</h2>
+      <div class="choices" profileActions>
+        <div class="row">
+          <button
+            matButton="outlined"
+            class="main"
+            type="button"
+            aria-keyshortcuts="ArrowLeft"
+            (click)="choose('left')"
+          >
+            <mat-icon svgIcon="pass" />Pass
+          </button>
+          <button
+            matIconButton
+            type="button"
+            aria-label="Undo"
+            [disabled]="!deck.passed()"
+            disabledInteractive
+            (click)="deck.undo()"
+          >
+            <mat-icon svgIcon="undo" />
+          </button>
+          <button
+            matButton="filled"
+            class="main"
+            type="button"
+            aria-keyshortcuts="ArrowRight"
+            [attr.aria-label]="'Like ' + member.knownAs"
+            (click)="choose('right')"
+          >
+            <mat-icon svgIcon="like-fill" />Like
+          </button>
+          <app-member-menu [member]="member" (blocked)="deck.remove(member)" />
+        </div>
+        <p class="keys small muted">The arrow keys do the same: left passes, right likes.</p>
+      </div>
+    </app-profile-view>
+    @if (pull(); as side) {
+      <p class="stamp" [class.like]="side === 'right'" [class.sure]="isFar()" aria-hidden="true">
+        <mat-icon [svgIcon]="side === 'right' ? 'like-fill' : 'pass'" />
+        {{ side === 'right' ? 'Like' : 'Pass' }}
+      </p>
+    }
+  </div>
+} @else if (deck.isEmpty()) {
+  <app-state-panel
+    heading="Nobody new for these filters"
+    text="People you passed can come back after 30 days."
+  >
+    <button matButton="outlined" type="button" (click)="changeFilter()">Change filters</button>
+    <a matButton="outlined" routerLink="/members">Look at all members</a>
+    @if (deck.passed(); as last) {
+      <button matButton type="button" (click)="deck.undo()">
+        <mat-icon svgIcon="undo" />Undo passing {{ last.knownAs }}
+      </button>
+    }
+  </app-state-panel>
+} @else {
+  <app-load-state [of]="deck.batch" />
+}

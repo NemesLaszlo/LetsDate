@@ -106,14 +106,18 @@ async function expectNothingCutOff(page: Page): Promise<void> {
 }
 
 /**
- * The system font of another computer can have wider letters, and people can choose more space between them. The layout has to
- * hold with the spacing that WCAG names for it (1.4.12).
+ * Every computer has its own system font, and people can choose more space between the letters. The layout has to hold with the
+ * widest of the usual fonts (DejaVu Sans on Linux; Verdana has the same widths) and the spacing that WCAG names (1.4.12).
  */
 async function expectRoomForWiderText(page: Page): Promise<void> {
   await page.evaluate(() => {
     // Not a <style> element, which the Content-Security-Policy of the page does not allow.
     const wider = new CSSStyleSheet();
-    wider.replaceSync('* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }');
+    wider.replaceSync(`* {
+      font-family: 'DejaVu Sans', Verdana, sans-serif !important;
+      letter-spacing: 0.12em !important;
+      word-spacing: 0.16em !important;
+    }`);
     document.adoptedStyleSheets.push(wider);
   });
   await expectNoSidewaysScroll(page);

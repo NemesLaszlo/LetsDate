@@ -13,12 +13,12 @@ import { OpenConversation } from './open-conversation';
 describe('MemberGrid', () => {
   it('shows a like at once and takes it back when the server refuses', () => {
     const answer = new Subject<void>();
-    const setLiked = vi.fn(() => answer);
+    const like = vi.fn(() => answer);
     const failed = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: LikesApi, useValue: { setLiked } },
+        { provide: LikesApi, useValue: { like } },
         { provide: MessagesApi, useValue: {} },
         { provide: PhotosApi, useValue: {} },
         { provide: Toasts, useValue: { failed } },
@@ -43,7 +43,7 @@ describe('MemberGrid', () => {
     // A second click has to wait for the answer to the first one.
     heart()?.click();
     fixture.detectChanges();
-    expect(setLiked).toHaveBeenCalledExactlyOnceWith('m2', true);
+    expect(like).toHaveBeenCalledExactlyOnceWith('m2');
     expect(heart()?.getAttribute('aria-pressed')).toBe('true');
 
     answer.error(new AppError('offline'));

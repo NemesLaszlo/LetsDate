@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { AccountApi, SignedInUser } from '../api/account-api';
+import { AccountMemory } from './account-memory';
 import { AppError } from './http/app-error';
 import { Session } from './session';
 
@@ -59,6 +60,37 @@ describe('Session', () => {
     session.ended();
     expect(session.user()).toBeNull();
     expect(navigate).toHaveBeenCalledExactlyOnceWith(...signInPage('/'));
+  });
+
+  describe('forgets what the browser remembers for the account', () => {
+    beforeEach(() => {
+      localStorage.clear();
+      localStorage.setItem('letsdate.theme', 'dark');
+      TestBed.inject(AccountMemory).write('m1', 'filter', { minAge: '30' });
+    });
+
+    it.each([
+      ['after signing out', () => session.signOut()],
+      ['after the account was deleted', () => session.deleteAccount('secret')],
+      ['when the server ends the session', () => session.ended()],
+    ])('%s', async (_name, leave) => {
+      await session.load();
+      expect(localStorage).toHaveLength(2);
+      await leave();
+      expect(Object.keys(localStorage)).toEqual(['letsdate.theme']);
+    });
+
+    it('when the session has ended before the start', async () => {
+      me.mockReturnValue(of(null));
+      await session.load();
+      expect(Object.keys(localStorage)).toEqual(['letsdate.theme']);
+    });
+
+    it('but not when the server does not answer', async () => {
+      me.mockReturnValue(throwError(() => new AppError('offline')));
+      await expect(session.load()).rejects.toThrow();
+      expect(localStorage).toHaveLength(2);
+    });
   });
 
   it('stays when the account could not be deleted', async () => {

@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 /** The page where people start, and where they get to when an address leads nowhere. */
-export const homePath = '/members';
+export const homePath = '/discover';
 
 /** What the application is called. Titles, texts and the bar read it here, because administrators can change it. */
 @Injectable({ providedIn: 'root' })
