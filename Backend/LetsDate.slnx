@@ -5,8 +5,11 @@
   </Folder>
   <Folder Name="/Services/">
     <Project Path="Services.App/Services.App.csproj" />
+    <Project Path="Services.Chat/Services.Chat.csproj" />
     <Project Path="Services.Email/Services.Email.csproj" />
     <Project Path="Services.FileStorage/Services.FileStorage.csproj" />
+    <Project Path="Services.Members/Services.Members.csproj" />
+    <Project Path="Services.Safety/Services.Safety.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="CLAUDE.md" />

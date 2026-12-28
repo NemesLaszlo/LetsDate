@@ -17,11 +17,14 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 | Project | What |
 |---|---|
 | `LetsDate/` | The host. `Program.cs` puts the parts together, `ApiSetup.cs` decides how it answers, `SettingsCheck.cs` collects the checks at the start |
-| `Common/` | Error codes, the data folder, reading of settings. No project of ours below it |
-| `Database/` | `AppDb` with all tables, a class and a folder of migrations for each engine |
+| `Common/` | Error codes, fixed limits, the data folder, reading of settings. No project of ours below it |
+| `Database/` | `AppDb` with all tables, a class and a folder of migrations for each engine, the questions and interests of a new installation |
 | `Services.App/` | Health checks, version, claims of scheduled jobs |
 | `Services.FileStorage/` | `IFileStore`: files in a folder or in one of six other stores |
 | `Services.Email/` | `IEmailSender`: mail over SMTP |
+| `Services.Members/` | Members, their profile and photos, likes, passes and blocks |
+| `Services.Chat/` | Conversations and messages. Uses the members |
+| `Services.Safety/` | Reports. Uses the members and the chat, which know nothing about reports |
 | `submodules/` | CommonLibraries and Cloud.File.Storage.Manager. Never edit them here. The empty files next to them keep our build settings out |
 
 ## Folders of a project
@@ -33,7 +36,7 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 | `Models/` | what is stored, one entity in a file. A project with several areas has a folder for each: `Models/<Area>/` |
 | `Models/DTOs/`, `Models/<Area>/DTOs/` | what goes over the wire, one class in a file with the name of the class |
 | `Services/`, `Services/<Area>/` | the work: `I<Name>Service` next to `<Name>Service`, and what only they use |
-| `Settings/` | the settings classes |
+| `Settings/` | the settings classes, and in `Common/` the fixed limits (`<Name>Limits`) |
 | `Jobs/`, `Filters/`, `Authorization/` | scheduled jobs, filters, permissions |
 
 The namespace is that of the folder. The solution shows the projects in the same order: Common, Services, Tests, submodules.
@@ -59,6 +62,16 @@ The namespace is that of the folder. The solution shows the projects in the same
 - **Tables** derive from `DbModel<T>` and set their lengths and indexes themselves. The key is a `Guid`, `= Guid.CreateVersion7()`, with
   `builder.Property(e => e.Id).ValueGeneratedNever()`: otherwise EF Core takes a new row that is found through a relation for an old one.
 - **Times** are UTC. `AppDb` cuts them to microseconds and gives them back as UTC, so browsers get a `Z`.
+- **Enums** are stored by their names. Renaming a value loses it in the rows that have it.
+- **Foreign keys** say `OnDelete(DeleteBehavior.NoAction)`: no row takes others along. SQL Server refuses two such ways to one table, and most rows
+  also have files. So the code deletes in the right order, and the database refuses when it forgets a table.
+- **Check constraints** are written `[Position] >= 0`; `AppDb` puts the marks of the engine around the names. `database populate` fills numbers from 0 up,
+  so a rule that needs more than that stops the command.
+- **Rows as locks:** whoever changes photos, answers or interests first raises `Member.Revision`, and whoever changes something in a conversation, or
+  blocks, first raises `Conversation.Revision`. That holds the row until the end of the transaction. Only then look at limits and rules.
+- **Lists of members** can pass thousands of rows, so the indexes of `Member` for the two orders also have the columns of the filters. A new filter needs its
+  column there. Two more things keep SQL Server from a plan that takes seconds: the offset is a constant and no parameter, and Discover sorts by
+  an expression. `MemberListSpeedTests` has both and says why.
 - **DTOs** are named `<Entity>DTO`, `Create<Entity>DTO`, `Query<Entity>DTO`. Entities never leave a controller. Copy with `Convert` of CommonLibraries or by hand.
 - **Errors:** `throw Errors.NotFound("There is no such member.")`. Every error has the same body, also a 404 for an unknown address below `/api`.
   A new code goes to the end of `ErrorCode`.
@@ -102,7 +115,10 @@ for engine in Sqlite Postgres SqlServer MySql; do
 done
 ```
 
-A test fails when an engine has no migration for the latest tables.
+A test fails when an engine has no migration for the latest tables. `LetsDate.Tests/Tables/` has the keys, indexes and foreign keys as lists: change them
+together with the table, and give a new table a row in `TestRows.OneOfEach`. `TableRulesTests` and `DatabaseCommandTests` run on SQLite, and with
+`LETSDATE_LIVE_TESTS=1` on the engines whose servers run. With `LETSDATE_SPEED_TESTS=1`,
+`MemberListSpeedTests` measures the list and Discover with 100,000 members.
 
 The application migrates its database at the start. The same and more by command, with the settings of the application or with `--db-type` and
 `--db-connection-string`; `--help` behind each command explains it:

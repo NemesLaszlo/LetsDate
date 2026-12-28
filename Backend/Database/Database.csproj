@@ -16,6 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="../Common/Common.csproj" />
     <ProjectReference Include="../Services.App/Services.App.csproj" />
+    <ProjectReference Include="../Services.Chat/Services.Chat.csproj" />
+    <ProjectReference Include="../Services.Members/Services.Members.csproj" />
+    <ProjectReference Include="../Services.Safety/Services.Safety.csproj" />
   </ItemGroup>
 
 </Project>
