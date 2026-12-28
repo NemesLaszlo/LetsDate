@@ -29,8 +29,7 @@ import { errorText } from './error-text';
         <textarea
           matInput
           cdkTextareaAutosize
-          [cdkAutosizeMinRows]="lines"
-          cdkAutosizeMaxRows="16"
+          [style.min-height.lh]="lines"
           [formField]="field()"
         ></textarea>
       } @else {
@@ -59,6 +58,12 @@ import { errorText } from './error-text';
       }
       <mat-error>{{ error() }}</mat-error>
     </mat-form-field>
+  `,
+  styles: `
+    // Not with the rows of the CDK: it measures a line only once, which can be before the font has its size.
+    textarea {
+      max-height: 16lh;
+    }
   `,
 })
 export class TextField {

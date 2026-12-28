@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ServerProfileCatalogApiService } from '@services/api/server/server-profile-catalog-api.service';
 import { Observable } from 'rxjs';
 import { AppError } from '../../core/http/app-error';
 import { errorInterceptor } from '../../core/http/error-interceptor';
@@ -139,9 +140,29 @@ describe('the classes that ask the server', () => {
     ['Male', 'gender=Male&'],
     ['all', 'gender=Female&gender=Male&'],
   ] as const)('sends the filter "%s"', (gender, text) => {
-    const filter = { gender, minAge: 25, maxAge: 40 };
+    const filter = { ...noFilter, gender, minAge: 25, maxAge: 40 };
     const { line } = exchange(create(ServerDiscoverApi).next(filter, 5), []);
     expect(line).toBe(`GET /api/discover?${text}minAge=25&maxAge=40&count=5`);
+  });
+
+  it('sends country, answer and interests of the filter', () => {
+    const filter = {
+      ...noFilter,
+      country: 'Any',
+      lookingFor: 'LongTerm',
+      interests: ['i1', 'i2'],
+    } as const;
+    const { line } = exchange(create(ServerDiscoverApi).next(filter, 5), []);
+    expect(line).toBe(
+      'GET /api/discover?country=Any&lookingFor=LongTerm&interests=i1&interests=i2&count=5',
+    );
+  });
+
+  it('asks what a profile can have', () => {
+    const catalog = { questions: [], interests: [{ id: 'i1', name: 'Chess' }], parts: [] };
+    const { line, value } = exchange(create(ServerProfileCatalogApiService).get(), catalog);
+    expect(line).toBe('GET /api/profile-catalog');
+    expect(value.interests).toEqual([{ id: 'i1', name: 'Chess' }]);
   });
 
   it('turns the times of a member into dates', () => {

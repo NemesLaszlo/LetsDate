@@ -1,4 +1,5 @@
 using CommonLibraries.AspNetCore.HostedJobs;
+using LetsDate.Common.Services.Saving;
 using LetsDate.Services.App.Models.Jobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,7 +46,7 @@ internal sealed class JobRunService(IServiceScopeFactory scopes, TimeProvider ti
         db.JobRuns.Add(new JobRun { Job = job, LastClaim = now });
         try
         {
-            await db.SaveChangesAsync(cancelToken);
+            await db.SaveDespiteDeadlocksAsync(cancelToken);
             return true;
         }
         catch (DbUpdateException)

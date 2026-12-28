@@ -16,11 +16,18 @@ import { MatOption } from '@angular/material/core';
 import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { errorText } from '../form/error-text';
-import { countryCode, countryName, findCountries } from './countries';
+import {
+  countryCode,
+  countryName,
+  countryOrAnyCode,
+  countryOrAnyName,
+  findCountries,
+  findCountriesOrAny,
+} from './countries';
 
 /**
  * A country, found by typing and chosen from a list. The form gets the two letters of the country, and nothing as long as the
- * text is not the name of one.
+ * text is not the name of one. With `withAny`, it also offers "Any country", whose value is `anyCountry`.
  *
  *     <app-country-field label="Country" [formField]="form.country" />
  */
@@ -41,7 +48,7 @@ import { countryCode, countryName, findCountries } from './countries';
       <input
         #box
         matInput
-        autocomplete="country-name"
+        [autocomplete]="withAny() ? 'off' : 'country-name'"
         [value]="text()"
         [required]="required()"
         [matAutocomplete]="list"
@@ -66,6 +73,7 @@ import { countryCode, countryName, findCountries } from './countries';
 export class CountryField implements FormValueControl<string> {
   readonly value = model('');
   readonly label = input.required<string>();
+  readonly withAny = input(false, { transform: booleanAttribute });
 
   // Filled by the form
   readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
@@ -77,11 +85,13 @@ export class CountryField implements FormValueControl<string> {
   protected readonly text = linkedSignal<string, string>({
     source: this.value,
     computation: (code, before) =>
-      before && countryCode(before.value) === code ? before.value : countryName(code),
+      before && this.codeOf(before.value) === code ? before.value : this.nameOf(code),
   });
   /** What was typed since the field has the focus. Without it, the list has all countries. */
   protected readonly search = signal('');
-  protected readonly found = computed(() => findCountries(this.search()));
+  protected readonly found = computed(() =>
+    this.withAny() ? findCountriesOrAny(this.search()) : findCountries(this.search()),
+  );
   protected readonly error = computed(() => errorText([this], 'Choose a country from the list.'));
   private readonly control = viewChild.required(MatInput);
 
@@ -99,19 +109,19 @@ export class CountryField implements FormValueControl<string> {
   }
 
   reset(): void {
-    this.text.set(countryName(this.value()));
+    this.text.set(this.nameOf(this.value()));
   }
 
   protected type(text: string): void {
     this.search.set(text);
     this.text.set(text);
-    this.value.set(countryCode(text));
+    this.value.set(this.codeOf(text));
   }
 
   protected choose(name: string): void {
     this.search.set('');
     this.text.set(name);
-    this.value.set(countryCode(name));
+    this.value.set(this.codeOf(name));
   }
 
   /** A text that fits only one country means this one. */
@@ -120,5 +130,13 @@ export class CountryField implements FormValueControl<string> {
     if (!this.value() && this.search() && first && others.length === 0) this.choose(first.name);
     else if (this.value()) this.reset();
     this.touch.emit();
+  }
+
+  private nameOf(code: string): string {
+    return this.withAny() ? countryOrAnyName(code) : countryName(code);
+  }
+
+  private codeOf(name: string): string {
+    return this.withAny() ? countryOrAnyCode(name) : countryCode(name);
   }
 }

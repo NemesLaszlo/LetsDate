@@ -4,7 +4,14 @@ describe('member query', () => {
   it('reads the address', () => {
     expect(
       readQuery({ gender: 'Female', minAge: '25', maxAge: '40', orderBy: 'Created', page: '3' }),
-    ).toEqual({ gender: 'Female', minAge: 25, maxAge: 40, orderBy: 'Created', page: 3 });
+    ).toEqual({
+      ...defaultQuery,
+      gender: 'Female',
+      minAge: 25,
+      maxAge: 40,
+      orderBy: 'Created',
+      page: 3,
+    });
   });
 
   it('replaces nonsense by the defaults', () => {
@@ -23,9 +30,12 @@ describe('member query', () => {
 
   it('writes only what differs from the defaults', () => {
     expect(writeQuery({ ...defaultQuery, minAge: 30, page: 2 })).toEqual({
+      country: null,
       gender: null,
       minAge: '30',
       maxAge: null,
+      lookingFor: null,
+      interests: null,
       orderBy: null,
       page: '2',
     });

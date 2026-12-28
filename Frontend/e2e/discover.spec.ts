@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { changeScenario, isPhone, mainNavigation, signedIn, useScenario, userMenu } from './app';
-import { testPages } from './pages';
+import { inMenu, testPages } from './pages';
 
 const name = (page: Page, text: string) => page.getByRole('heading', { level: 2, name: text });
 const pass = (page: Page) => page.getByRole('button', { name: 'Pass', exact: true });
@@ -70,6 +70,20 @@ testPages([
       await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
     },
     fixed: true,
+  },
+  {
+    name: 'part-filter-interests',
+    path: '/discover',
+    heading: 'Daniel, 38',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Filters' }).click();
+      await page.getByRole('combobox', { name: 'Interests' }).click();
+      for (const name of ['Baking', 'Board games', 'Camping', 'Cats', 'Chess']) {
+        await page.getByRole('option', { name }).click();
+      }
+      await expect(page.getByRole('option', { name: 'Coffee' })).toBeDisabled();
+    },
+    ...inMenu,
   },
   {
     name: 'part-match-dialog',
@@ -275,6 +289,19 @@ test('starts with the filter of the last visit, until somebody signs out', async
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/sign-in');
   expect(await remembered(page)).toEqual([]);
+});
+
+test('goes on with the people whom another filter finds', async ({ page }) => {
+  await useScenario(page, signedIn);
+  await page.goto('/discover');
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Looking for' }).click();
+  await page.getByRole('option', { name: 'Not sure yet' }).click();
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page).toHaveURL('/discover?lookingFor=NotSure');
+  await expect(name(page, 'David-Alexander')).toBeVisible();
+  await page.goto('/discover?country=DK');
+  await expect(name(page, 'Nobody new for these filters')).toBeVisible();
 });
 
 test('forgets the filter when the session has ended before the start', async ({ page }) => {

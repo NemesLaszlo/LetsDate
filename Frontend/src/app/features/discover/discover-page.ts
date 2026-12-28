@@ -9,13 +9,15 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
+import { MemberFilterDialogComponent } from '@components/common/member-filter-dialog/member-filter-dialog.component';
+import { MemberFilterDialogData } from '@components/common/member-filter-dialog/member-filter-dialog-data';
+import { MemberFilterOptionsService } from '@services/members/member-filter-options.service';
 import { Member, MemberFilter } from '../../api/members-api';
 import { PhotosApi } from '../../api/photos-api';
-import { ProfileApi } from '../../api/profile-api';
 import { PageFocus } from '../../core/page-focus';
 import { LastFilter } from '../../dating/member-filter/last-filter';
 import {
@@ -32,7 +34,6 @@ import { nameAndAge, ProfileView } from '../../shared/profile-view/profile-view'
 import { LoadState } from '../../shared/states/load-state';
 import { StatePanel } from '../../shared/states/state-panel';
 import { Deck } from './deck';
-import { FilterDialog } from './filter-dialog';
 import { MatchDialog } from './match-dialog';
 import { whyNotShown } from './own-visibility';
 import { Drag, Side, Swipe } from './swipe';
@@ -56,6 +57,7 @@ const leavingTime = 200;
   ],
   templateUrl: './discover-page.html',
   styleUrl: './discover-page.scss',
+  providers: [MemberFilterOptionsService],
   host: { '(document:keydown)': 'press($event)' },
 })
 export class DiscoverPage {
@@ -63,16 +65,26 @@ export class DiscoverPage {
   private readonly dialogs = inject(Dialogs);
   private readonly lastFilter = inject(LastFilter);
   private readonly conversation = inject(OpenConversation);
-  private readonly profileApi = inject(ProfileApi);
+  private readonly options = inject(MemberFilterOptionsService);
 
   // A filter in the address wins over the one of the last visit.
+  readonly country = input<string>();
   readonly gender = input<string>();
   readonly minAge = input<string>();
   readonly maxAge = input<string>();
+  readonly lookingFor = input<string>();
+  readonly interests = input<string>();
 
   private readonly filter = computed(
     () => {
-      const texts = { gender: this.gender(), minAge: this.minAge(), maxAge: this.maxAge() };
+      const texts = {
+        country: this.country(),
+        gender: this.gender(),
+        minAge: this.minAge(),
+        maxAge: this.maxAge(),
+        lookingFor: this.lookingFor(),
+        interests: this.interests(),
+      };
       const isInAddress = Object.values(texts).some((text) => text !== undefined);
       return isInAddress ? readFilter(texts) : (this.lastFilter.filter() ?? noFilter);
     },
@@ -81,10 +93,10 @@ export class DiscoverPage {
   protected readonly filterCount = computed(() => countFilters(this.filter()));
   protected readonly deck = new Deck(this.filter);
 
-  private readonly own = rxResource({ stream: () => this.profileApi.get() });
-  protected readonly notice = computed(() =>
-    this.own.hasValue() ? whyNotShown(this.own.value().photos) : null,
-  );
+  protected readonly notice = computed(() => {
+    const own = this.options.profile();
+    return own ? whyNotShown(own.photos) : null;
+  });
 
   /** The profile that was just liked or passed, as long as it still leaves the page. */
   private readonly leaving = signal<{ member: Member; side: Side } | null>(null);
@@ -179,11 +191,14 @@ export class DiscoverPage {
   }
 
   protected async changeFilter(): Promise<void> {
-    const filter = await this.dialogs.open<MemberFilter, MemberFilter>(FilterDialog, {
-      data: this.filter(),
-      width: '26rem',
-      autoFocus: 'dialog',
-    });
+    const filter = await this.dialogs.open<MemberFilter, MemberFilterDialogData>(
+      MemberFilterDialogComponent,
+      {
+        data: { filter: this.filter(), options: this.options },
+        width: '26rem',
+        autoFocus: 'dialog',
+      },
+    );
     if (!filter) return;
     this.lastFilter.set(filter);
     await this.router.navigate([], { queryParams: writeFilter(filter) });

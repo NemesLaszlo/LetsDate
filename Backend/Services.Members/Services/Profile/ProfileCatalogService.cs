@@ -1,5 +1,6 @@
 using LetsDate.Common;
 using LetsDate.Common.Models;
+using LetsDate.Common.Services.Saving;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Profile;
 using LetsDate.Services.Members.Models.Profile.DTOs;
@@ -65,7 +66,7 @@ internal sealed class ProfileCatalogService(IMembersDbContext db, IOptionsMonito
     {
         try
         {
-            await db.SaveChangesAsync(cancelToken);
+            await db.SaveDespiteDeadlocksAsync(cancelToken);
         }
         catch (DbUpdateException)
         {

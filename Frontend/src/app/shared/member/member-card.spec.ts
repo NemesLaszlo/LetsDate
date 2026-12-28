@@ -41,6 +41,12 @@ describe('MemberCard', () => {
     expect(element.textContent).toContain('Mark, 34');
   });
 
+  it('says where somebody lives, also after a moderator has cleared the town', () => {
+    expect(show(mark).element.textContent).toContain('Budapest, Hungary');
+    TestBed.resetTestingModule();
+    expect(show({ ...mark, city: '' }).element.querySelector('p')?.textContent).toBe('Hungary');
+  });
+
   it('says who is there, and of the others when they were', () => {
     expect(show(mark, true).element.textContent).toContain('Online now');
     TestBed.resetTestingModule();

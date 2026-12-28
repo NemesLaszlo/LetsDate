@@ -15,9 +15,15 @@ class Page {
   readonly form = form(this.model, (path) => required(path.country, { message: 'Missing.' }));
 }
 
+@Component({
+  imports: [CountryField, FormField],
+  template: `<app-country-field withAny label="Country" [formField]="form.country" />`,
+})
+class FilterPage extends Page {}
+
 describe('CountryField', () => {
-  async function show() {
-    const fixture = TestBed.createComponent(Page);
+  async function show(component: typeof Page = Page) {
+    const fixture = TestBed.createComponent(component);
     const loader = TestbedHarnessEnvironment.loader(fixture);
     const field = await loader.getHarness(MatAutocompleteHarness);
     const type = async (text: string) => {
@@ -73,6 +79,25 @@ describe('CountryField', () => {
     page.form().reset({ country: 'HU' });
     expect(await field.getValue()).toBe('Hungary');
     expect(await frame.hasErrors()).toBe(false);
+  });
+
+  it('offers "Any country" in a filter, also when it is typed', async () => {
+    const { page, field, type, country } = await show(FilterPage);
+    await field.focus();
+    const options = await field.getOptions();
+    expect(options).toHaveLength(250);
+    expect(await options[0].getText()).toBe('Any country');
+    await options[0].click();
+    expect(country()).toBe('Any');
+    expect(await field.getValue()).toBe('Any country');
+
+    await type('austria');
+    expect(country()).toBe('AT');
+    await type('any c');
+    await field.blur();
+    expect(country()).toBe('Any');
+    page.form().reset({ country: 'HU' });
+    expect(await field.getValue()).toBe('Hungary');
   });
 
   it('offers all countries first, and none is chosen by the Enter key', async () => {

@@ -1,3 +1,4 @@
+import { interestsNamed } from '@services/api/demo/data/interests';
 import { AppError } from '../../core/http/app-error';
 import { Gender, Member } from '../members-api';
 import { OwnMember, OwnPhoto } from '../profile-api';
@@ -65,8 +66,8 @@ const rows: Row[] = [
     'daniel',
     'Male',
     38,
-    'Graz',
-    'AT',
+    'Pécs',
+    'HU',
     0,
     {
       skin: 'tan',
@@ -81,8 +82,8 @@ const rows: Row[] = [
     'nora',
     'Female',
     27,
-    'Prague',
-    'CZ',
+    'Budapest',
+    'HU',
     0,
     { skin: 'brown', hair: 'curly', hairColor: 'black', clothes: 'sand', background: 'slate' },
   ],
@@ -133,8 +134,8 @@ const rows: Row[] = [
     'adam',
     'Male',
     26,
-    'Warsaw',
-    'PL',
+    'Győr',
+    'HU',
     1500,
     { skin: 'light', hair: 'curly', hairColor: 'chestnut', clothes: 'gray', background: 'slate' },
   ],
@@ -167,12 +168,12 @@ const rows: Row[] = [
     'mira',
     'Female',
     24,
-    'Zagreb',
-    'HR',
+    'Szeged',
+    'HU',
     5800,
     { skin: 'brown', hair: 'bun', hairColor: 'brown', clothes: 'rust', background: 'sky' },
   ],
-  ['gabriel', 'Male', 35, 'Cluj-Napoca', 'RO', 7300, null],
+  ['gabriel', 'Male', 35, 'Debrecen', 'HU', 7300, null],
   [
     'lena',
     'Female',
@@ -186,8 +187,8 @@ const rows: Row[] = [
     'oliver',
     'Male',
     29,
-    'Copenhagen',
-    'DK',
+    'Miskolc',
+    'HU',
     11000,
     { skin: 'light', hair: 'short', hairColor: 'auburn', clothes: 'navy', background: 'sage' },
   ],
@@ -195,8 +196,8 @@ const rows: Row[] = [
     'amara',
     'Female',
     32,
-    'Vienna',
-    'AT',
+    'Budapest',
+    'HU',
     14000,
     {
       skin: 'dark',
@@ -253,9 +254,9 @@ function toPerson(
     likesMe: ['mark', 'adam', 'gabriel', 'nora'].includes(userName),
     aboutMe,
     facts,
-    // The text of a question or an interest is as good as an id here.
+    // The text of a question is as good as an id here.
     answers: answers.map((one) => ({ questionId: one.question, ...one })),
-    interests: interests.map((name) => ({ id: name, name })),
+    interests: interestsNamed(interests),
   };
 }
 

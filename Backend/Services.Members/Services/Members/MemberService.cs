@@ -1,6 +1,7 @@
 using CommonLibraries;
 using LetsDate.Common;
 using LetsDate.Common.Models;
+using LetsDate.Common.Services.Saving;
 using LetsDate.Common.Services.Transactions;
 using LetsDate.Common.Settings;
 using LetsDate.Services.Members.Models.Members;
@@ -38,9 +39,9 @@ internal sealed class MemberService(IMembersDbContext db, IMemberReader reader, 
         db.Members.Add(member);
         try
         {
-            await db.SaveChangesAsync(cancelToken);
+            await db.SaveDespiteDeadlocksAsync(cancelToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (!ex.IsDeadlock())
         {
             // The same form twice at the same moment. The context forgets the row, or the caller would save it once more.
             db.Members.Entry(member).State = EntityState.Detached;

@@ -4,6 +4,18 @@ import angular from 'angular-eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+// New files go to components/, services/ and helpers/. What is older is still in the folders next to them.
+
+const fromArea = {
+  regex: '^@components/(?!common/)',
+  message:
+    'An area does not import from another one. What two of them need goes to components/common/ or services/.',
+};
+const upwards = {
+  regex: '^\\.\\./(?!(\\.\\./)*(api|core|dating|layout|shared)/)',
+  message: 'Use the alias of the folder, such as @components/ or @services/. Only ./ is relative.',
+};
+
 const betweenFeatures =
   'A feature does not import from another one. What two of them need goes to shared/, or to dating/ when it is about dating.';
 
@@ -54,6 +66,26 @@ export default defineConfig([
       'no-console': 'error',
     },
   },
+  // The HTML and the styles of a component have files of their own.
+  {
+    files: ['src/app/components/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      '@angular-eslint/component-max-inline-declarations': [
+        'error',
+        { template: 0, styles: 0, animations: 0 },
+      ],
+    },
+  },
+  {
+    files: ['src/app/{components,helpers,services}/**/*.ts'],
+    ignores: ['src/app/services/api/**'],
+    rules: noImport(fromArea, upwards, fromFeature, fromServer),
+  },
+  {
+    files: ['src/app/services/api/**/*.ts'],
+    rules: noImport(fromArea, upwards, fromFeature),
+  },
   // Features do not know each other, so that each can be built, changed or removed alone.
   {
     files: ['src/app/features/**/*.ts'],
@@ -62,16 +94,17 @@ export default defineConfig([
         regex: '^(\\.\\./)+(?!\\.\\./|api/|core/|dating/|layout/|shared/)',
         message: betweenFeatures,
       },
+      fromArea,
       fromServer,
     ),
   },
   {
     files: ['src/app/api/**/*.ts'],
-    rules: noImport(fromFeature),
+    rules: noImport(fromArea, fromFeature),
   },
   {
     files: ['src/app/{core,dating,layout,shared}/**/*.ts'],
-    rules: noImport(fromFeature, fromServer),
+    rules: noImport(fromArea, fromFeature, fromServer),
   },
   { files: ['src/app/shared/dialog/dialogs.ts'], rules: { 'no-restricted-imports': 'off' } },
   {

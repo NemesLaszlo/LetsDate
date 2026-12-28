@@ -1,0 +1,14 @@
+<mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
+  <mat-label>{{ label() }}</mat-label>
+  <mat-select multiple [formField]="field()">
+    @for (choice of choices(); track choice.value) {
+      <mat-option [value]="choice.value" [disabled]="isDisabled(choice.value)">
+        {{ choice.label }}
+      </mat-option>
+    }
+  </mat-select>
+  @if (hint()) {
+    <mat-hint>{{ hint() }}</mat-hint>
+  }
+  <mat-error>{{ error() }}</mat-error>
+</mat-form-field>

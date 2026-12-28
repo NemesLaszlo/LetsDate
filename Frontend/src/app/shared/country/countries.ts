@@ -12,6 +12,10 @@ export interface Country {
   name: string;
 }
 
+/** What a filter has in place of a country when people can be from everywhere. */
+export const anyCountry = 'Any';
+const anyCountryName = 'Any country';
+
 const names = new Intl.DisplayNames('en', { type: 'region' });
 
 /** What people also type for a country. The two letters of the list work as well. */
@@ -32,6 +36,11 @@ const searched = countries.map((country) => ({
 /** "Hungary" for "HU", and nothing for something else than two letters. */
 export function countryName(code: string): string {
   return /^[A-Z]{2}$/.test(code) ? (names.of(code) ?? code) : '';
+}
+
+/** The same for a filter. */
+export function countryOrAnyName(code: string): string {
+  return code === anyCountry ? anyCountryName : countryName(code);
 }
 
 /** The code of the country with exactly this name, no matter how it is capitalized or accented. Empty when there is none. */
@@ -57,6 +66,18 @@ export function findCountries(text: string): readonly Country[] {
     .filter((one) => one.rank < 3)
     .sort((a, b) => a.rank - b.rank)
     .map((one) => one.country);
+}
+
+/** The code for a filter, which can also have "Any country". */
+export function countryOrAnyCode(name: string): string {
+  return simple(name) === simple(anyCountryName) ? anyCountry : countryCode(name);
+}
+
+/** The countries for a filter, with "Any country" in front as long as the text fits to it. */
+export function findCountriesOrAny(text: string): readonly Country[] {
+  const found = findCountries(text);
+  const fits = simple(anyCountryName).startsWith(simple(text));
+  return fits ? [{ code: anyCountry, name: anyCountryName }, ...found] : found;
 }
 
 /** "Cote d'Ivoire" for "Côte d’Ivoire": lower case, without accents, brackets and curly quotes. */

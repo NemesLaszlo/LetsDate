@@ -1,8 +1,8 @@
 import { Observable } from 'rxjs';
-import type { Gender, MemberFactsDto, MemberOrder } from './generated';
+import type { Gender, LookingFor, MemberFactsDto, MemberOrder } from './generated';
 import { Page } from './page';
 
-export type { Gender, MemberOrder };
+export type { Gender, LookingFor, MemberOrder };
 
 /** A member in a list. The user name is not in here: people sign in with it, so other members do not see it. */
 export interface MemberSummary {
@@ -49,10 +49,15 @@ export interface Member extends MemberSummary {
 
 /** Whom the list and Discover show. */
 export interface MemberFilter {
+  /** The two letters, or `anyCountry`. Without it, the server lists people from the country of the signed-in user. */
+  country?: string;
   /** Without it, the server lists the other gender than that of the signed-in user. */
   gender?: Gender | 'all';
   minAge: number;
   maxAge: number;
+  lookingFor?: LookingFor;
+  /** The ids of up to five. A member with any of them fits. */
+  interests: readonly string[];
 }
 
 export interface MemberQuery extends MemberFilter {
