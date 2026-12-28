@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Linq.Expressions;
 using System.Text;
 using LetsDate.Database;
 using LetsDate.Services.Members.Models.Blocks;
@@ -8,6 +7,7 @@ using LetsDate.Services.Members.Models.Discover;
 using LetsDate.Services.Members.Models.Likes;
 using LetsDate.Services.Members.Models.Members;
 using LetsDate.Services.Members.Models.Profile;
+using LetsDate.Services.Members.Services.Members;
 using LetsDate.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
@@ -79,7 +79,7 @@ public sealed class MemberListSpeedTests(DbType type)
         await using var db = _database.Open();
         foreach (var (where, country) in new (string, Country?)[] { ("large country", LargeCountry), ("small country", SmallCountry), ("any country", null) })
         {
-            var members = visibleMembers(db, _caller);
+            var members = await visibleMembersAsync(db, _caller);
             if (country != null)
                 members = members.Where(m => m.Country == country);
             var one = _interests[..1];
@@ -115,7 +115,7 @@ public sealed class MemberListSpeedTests(DbType type)
                 var since = now.AddDays(-30);
                 var chosen = db.MemberLikes.Where(l => l.SourceId == caller).Select(l => l.TargetId)
                     .Concat(db.MemberPasses.Where(p => p.MemberId == caller && p.CreatedAt > since).Select(p => p.TargetId));
-                var members = visibleMembers(db, caller).Where(m => m.MainPhotoId != null && !chosen.Contains(m.Id));
+                var members = (await visibleMembersAsync(db, caller)).Where(m => m.MainPhotoId != null && !chosen.Contains(m.Id));
                 if (country != null)
                     members = members.Where(m => m.Country == country);
                 // Everybody here is active, so the condition changes nothing in the order. But no index has this order, so the engine reads all members
@@ -130,26 +130,15 @@ public sealed class MemberListSpeedTests(DbType type)
         assertAllWereFast();
     }
 
-    // Who sees whom, as every list asks it. Of these, the women from 18 to 99, which is the widest search.
-    private static IQueryable<Member> visibleMembers(AppDb db, Guid caller)
+    // Whom the caller sees. Of these, the women from 18 to 99, which is the widest search.
+    private static async Task<IQueryable<Member>> visibleMembersAsync(AppDb db, Guid caller)
     {
         var (youngest, oldest) = (DateOnly.FromDateTime(now.AddYears(-18)), DateOnly.FromDateTime(now.AddYears(-100)));
-        var enabled = db.Database.SqlQueryRaw<Account>("SELECT * FROM TestAccounts").Where(a => !a.Disabled);
-        return db.Members.Join(enabled, m => m.Id, a => a.Id, (member, _) => member)
-            .Where(m => m.State == MemberState.Active && m.Id != caller
-                && !db.MemberBlocks.Any(b => b.BlockerId == caller && b.BlockedId == m.Id)
-                && !db.MemberBlocks.Any(b => b.BlockerId == m.Id && b.BlockedId == caller)
-                && m.Gender == Gender.Female && m.BirthDate <= youngest && m.BirthDate > oldest);
+        return (await new MemberVisibility(new CurrentMember(db), new TestAccounts(db), db).VisibleToAsync(caller, CancellationToken.None))
+            .Where(m => m.Gender == Gender.Female && m.BirthDate <= youngest && m.BirthDate > oldest);
     }
 
-    // Skip(offset) would be a parameter, and SQL Server would use the plan of the first page for all others. As a constant, each offset gets a
-    // plan of its own.
-    private static IQueryable<Member> page(IOrderedQueryable<Member> members, int offset)
-    {
-        Expression<Func<int>> constant = () => EF.Constant(offset);
-        return members.Provider.CreateQuery<Member>(Expression.Call(typeof(Queryable), nameof(Queryable.Skip), [typeof(Member)], members.Expression,
-            constant.Body)).Take(12);
-    }
+    private static IQueryable<Member> page(IOrderedQueryable<Member> members, int offset) => MemberReader.Skip(members, offset).Take(12);
 
     private IQueryable<object> cards(AppDb db, IQueryable<Member> members) => members.Select(m => new
     {
@@ -261,41 +250,19 @@ public sealed class MemberListSpeedTests(DbType type)
             await _database.SaveAsync(some);
     }
 
-    // A stand-in for the table of the accounts, in which one of 50 is disabled. Then the engine counts its tables, as it does by itself after some time.
+    // Everybody gets an account, and one of 50 is disabled. Then the engine counts its tables, as it does by itself after some time.
     private async Task finishAsync()
     {
         await using var db = _database.Open();
         db.Database.SetCommandTimeout(TimeSpan.FromMinutes(5));
-        var statements = type switch
+        await TestAccounts.CreateTableAsync(db);
+        await TestAccounts.DisableAsync(db, db.Members.Where(m => m.HeightCm == 170).Select(m => m.Id));
+        await db.Database.ExecuteSqlRawAsync(type switch
         {
-            DbType.Postgres => (string[])
-            [
-                """CREATE TABLE TestAccounts AS SELECT "Id", "HeightCm" = 170 AS "Disabled" FROM "Members" """,
-                """ALTER TABLE TestAccounts ADD PRIMARY KEY ("Id")""",
-                "VACUUM ANALYZE"
-            ],
-            DbType.SqlServer =>
-            [
-                "SELECT Id, CAST(IIF(HeightCm = 170, 1, 0) AS bit) AS Disabled INTO TestAccounts FROM Members",
-                "ALTER TABLE TestAccounts ADD PRIMARY KEY (Id)",
-                "EXEC sp_updatestats"
-            ],
-            DbType.MySql =>
-            [
-                "CREATE TABLE TestAccounts AS SELECT Id, HeightCm = 170 AS Disabled FROM Members",
-                "ALTER TABLE TestAccounts ADD PRIMARY KEY (Id)",
-                "ANALYZE TABLE Members, MemberInterests, MemberLikes, MemberPasses, MemberBlocks, TestAccounts"
-            ],
-            _ =>
-            [
-                "CREATE TABLE TestAccounts (Id TEXT PRIMARY KEY, Disabled INTEGER NOT NULL)",
-                "INSERT INTO TestAccounts SELECT Id, HeightCm = 170 FROM Members",
-                "ANALYZE"
-            ]
-        };
-        foreach (var statement in statements)
-            await db.Database.ExecuteSqlRawAsync(statement);
+            DbType.Postgres => "VACUUM ANALYZE",
+            DbType.SqlServer => "EXEC sp_updatestats",
+            DbType.MySql => "ANALYZE TABLE Members, MemberInterests, MemberLikes, MemberPasses, MemberBlocks, TestAccounts",
+            _ => "ANALYZE"
+        });
     }
-
-    private sealed record Account(Guid Id, bool Disabled);
 }

@@ -16,8 +16,12 @@
     <ProjectReference Include="../Common/Common.csproj" />
     <ProjectReference Include="../Database/Database.csproj" />
     <ProjectReference Include="../Services.App/Services.App.csproj" />
+    <ProjectReference Include="../Services.Chat/Services.Chat.csproj" />
+    <ProjectReference Include="../Services.DemoData/Services.DemoData.csproj" />
     <ProjectReference Include="../Services.Email/Services.Email.csproj" />
     <ProjectReference Include="../Services.FileStorage/Services.FileStorage.csproj" />
+    <ProjectReference Include="../Services.Members/Services.Members.csproj" />
+    <ProjectReference Include="../Services.Safety/Services.Safety.csproj" />
     <ProjectReference Include="../submodules/CommonLibraries/CommonLibraries.Caching/CommonLibraries.Caching.csproj" />
   </ItemGroup>
 

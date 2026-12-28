@@ -6,6 +6,7 @@
   <Folder Name="/Services/">
     <Project Path="Services.App/Services.App.csproj" />
     <Project Path="Services.Chat/Services.Chat.csproj" />
+    <Project Path="Services.DemoData/Services.DemoData.csproj" />
     <Project Path="Services.Email/Services.Email.csproj" />
     <Project Path="Services.FileStorage/Services.FileStorage.csproj" />
     <Project Path="Services.Members/Services.Members.csproj" />
@@ -16,6 +17,7 @@
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
     <File Path="global.json" />
+    <File Path="openapi.json" />
   </Folder>
   <Folder Name="/submodules/" />
   <Folder Name="/submodules/Cloud.File.Storage.Manager/">

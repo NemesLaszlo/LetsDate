@@ -101,11 +101,39 @@ public class StartTests
     }
 
     [Test]
-    public async Task The_version_is_public()
+    public async Task What_the_frontend_asks_first_is_public()
     {
         await using var app = new TestApp();
-        var info = await app.CreateClient().GetFromJsonAsync<JsonObject>("/api/app");
-        Assert.That(info!["version"]!.GetValue<string>(), Does.Match(@"^\d+\.\d+\.\d+$"));
+        var info = (await app.CreateClient().GetFromJsonAsync<JsonObject>("/api/app"))!;
+        Assert.That(info["version"]!.GetValue<string>(), Does.Match(@"^\d+\.\d+\.\d+$"));
+        info.Remove("version");
+        Assert.That(info.ToJsonString(), Is.EqualTo("""
+            {"name":"LetsDate","logo":null,"links":{"privacy":null,"terms":null,"contact":null},"demo":false,
+            "chat":{"transports":["WebSockets","ServerSentEvents","LongPolling"],"whoMayWrite":"Everybody"},
+            "photos":{"maxUploadBytes":10485760,"maxPhotos":8,"requireApproval":true}}
+            """.ReplaceLineEndings("")));
+    }
+
+    [Test]
+    public async Task What_the_frontend_asks_first_follows_the_settings()
+    {
+        await using var app = new TestApp(("PhotoSettings:MaxUploadSize", "500kb"), ("PhotoSettings:MaxPhotosPerMember", "3"),
+            ("PhotoSettings:RequireApproval", "false"), ("ChatSettings:WhoMayWrite", "MutualLikes"), ("DemoData:Enabled", "true"))
+        {
+            Environment = "Demo"
+        };
+        Assert.That(await app.CreateClient().GetStringAsync("/api/app"), Does.Contain("\"demo\":true").And.Contain("\"whoMayWrite\":\"MutualLikes\"")
+            .And.Contain("{\"maxUploadBytes\":512000,\"maxPhotos\":3,\"requireApproval\":false}"));
+    }
+
+    [Test]
+    public async Task Who_reached_a_limit_is_told_when_to_come_back()
+    {
+        await using var app = new TestApp { AddServices = TestController.Add };
+        var response = await app.CreateClient().GetAsync("/api/test/limit");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
+        Assert.That(response.Headers.RetryAfter!.Delta, Is.EqualTo(TimeSpan.FromSeconds(42)));
+        Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("\"error\":\"RateLimited\""));
     }
 
     [TestCase("GET", "/api/nothing", 404, "NotFound")]
@@ -142,7 +170,7 @@ public class StartTests
         var refused = await client.GetAsync("/api/test/forgotten");
         Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         Assert.That(await refused.Content.ReadAsStringAsync(), Does.Contain("\"error\":\"LoginRequired\"").And.Not.Contain("a secret"));
-        client.DefaultRequestHeaders.Add(TestLogin.Header, "ada");
+        TestLogin.SignIn(client, Guid.NewGuid());
         Assert.That(await client.GetStringAsync("/api/test/forgotten"), Is.EqualTo("\"a secret\""));
     }
 
@@ -151,7 +179,7 @@ public class StartTests
     {
         await using var app = new TestApp { AddServices = withLogin };
         var client = app.CreateClient();
-        client.DefaultRequestHeaders.Add(TestLogin.Header, "ada");
+        TestLogin.SignIn(client, Guid.NewGuid());
         var response = await client.GetAsync("/api/test/admins");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("\"error\":\"Forbidden\"").And.Not.Contain("a secret"));

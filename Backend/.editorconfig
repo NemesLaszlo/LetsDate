@@ -25,9 +25,13 @@ dotnet_diagnostic.IDE0005.severity = warning
 dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1873.severity = none
 
-[**/Controllers/**.cs]
-# ASP.NET Core does not call static actions.
+[**/{Controllers,Hubs}/**.cs]
+# ASP.NET Core calls neither static actions nor static methods of a hub.
 dotnet_diagnostic.CA1822.severity = none
+
+[Common/Authorization/Permission.cs]
+# The analyzer keeps this word for a technique of the old .NET Framework.
+dotnet_diagnostic.CA1711.severity = none
 
 [LetsDate.Tests/**.cs]
 # Test names read as sentences with underscores.

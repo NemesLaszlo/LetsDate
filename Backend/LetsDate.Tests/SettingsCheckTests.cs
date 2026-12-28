@@ -1,5 +1,7 @@
 using CommonLibraries;
 using CommonLibraries.AspNetCore.SecurityHeaders;
+using LetsDate.Common;
+using LetsDate.Common.Settings;
 using LetsDate.Database;
 using LetsDate.Services.Email.Settings;
 using LetsDate.Services.FileStorage.Settings;
@@ -7,6 +9,7 @@ using LetsDate.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Serilog.Events;
 
 namespace LetsDate.Tests;
@@ -19,7 +22,7 @@ public class SettingsCheckTests
     {
         Assert.That(find(), Is.Empty);
         using var app = new TestApp();
-        Assert.That(SettingsCheck.FindProblems(app.Services.GetRequiredService<IConfiguration>()), Is.Empty);
+        Assert.That(SettingsCheck.FindProblems(app.Services.GetRequiredService<IConfiguration>(), "Production"), Is.Empty);
     }
 
     [TestCase("DatabaseSettings:Type=Oracle", "DatabaseSettings:Type is \"Oracle\", but it has to be one of Sqlite, Postgres, SqlServer, MySql.")]
@@ -58,8 +61,50 @@ public class SettingsCheckTests
     [TestCase("FileStorage:Minio:UseSsl=abc", "FileStorage:Minio:UseSsl has to be true or false.")]
     [TestCase("EmailSettings:Port=abc", "EmailSettings:Port has to be a whole number.")]
     [TestCase("EmailSettings:Port=", "EmailSettings:Port has to be a whole number.")]
+    [TestCase("PhotoSettings:MaxPhotosPerMember=0", "PhotoSettings:MaxPhotosPerMember has to be a number from 1 to 12.")]
+    [TestCase("PhotoSettings:MaxPhotosPerMember=13", "PhotoSettings:MaxPhotosPerMember has to be a number from 1 to 12.")]
+    [TestCase("PhotoSettings:MaxUploadSize=10", "PhotoSettings:MaxUploadSize has to be a size with its unit, such as 500kb or 10mb.")]
+    [TestCase("PhotoSettings:MaxUploadSize=", "PhotoSettings:MaxUploadSize has to be a size with its unit, such as 500kb or 10mb.")]
+    [TestCase("PhotoSettings:MaxUploadSize=0mb", "PhotoSettings:MaxUploadSize has to be a size with its unit, such as 500kb or 10mb.")]
+    [TestCase("ChatSettings:WhoMayWrite=Nobody", "ChatSettings:WhoMayWrite has to be one of Everybody, MutualLikes.")]
+    [TestCase("ChatSettings:MessagesPerMinute=0", "ChatSettings:MessagesPerMinute has to be a number from 1 to 600.")]
+    [TestCase("ChatSettings:MessagesPerMinute=601", "ChatSettings:MessagesPerMinute has to be a number from 1 to 600.")]
+    [TestCase("ChatSettings:NewConversationsPerDay=0", "ChatSettings:NewConversationsPerDay has to be a number from 1 to 1000.")]
+    [TestCase("ChatSettings:NewConversationsPerDay=1001", "ChatSettings:NewConversationsPerDay has to be a number from 1 to 1000.")]
+    [TestCase("ChatSettings:Transports:WebSockets=false;ChatSettings:Transports:ServerSentEvents=false;ChatSettings:Transports:LongPolling=false",
+        "ChatSettings:Transports switches all three off, but the chat needs at least one way to the browsers.")]
+    [TestCase("ChatSettings:Transports:WebSockets=no", "ChatSettings:Transports:WebSockets has to be true or false.")]
+    [TestCase("SafetySettings:KeepReportsFor=23:00:00", "SafetySettings:KeepReportsFor has to be from 1 to 3650 days, such as 180.00:00:00.")]
+    [TestCase("SafetySettings:KeepReportsFor=3651.00:00:00", "SafetySettings:KeepReportsFor has to be from 1 to 3650 days, such as 180.00:00:00.")]
+    [TestCase("ProfileSettings:Parts:Pets=", "ProfileSettings:Parts:Pets has to be true or false.")]
+    [TestCase("DemoData:Enabled=true", "DemoData:Enabled is true, but the environment is \"Production\". The password of the invented people is public, "
+        + "so they are made only in the environments Development and Demo.")]
     public void A_contradiction_gets_one_sentence(string settings, string expected) =>
         Assert.That(find(settings.Split(';')), Is.EqualTo(new[] { expected }));
+
+    [TestCase("Development")]
+    [TestCase("Demo")]
+    public void Demo_data_is_fine_where_nobody_real_signs_in(string environment) =>
+        Assert.That(findIn(environment, "DemoData:Enabled=true"), Is.Empty);
+
+    [Test]
+    public void An_environment_variable_switches_one_transport_off()
+    {
+        // With a prefix, so the other tests of this process do not see it.
+        const string prefix = "LETSDATE_TEST_TRANSPORT_";
+        Environment.SetEnvironmentVariable($"{prefix}ChatSettings__Transports__LongPolling", "false");
+        var configuration = new ConfigurationBuilder().AddJsonFile(Path.Combine(TestFolders.Backend, "LetsDate/appsettings.json")).AddEnvironmentVariables(prefix).Build();
+        Assert.That(SettingsCheck.FindProblems(configuration, "Production"), Is.Empty);
+        using var services = new ServiceCollection().AddFeatureSettings(configuration).BuildServiceProvider();
+        Assert.That(services.GetRequiredService<IOptions<ChatSettings>>().Value.Transports.GetEnabled(),
+            Is.EqualTo(new[] { ChatTransport.WebSockets, ChatTransport.ServerSentEvents }));
+    }
+
+    // Each switch belongs to a part, so none can be forgotten where profiles are read.
+    [Test]
+    public void Every_part_of_a_profile_has_a_switch_that_is_on() =>
+        Assert.That(typeof(ProfilePartSettings).GetProperties().Where(p => (bool)p.GetValue(new ProfilePartSettings())!).Select(p => p.Name),
+            Is.EqualTo(Enum.GetNames<ProfilePart>()));
 
     [TestCase("S3", 4)]
     [TestCase("AzureBlob", 3)]
@@ -91,7 +136,7 @@ public class SettingsCheckTests
     public void A_null_in_the_file_is_named(string setting)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection([new(setting, null)]).Build();
-        Assert.That(SettingsCheck.FindProblems(configuration), Is.EqualTo(new[] { $"{setting} is null. Write a value, or leave the setting out." }));
+        Assert.That(SettingsCheck.FindProblems(configuration, "Production"), Is.EqualTo(new[] { $"{setting} is null. Write a value, or leave the setting out." }));
     }
 
     [Test]
@@ -123,6 +168,7 @@ public class SettingsCheckTests
     [TestCase("DatabaseSettings", "Type", typeof(DbType))]
     [TestCase("FileStorage", "Type", typeof(FileStoreType))]
     [TestCase("EmailSettings", "Encryption", typeof(EmailEncryption))]
+    [TestCase("ChatSettings", "WhoMayWrite", typeof(ChatPartners))]
     [TestCase("Frame", "Value", typeof(FrameOptions))]
     [TestCase("MinimumLevel", "Default", typeof(LogEventLevel))]
     public void A_choice_lists_all_its_values_and_its_default(string section, string setting, Type values)
@@ -155,6 +201,8 @@ public class SettingsCheckTests
     public void Addresses_for_containers_are_fine() =>
         Assert.That(find("HttpSettings:Urls:0=http://+:8080", "HttpSettings:Urls:1=http://*:8081", "HttpSettings:Urls:2=https://[::1]:8443"), Is.Empty);
 
-    private static IReadOnlyList<string> find(params string[] settings) => SettingsCheck.FindProblems(new ConfigurationBuilder()
-        .AddInMemoryCollection(settings.Select(s => s.Split('=', 2)).ToDictionary(s => s[0], s => (string?)s[1])).Build());
+    private static IReadOnlyList<string> find(params string[] settings) => findIn("Production", settings);
+
+    private static IReadOnlyList<string> findIn(string environment, params string[] settings) => SettingsCheck.FindProblems(new ConfigurationBuilder()
+        .AddInMemoryCollection(settings.Select(s => s.Split('=', 2)).ToDictionary(s => s[0], s => (string?)s[1])).Build(), environment);
 }

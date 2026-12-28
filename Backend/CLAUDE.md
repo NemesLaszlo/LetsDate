@@ -17,14 +17,15 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 | Project | What |
 |---|---|
 | `LetsDate/` | The host. `Program.cs` puts the parts together, `ApiSetup.cs` decides how it answers, `SettingsCheck.cs` collects the checks at the start |
-| `Common/` | Error codes, fixed limits, the data folder, reading of settings. No project of ours below it |
+| `Common/` | What more than one project needs: error codes, permissions, limits and settings, the accounts and transactions as the features see them, the data folder. No project of ours below it |
 | `Database/` | `AppDb` with all tables, a class and a folder of migrations for each engine, the questions and interests of a new installation |
-| `Services.App/` | Health checks, version, claims of scheduled jobs |
+| `Services.App/` | Health checks, `/api/app`, claims of scheduled jobs |
 | `Services.FileStorage/` | `IFileStore`: files in a folder or in one of six other stores |
 | `Services.Email/` | `IEmailSender`: mail over SMTP |
-| `Services.Members/` | Members, their profile and photos, likes, passes and blocks |
-| `Services.Chat/` | Conversations and messages. Uses the members |
-| `Services.Safety/` | Reports. Uses the members and the chat, which know nothing about reports |
+| `Services.Members/` | Members, who sees whom, their profile and photos, likes, passes and blocks, the download of one's own data |
+| `Services.Chat/` | Conversations, messages and the hub. Uses the members |
+| `Services.Safety/` | Reports and the moderators. Uses the members and the chat, which know nothing about reports |
+| `Services.DemoData/` | Invented people |
 | `submodules/` | CommonLibraries and Cloud.File.Storage.Manager. Never edit them here. The empty files next to them keep our build settings out |
 
 ## Folders of a project
@@ -37,9 +38,13 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 | `Models/DTOs/`, `Models/<Area>/DTOs/` | what goes over the wire, one class in a file with the name of the class |
 | `Services/`, `Services/<Area>/` | the work: `I<Name>Service` next to `<Name>Service`, and what only they use |
 | `Settings/` | the settings classes, and in `Common/` the fixed limits (`<Name>Limits`) |
-| `Jobs/`, `Filters/`, `Authorization/` | scheduled jobs, filters, permissions |
+| `Jobs/`, `Filters/`, `Hubs/`, `Authorization/` | scheduled jobs, filters, hubs, permissions |
 
-The namespace is that of the folder. The solution shows the projects in the same order: Common, Services, Tests, submodules.
+The namespace is that of the folder. A project with several areas registers each one in `Services/<Area>/<Area>Registration.cs`, and its `Startup.cs`
+calls them. The solution shows the projects in the same order: Common, Services, Tests, submodules.
+
+A project uses only those below it, and a test has the list. When a feature needs something from one above it, it owns an interface with a stand-in that
+does nothing, and the other one registers the real thing later: `IMemberNotifier` and `IConversationGate` belong to the members, and the chat takes them over.
 
 ## A new feature
 
@@ -55,14 +60,15 @@ The namespace is that of the folder. The solution shows the projects in the same
    [A changed table](#a-changed-table).
 6. New settings: a comment above each value in `LetsDate/appsettings.json`, and a check that `LetsDate/SettingsCheck.cs` calls.
    `ReadSection` finds wrong forms, `CheckJob` also a wrong schedule. How a comment looks is under [Settings](#settings).
-7. Tests in `LetsDate.Tests/`. A public endpoint also gets a line in [Public endpoints](#public-endpoints).
+7. Tests in `LetsDate.Tests/`. `TestEngines` runs a class on all four engines, `TestLogin` signs in, and `TestMembers` adds people to an application.
+   Each endpoint gets a line in `Api/EndpointTable.cs`, and a public one also in [Public endpoints](#public-endpoints).
 
 ## Patterns
 
 - **Tables** derive from `DbModel<T>` and set their lengths and indexes themselves. The key is a `Guid`, `= Guid.CreateVersion7()`, with
   `builder.Property(e => e.Id).ValueGeneratedNever()`: otherwise EF Core takes a new row that is found through a relation for an old one.
 - **Times** are UTC. `AppDb` cuts them to microseconds and gives them back as UTC, so browsers get a `Z`.
-- **Enums** are stored by their names. Renaming a value loses it in the rows that have it.
+- **Enums** are stored by their names, and JSON takes nothing but names. Renaming a value loses it in the rows that have it.
 - **Foreign keys** say `OnDelete(DeleteBehavior.NoAction)`: no row takes others along. SQL Server refuses two such ways to one table, and most rows
   also have files. So the code deletes in the right order, and the database refuses when it forgets a table.
 - **Check constraints** are written `[Position] >= 0`; `AppDb` puts the marks of the engine around the names. `database populate` fills numbers from 0 up,
@@ -72,9 +78,27 @@ The namespace is that of the folder. The solution shows the projects in the same
 - **Lists of members** can pass thousands of rows, so the indexes of `Member` for the two orders also have the columns of the filters. A new filter needs its
   column there. Two more things keep SQL Server from a plan that takes seconds: the offset is a constant and no parameter, and Discover sorts by
   an expression. `MemberListSpeedTests` has both and says why.
-- **DTOs** are named `<Entity>DTO`, `Create<Entity>DTO`, `Query<Entity>DTO`. Entities never leave a controller. Copy with `Convert` of CommonLibraries or by hand.
+- **DTOs** are named `<Entity>DTO` when they go out, `<Action><Entity>DTO` when they come in, and `Query<Entity>DTO` for a filter. Entities never leave a controller.
+- **Text of people** is plain text with `[StringLength]` and `[PlainText]`, which refuses characters that nobody can see. `Trim()` it when it is stored.
+- **Who takes part:** `ActiveMemberFilter` lets only active members into an endpoint that needs a login. `[AllowSuspended]` also lets in members whom a
+  moderator suspended, and `[AllowIncompleteProfile]` everybody with an account. The second one stands on everything for moderators and administrators, because
+  the first administrator has no profile. The hub asks `ICurrentMember` at every call.
+- **Who sees whom:** start at `IMemberVisibility.VisibleToAsync(viewerId)` in every query that shows a member or something of one. Who is missing there
+  answers 404 `NotFound`, the same as somebody who does not exist: nobody may find out that they were blocked.
+- **What somebody sees of a member** is made by `IMemberReader` and nowhere else: cards, profiles, one's own profile and the one for moderators. The user
+  name goes only to moderators.
+- **Accounts:** `User.GetAccountId()` is the signed-in person, in controllers and in the hub (`Context.User`), and the id of the profile. `IAccountQuery` has the user
+  names. The features know nothing else about accounts. There is no login yet, so `Database/Services/AccountQuery.cs` has no accounts and nobody is visible.
+- **Accounts that are being deleted:** somebody can delete the account while a request of it is on its way. Save its rows inside
+  `IAccountQuery.SaveForAsync`, so the answer is 401 and not 500.
+- **Transactions:** `ITransactionService.RunAsync`. A service that is called inside the work of another one joins its transaction. Messages to browsers and the
+  deletion of files go into `AfterCommit`, because nobody can take them back.
+- **Limits:** what an administrator may change is in `<Name>Settings` with a `[Range]`, and is read through `IOptionsMonitor` each time. Everything else is a
+  constant in `<Name>Limits`. Lengths of columns and of input use the same constant.
+- **Own data:** a feature that stores something of a member adds it to the download in its `OwnDataPart`.
 - **Errors:** `throw Errors.NotFound("There is no such member.")`. Every error has the same body, also a 404 for an unknown address below `/api`.
-  A new code goes to the end of `ErrorCode`.
+  A new code goes to its group in `ErrorCode` and gets a method in `Errors`, with a fixed text: what a person typed goes into the details. A limit throws
+  `LimitReachedException`, which adds the header `Retry-After`.
 - **Unique rows:** insert, and look for the other row when `SaveChangesAsync` throws `DbUpdateException`. Each engine reports it differently.
   A refused insert is not logged as an error (`AppDbFactory`).
 - **Changes that two servers can make at once:** `ExecuteUpdateAsync` with the old state in the condition, then check the number of rows.
@@ -86,12 +110,45 @@ The namespace is that of the folder. The solution shows the projects in the same
 - **Mail:** `IEmailSender.IsEnabled` is false without a mail server, and every page that needs mail has another way then.
 - **Readiness:** `AddReadyCheck` only for what a server can do nothing without, which is the database. Everything else that servers share is
   added with `AddOptionalReadyCheck`: if it took a server out, it would take all of them out at once.
-- **Comments** say why, and what goes wrong otherwise. A warning in the log says what is wrong, what can happen and what to do.
+- **Comments in the code** say why, and what goes wrong otherwise. A warning in the log says what is wrong, what can happen and what to do.
 - **`Program.cs`** reads like a table of contents: command line, host, services, start, middleware and endpoints. Each line has a comment that
   says what it adds, and why it is there if the order matters.
 - **Start:** everything that can fail before the first request is inside the `try` of `Program.cs`, with its `step`. It ends in one line, and the
   stack trace is in the log at the level `Debug`.
 - **Time** comes from `TimeProvider`, so tests can move it.
+
+## The API
+
+Controllers are thin: they name the permission and the answers, call a service, and nothing else. An endpoint that has no code yet throws
+`Errors.NotBuiltYet()`, which is a 501, but its input and its answers are described all the same.
+
+- `[Authorize(nameof(Permission.<Name>))]` stands on the controller, or on each action when they differ.
+- `<summary>` says what the endpoint does. `<remarks>Errors: NotFound, RateLimited.</remarks>` names the codes that it can answer with. Those that every
+  endpoint can have (`InvalidInput`, `LoginRequired`, `Forbidden` for a missing permission, `ProfileIncomplete`, `MemberSuspended`, `Unexpected`) are left out.
+- Return the DTO itself for a 200. For everything else name the status and the type: `[ProducesResponseType<PhotoDTO>(StatusCodes.Status201Created)]`.
+- Lists are `PaginationDTO<T>` with `QueryPageDTO`.
+- Whom somebody likes, passes or blocks is in the body of a request and never in its address, because addresses are kept in logs.
+
+`openapi.json` is the description of the API. The frontend makes its client from it, so it is committed. After a change of an endpoint or a DTO write it again:
+
+```bash
+LETSDATE_WRITE_OPENAPI=1 dotnet test LetsDate.slnx --filter Name~The_file_describes_the_API
+```
+
+Without the variable the same test fails when the file is old. `LetsDate.Tests/Api/EndpointTable.cs` has a line for each endpoint with its permission, the profile
+that it needs, its answers and its errors. Tests compare it with the description, and call every endpoint with and without the permission and the profile.
+
+The contract of the hub `/hubs/chat` is `ChatHub` for what a browser can call and `IChatClient` for what the server sends. Each method takes one DTO and answers
+with a `HubAnswerDTO`, which has the same error codes. Their types are in `openapi.json` too, so the client of the frontend has them. What a page misses on the hub it
+gets with `Sync`, so every message there is also in the database.
+
+## Permissions
+
+`Common/Authorization/Permission.cs` has everything that an account can be given, with a comment for each value, and `PermissionTree` says which ones include others.
+Everybody who is signed in has `Public`. `SuperAdmin` includes all others without being told. An endpoint names the one permission it needs.
+
+A new permission needs three things: its value in the enum with a comment, its line in `PermissionTree`, and its name and sentence for the page Users of the frontend.
+The policy for `[Authorize]` follows from the enum. "Not one's own" cannot be said in an attribute: the service checks it.
 
 ## Settings
 
@@ -138,7 +195,7 @@ Every controller needs a login (`MapControllers().RequireAuthorization()`). Thes
 
 | Address | Why |
 |---|---|
-| `/api/app` | The version, which the frontend shows before the login |
+| `/api/app` | Name, links, version and the limits of the server, which the frontend needs before the login |
 | `/health/live` | For the platform: the process answers |
 | `/health/ready` | For the platform: 200 while the database answers. A cache or file store that is away is `Degraded` in the body, and still 200. 503 during a shutdown. It names no reason; that is in the log |
 | `/api/{**rest}` | The error for an unknown address |

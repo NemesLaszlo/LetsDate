@@ -2,9 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using LetsDate.Database;
+using LetsDate.Services.Chat.Hubs;
+using LetsDate.Services.Chat.Models.Live.DTOs;
 using LetsDate.Services.Email.Services;
 using LetsDate.Services.FileStorage.Services;
 using LetsDate.Tests.Infrastructure;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LetsDate.Tests.Live;
@@ -43,6 +46,18 @@ public class LiveTests
         Assert.That((await one.CreateClient().GetAsync("/health/ready")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         await one.Services.GetRequiredService<CommonLibraries.ICache>().SetAsync(_name, ["value"], new() { SlidingExpiration = TimeSpan.FromMinutes(1) });
         Assert.That(await two.Services.GetRequiredService<CommonLibraries.ICache>().GetArrayAsync<string>(_name), Is.EqualTo(new[] { "value" }));
+    }
+
+    [Test]
+    public async Task Redis_carries_the_messages_of_the_hub_to_the_other_servers()
+    {
+        await using var one = new TestApp(LiveServers.Redis) { AddServices = TestLogin.Add };
+        await using var two = new TestApp(LiveServers.Redis) { AddServices = TestLogin.Add };
+        await using var page = await HubPage.OpenAsync(two, Guid.NewGuid());
+        var heard = page.HearAsync<MatchedDTO>(nameof(IChatClient.Matched));
+        var sent = new MatchedDTO { MemberId = Guid.NewGuid(), KnownAs = "Zoë" };
+        await one.Services.GetRequiredService<IHubContext<ChatHub, IChatClient>>().Clients.All.Matched(sent);
+        Assert.That(((await heard).MemberId, (await heard).KnownAs), Is.EqualTo((sent.MemberId, sent.KnownAs)));
     }
 
     [Test]

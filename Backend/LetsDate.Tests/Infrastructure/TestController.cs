@@ -1,3 +1,5 @@
+using LetsDate.Common;
+using LetsDate.Common.Authorization;
 using LetsDate.Services.FileStorage.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -9,6 +11,7 @@ namespace LetsDate.Tests.Infrastructure;
 /// <summary>A stand-in for the controllers of later features. Only tests that add it have it.</summary>
 [ApiController]
 [Route("api/test")]
+[AllowIncompleteProfile]
 public class TestController(IFileStore files) : ControllerBase
 {
     public static void Add(IServiceCollection services) =>
@@ -37,7 +40,10 @@ public class TestController(IFileStore files) : ControllerBase
     [HttpGet("bad"), AllowAnonymous]
     public string FailAsKestrel() => throw new BadHttpRequestException("hidden", StatusCodes.Status400BadRequest);
 
-    [HttpGet("admins"), Authorize(Roles = "Admin")]
+    [HttpGet("limit"), AllowAnonymous]
+    public string FailAtLimit() => throw Errors.TooManyMessages(TimeSpan.FromSeconds(41.2));
+
+    [HttpGet("admins"), Authorize(nameof(Permission.SuperAdmin))]
     public string GetForAdmins() => "a secret";
 
     /// <summary>Has no attribute about logins, as somebody could forget it.</summary>

@@ -1,10 +1,18 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using CommonLibraries;
 using CommonLibraries.Core.ErrorHandling.DTOs;
 using CommonLibraries.Core.Services.Request;
+using LetsDate.Authorization;
 using LetsDate.Common;
+using LetsDate.Filters;
+using LetsDate.Services.Chat.Hubs;
+using LetsDate.Services.Members.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.OpenApi;
 
@@ -20,11 +28,14 @@ internal static class ApiSetup
 
     public static void AddApi(this IServiceCollection services, IConfiguration configuration)
     {
-        var enumsAsText = new JsonStringEnumConverter();
         // Until CommonLibraries is fixed: with views, because its AddBaseServices needs them without adding them.
-        services.AddControllersWithViews().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(enumsAsText));
+        services.AddControllersWithViews(options =>
+        {
+            options.Filters.Add<ActiveMemberFilter>();
+            options.Filters.Add<RetryAfterFilter>();
+        }).AddJsonOptions(options => configureJson(options.JsonSerializerOptions));
         // The same for answers outside the controllers, and for the description of the API.
-        services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(enumsAsText));
+        services.ConfigureHttpJsonOptions(options => configureJson(options.SerializerOptions));
         // One form for all errors: the filters below answer, not [ApiController].
         services.Configure<ApiBehaviorOptions>(options =>
         {
@@ -46,12 +57,21 @@ internal static class ApiSetup
             frontend.RootFolder = FrontendFolder;
             frontend.CacheFor = TimeSpan.FromDays(365);
         });
-        services.AddAuthorization();
-        // The description of the API, from which the frontend builds its client. Every operation gets a name and the form of the errors.
+        // Who may do what: a policy for each permission.
+        services.AddPermissionPolicies();
+        // The description of the API, from which the frontend builds its client.
         services.AddOpenApi(options => options.AddOperationTransformer(async (operation, context, cancelToken) =>
         {
+            // The name of the function in the client.
             if (context.Description.ActionDescriptor is ControllerActionDescriptor action)
                 operation.OperationId = $"{action.ControllerName}_{action.ActionName}";
+            // The permission it needs. Without one it is for everybody.
+            if (context.Description.ActionDescriptor.EndpointMetadata.OfType<IAuthorizeData>().LastOrDefault()?.Policy is { } permission)
+                operation.AddExtension("x-permission", new JsonNodeExtension(JsonValue.Create(permission)));
+            // The same form as the names in JSON. The server takes both.
+            foreach (var parameter in operation.Parameters?.OfType<OpenApiParameter>().Where(p => p.In == ParameterLocation.Query) ?? [])
+                parameter.Name = JsonNamingPolicy.CamelCase.ConvertName(parameter.Name!);
+            describeForm(operation, context.Description);
             var error = await context.GetOrCreateSchemaAsync(typeof(ErrorResponseDTO<ErrorCode>), null, cancelToken);
             context.Document!.AddComponent("ErrorResponseDTO", error);
             operation.Responses!["default"] = new OpenApiResponse
@@ -62,7 +82,32 @@ internal static class ApiSetup
                     ["application/json"] = new() { Schema = new OpenApiSchemaReference("ErrorResponseDTO", context.Document) }
                 }
             };
+        }).AddDocumentTransformer(async (document, context, cancelToken) =>
+        {
+            // What goes over the hub is in no endpoint. The client gets the types from here all the same.
+            foreach (var type in ChatHubTypes.All)
+                document.AddComponent(type.Name, await context.GetOrCreateSchemaAsync(type, null, cancelToken));
         }));
+    }
+
+    // The fields of a form get neither the names of JSON nor the mark "required", and its text is that of the last parameter.
+    private static void describeForm(OpenApiOperation operation, ApiDescription description)
+    {
+        if (operation.RequestBody is not OpenApiRequestBody { Content: { } content } body
+            || !content.TryGetValue("multipart/form-data", out var form) || form.Schema is not OpenApiSchema { Properties: { } fields } schema)
+            return;
+        body.Description = null;
+        schema.Properties = fields.ToDictionary(f => JsonNamingPolicy.CamelCase.ConvertName(f.Key), f => f.Value);
+        schema.Required = description.ParameterDescriptions.Where(p => p.ModelMetadata?.IsRequired == true)
+            .Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name)).Where(schema.Properties.ContainsKey).ToHashSet();
+    }
+
+    private static void configureJson(JsonSerializerOptions json)
+    {
+        // By their names. A number would also be taken when no value has it.
+        json.Converters.Add(new JsonStringEnumConverter(null, allowIntegerValues: false));
+        // A number is a number. Otherwise "20" would be one too, and the types of the frontend would say "number or text" everywhere.
+        json.NumberHandling = JsonNumberHandling.Strict;
     }
 
     public static void UseApi(this WebApplication app)

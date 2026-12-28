@@ -8,4 +8,10 @@ public static class ProfileLimits
     public const int AnswerLength = 150;
 
     public const int InterestLength = 40;
+
+    /// <summary>How many questions a member can answer.</summary>
+    public const int MaxAnswers = 3;
+
+    /// <summary>How many interests a member can have, and a search can ask for.</summary>
+    public const int MaxInterests = 5;
 }

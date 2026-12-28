@@ -5,6 +5,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <!-- SkiaSharp itself brings its native part for Windows and macOS only. This one needs no fonts on the server. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Common/Common.csproj" />
     <ProjectReference Include="../Services.FileStorage/Services.FileStorage.csproj" />
   </ItemGroup>
