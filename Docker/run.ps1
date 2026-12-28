@@ -33,10 +33,8 @@ if (-not (Get-Command docker -ErrorAction Ignore)) {
 }
 docker info --format '{{.ServerVersion}}' | Out-Null
 if ($LASTEXITCODE -ne 0) { Stop-WithMessage 'Docker does not answer. Start Docker, and check that you may use it: docker info' }
-foreach ($library in 'CommonLibraries', 'Cloud.File.Storage.Manager') {
-    if (-not (Get-ChildItem "$PSScriptRoot/../Backend/submodules/$library" -ErrorAction Ignore)) {
-        Stop-WithMessage "Backend/submodules/$library is empty. Run this in the folder of LetsDate, then start again:", '  git submodule update --init'
-    }
+if (-not (Get-ChildItem "$PSScriptRoot/../Backend/submodules/CommonLibraries" -ErrorAction Ignore)) {
+    Stop-WithMessage 'Backend/submodules/CommonLibraries is empty. Run this in the folder of LetsDate, then start again:', '  git submodule update --init'
 }
 
 # 2. The image.

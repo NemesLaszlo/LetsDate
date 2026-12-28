@@ -20,13 +20,13 @@ The tests in `LetsDate.Tests/Live/` need real servers; `compose.yaml` there star
 | `Common/` | What more than one project needs: error codes, permissions, limits and settings, the accounts and transactions as the features see them. No project of ours below it |
 | `Database/` | `AppDb` with all tables, a class and a folder of migrations for each engine, the questions and interests of a new installation |
 | `Services.App/` | The application itself: `IAppService` (start time, instance, version, database, folder), `IAppInitService` (what is done once at the start), health checks, claims of scheduled jobs |
-| `Services.FileStorage/` | `IFileStore`: files in a folder or in one of six other stores |
+| `Services.FileStorage/` | `IFileStore`: files in a folder or in one of six other stores, with the packages of [Cloud.File.Storage.Manager](https://github.com/NemesLaszlo/Cloud.File.Storage.Manager) |
 | `Services.Email/` | `IEmailSender`: mail over SMTP |
 | `Services.Members/` | Members, who sees whom, their profile and photos, likes, passes and blocks, the download of one's own data |
 | `Services.Chat/` | Conversations, messages and the hub. Uses the members |
 | `Services.Safety/` | Reports and the moderators. Uses the members and the chat, which know nothing about reports |
 | `Services.DemoData/` | Invented people |
-| `submodules/` | CommonLibraries and Cloud.File.Storage.Manager. Never edit them here. The empty files next to them keep our build settings out |
+| `submodules/` | CommonLibraries. Never edit it here |
 
 ## Folders of a project
 

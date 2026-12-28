@@ -39,15 +39,13 @@ WORKDIR /src/Backend
 # The project files alone, each in its folder. They say which packages are needed.
 COPY --parents Backend/global.json Backend/**/*.csproj Backend/**/Directory.*.props Backend/**/Directory.*.targets /src/
 
-# Two libraries come from repositories of their own (git submodules). A plain "git clone" leaves their folders empty, and the compiler would
+# CommonLibraries comes from a repository of its own (a git submodule). A plain "git clone" leaves its folder empty, and the compiler would
 # only report hundreds of missing names.
-RUN for library in CommonLibraries Cloud.File.Storage.Manager; do \
-        if [ -z "$(find "submodules/$library" -name '*.csproj' 2>/dev/null)" ]; then \
-            echo "Backend/submodules/$library is empty. Run this in the folder of LetsDate, then build again:"; \
-            echo "    git submodule update --init"; \
-            exit 1; \
-        fi; \
-    done
+RUN if [ -z "$(find submodules/CommonLibraries -name '*.csproj' 2>/dev/null)" ]; then \
+        echo "Backend/submodules/CommonLibraries is empty. Run this in the folder of LetsDate, then build again:"; \
+        echo "    git submodule update --init"; \
+        exit 1; \
+    fi
 
 # The packages, only the variants for this kind of Linux and processor. "locked": two builds at once would unpack into the same folder, so one
 # waits for the other.

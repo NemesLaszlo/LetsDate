@@ -114,7 +114,7 @@ Keep `my-values.yaml` with it, and the passwords from your Secrets in the place 
    git submodule update --init
    ```
 
-   Do not leave out the last line. `git pull` alone does not bring the two libraries.
+   Do not leave out the last line. `git pull` alone does not bring the library that LetsDate is built with.
 3. **Build and install it:**
 
    | Way | Commands |

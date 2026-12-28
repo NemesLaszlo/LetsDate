@@ -7,6 +7,14 @@
 
   <!-- Packages of Microsoft stay on 10.0.x, like the runtime. -->
   <ItemGroup>
+    <PackageVersion Include="Cloud.File.Storage.Manager.AmazonS3" Version="3.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.AzureBlob" Version="4.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.Box" Version="3.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.Common" Version="4.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.GoogleCloudStorage" Version="2.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.Minio" Version="3.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.Physical" Version="3.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.SharePoint" Version="3.0.0" />
     <PackageVersion Include="MailKit" Version="5.2.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.16" />

@@ -28,10 +28,8 @@ compose=(docker compose --file "$file")
 # 1. Is everything there?
 docker compose version >/dev/null 2>&1 || fail "Docker with Compose is not installed. See https://docs.docker.com/get-started/get-docker/"
 docker info >/dev/null 2>&1 || fail "Docker does not answer. Start Docker, and check that you may use it: docker info"
-for library in CommonLibraries Cloud.File.Storage.Manager; do
-  [ -n "$(ls "../Backend/submodules/$library" 2>/dev/null)" ] ||
-    fail "Backend/submodules/$library is empty. Run this in the folder of LetsDate, then start again:" "  git submodule update --init"
-done
+[ -n "$(ls ../Backend/submodules/CommonLibraries 2>/dev/null)" ] ||
+  fail "Backend/submodules/CommonLibraries is empty. Run this in the folder of LetsDate, then start again:" "  git submodule update --init"
 
 # 2. The image.
 echo "Building the image ..."

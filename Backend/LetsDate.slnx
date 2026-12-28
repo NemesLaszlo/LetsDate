@@ -20,16 +20,6 @@
     <File Path="openapi.json" />
   </Folder>
   <Folder Name="/submodules/" />
-  <Folder Name="/submodules/Cloud.File.Storage.Manager/">
-    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.AmazonS3/Cloud.File.Storage.Manager.AmazonS3.csproj" />
-    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.AzureBlob/Cloud.File.Storage.Manager.AzureBlob.csproj" />
-    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.Box/Cloud.File.Storage.Manager.Box.csproj" />
-    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.Common/Cloud.File.Storage.Manager.Common.csproj" />
-    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.GoogleCloudStorage/Cloud.File.Storage.Manager.GoogleCloudStorage.csproj" />
-    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.Minio/Cloud.File.Storage.Manager.Minio.csproj" />
-    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.Physical/Cloud.File.Storage.Manager.Physical.csproj" />
-    <Project Path="submodules/Cloud.File.Storage.Manager/Cloud.File.Storage.Manager.SharePoint/Cloud.File.Storage.Manager.SharePoint.csproj" />
-  </Folder>
   <Folder Name="/submodules/CommonLibraries/">
     <Project Path="submodules/CommonLibraries/CommonLibraries.AspNetCore/CommonLibraries.AspNetCore.csproj" />
     <Project Path="submodules/CommonLibraries/CommonLibraries.Caching/CommonLibraries.Caching.csproj" />

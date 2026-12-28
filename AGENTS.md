@@ -60,7 +60,7 @@ not available, name opus for the run and record that the second opinion was lost
 | Path | What |
 |---|---|
 | `Backend/` | ASP.NET Core on .NET 10: the host `LetsDate/`, one project `Services.*` for each feature, `Database/` with the migrations, `Common/`, `LetsDate.Tests/` |
-| `Backend/submodules/` | [CommonLibraries](https://github.com/NemesLaszlo/CommonLibraries) (accounts, errors, jobs, cache, headers) and [Cloud.File.Storage.Manager](https://github.com/NemesLaszlo/Cloud.File.Storage.Manager) (files) |
+| `Backend/submodules/` | [CommonLibraries](https://github.com/NemesLaszlo/CommonLibraries) (accounts, errors, jobs, cache, headers) |
 | `Frontend/` | The Angular application |
 | `Docker/` | Dockerfile, compose files, run scripts, Helm chart, local Kubernetes test |
 | `Wiki/` | The documentation, with its diagrams (`.drawio` and `.png`) and screenshots |

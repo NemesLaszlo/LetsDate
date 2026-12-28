@@ -46,7 +46,7 @@ You also need Git, to get the source code. It is a program that copies a project
 git clone --recurse-submodules https://github.com/NemesLaszlo/LetsDate.git
 ```
 
-This makes a folder `LetsDate`. With `--recurse-submodules` you also get two libraries that LetsDate is built with. If you forgot it, run this in the
+This makes a folder `LetsDate`. With `--recurse-submodules` you also get a library that LetsDate is built with. If you forgot it, run this in the
 folder:
 
 ```bash
