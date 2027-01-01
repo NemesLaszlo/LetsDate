@@ -1,0 +1,60 @@
+{{- $namespace := printf "-n %s" .Values.nameSpace -}}
+{{- $outside := or .Values.advanced.ingress.enabled .Values.advanced.gateway.enabled -}}
+{{- $settings := include "letsdate.appSettingsJson" . | fromJson -}}
+LetsDate is installed{{ if .Release.IsUpgrade }} again, with the new values{{ end }}. This waits until it has started:
+
+  kubectl rollout status deployment/{{ .Values.advanced.app.deploymentName }} {{ $namespace }}
+
+If it does not start, these say why:
+
+  kubectl get pods {{ $namespace }}
+  kubectl describe pods -l app={{ .Values.advanced.app.podName }} {{ $namespace }}
+  kubectl logs deployment/{{ .Values.advanced.app.deploymentName }} {{ $namespace }} --all-containers
+{{- if .Release.IsInstall }}
+
+CREATE THE ADMINISTRATOR
+{{- if or $outside (ne .Values.app.serviceType "ClusterIP") }}
+Do it now: the first visitor can do that, whoever it is, and with these values others can reach the application already.
+{{- else }}
+Create the administrator right after the installation, before the application is reachable for others: the first visitor can do that,
+whoever it is.
+{{- end }}
+This opens a way from your computer only. Keep it running, and open http://localhost:8080 in the browser:
+
+  kubectl port-forward service/{{ .Values.advanced.app.serviceName }} 8080:{{ .Values.advanced.app.servicePort }} {{ $namespace }}
+{{- if not $outside }}
+
+To let others in afterwards, turn on advanced.ingress or advanced.gateway, and run "helm upgrade" (Step 7 in Wiki/Install-Kubernetes.md).
+{{- end }}
+{{- end }}
+{{- with and $outside ($settings.HttpSettings | default dict).PublicUrl }}
+
+THE ADDRESS
+{{ . }}
+{{- end }}
+{{- $transports := ($settings.ChatSettings | default dict).Transports | default dict }}
+{{- if and (gt (int .Values.app.replicationFactor) 1) (or $transports.ServerSentEvents $transports.LongPolling) }}
+
+STICKY SESSIONS
+There are {{ .Values.app.replicationFactor }} servers, and each browser has to stay on one of them. Otherwise connections of the chat break again and again. The
+ingress controller has to do that, and the chart cannot see whether it does: see Wiki/Proxies-and-Sticky-Sessions.md.
+{{- end }}
+{{- $lost := list }}
+{{- if and (not .Values.app.fileStorage.persistence.enabled) (eq (($settings.FileStorage | default dict).Type | default "Physical" | toString | lower) "physical") }}
+{{- $lost = append $lost "the files of the members (app.fileStorage.persistence.enabled is false)" }}
+{{- end }}
+{{- if and (not .Values.internalDatabase.skipDeployment) (not .Values.internalDatabase.persistence.enabled) }}
+{{- $lost = append $lost "the built-in database (internalDatabase.persistence.enabled is false)" }}
+{{- end }}
+{{- if $lost }}
+
+WARNING: NOT KEPT
+A restart of the pod deletes {{ join " and " $lost }}.
+{{- end }}
+{{- $secret := `(?i)"([a-z]*(password|passphrase|secret|(secret|access|account|private)key))"\s*:\s*"[^"]+"|"(internaldb|configuration)"\s*:\s*"[^"]*password\s*=` }}
+{{- if regexMatch $secret (include "letsdate.appSettingsJson" .) }}
+
+WARNING: A PASSWORD OR KEY IN appsettings.json
+Everybody who may look into the namespace can read it there. Move it into a Secret, and remove it from the file (Step 6 in
+Wiki/Install-Kubernetes.md).
+{{- end }}

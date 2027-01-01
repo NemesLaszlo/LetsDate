@@ -1,0 +1,316 @@
+# The values of the Kubernetes installation. The settings of the application are in appsettings.json next to this file.
+# Everything starts without a change except for app.image, which you build and bring into the cluster first. The guide is
+# Wiki/Install-Kubernetes.md.
+#
+# Keep your changes in files of your own, so that a new version of the chart does not touch them:
+#   helm install letsdate . --values my-values.yaml --set-file appSettings=my-appsettings.json
+
+
+####### BASIC SETTINGS ########
+
+# The Kubernetes namespace to use
+nameSpace: "letsdate-namespace"
+# true: the chart creates the namespace. false: it exists already, for example because you created Secrets in it first.
+# NOTE: Read "Keeping the data" in the guide before you change this to false on an existing installation.
+installNameSpace: true
+# Only with installNameSpace: true. Whether "helm uninstall" keeps the namespace with the volumes in it. Options:
+# - empty: yes for a new namespace. An upgrade leaves a namespace that is not marked as it is
+# - true: an upgrade marks it too, which needs the right to change namespaces
+# - false: never marks it. WARNING: "helm uninstall" then deletes the namespace with all data in it
+keepNameSpace: ""
+
+
+# For every container: the application, PostgreSQL, Redis and the steps before the start
+global:
+  # IfNotPresent: a node downloads an image once, so a restart does not depend on the registry. "Always" asks the registry at each start.
+  # NOTE: An app.image without a registry in its name is never downloaded. It has to be in the cluster already.
+  # PostgreSQL, Redis and busybox are not updated with the application. Raise their tags from time to time, see the "image" values below.
+  imagePullPolicy: "IfNotPresent"
+  # The Secrets with the login of your registry. Example: [registry-login]. Create one with
+  #   kubectl create secret docker-registry registry-login -n letsdate-namespace --docker-server=registry.example.com --docker-username=...
+  imagePullSecrets: []
+
+
+app:
+  # The image of the application. Nobody publishes it: build it, and bring it into your registry or your local cluster (Step 2 of the guide).
+  # Example: registry.example.com/letsdate:2.0.0
+  # NOTE: Give each build a new tag. With the same tag, the cluster goes on with the old image.
+  image: letsdate:latest
+  # How the application can be reached from outside of the cluster. Options:
+  # - ClusterIP: only through an Ingress, a Gateway or "kubectl port-forward"
+  # - NodePort: also on a port of every node
+  # - LoadBalancer: also through a load balancer of your platform
+  # WARNING: The first visitor becomes the administrator. Create yours before you open the application to others.
+  serviceType: ClusterIP
+  # Annotations of the Service, for example for an INTERNAL load balancer:
+  #   GKE:   networking.gke.io/load-balancer-type: "Internal"
+  #   AWS:   service.beta.kubernetes.io/aws-load-balancer-scheme: "internal"
+  #   Azure: service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+  # Some ingress controllers read here that a browser stays on one server (see replicationFactor). Example for Traefik:
+  #   traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+  # All lines for Traefik and the others are in Wiki/Proxies-and-Sticky-Sessions.md.
+  serviceAnnotations: {}
+  # Annotations of the application pods, for controllers such as a secret injector or a service mesh. Example (HashiCorp Vault):
+  #   vault.hashicorp.com/agent-inject: "true"
+  #   vault.hashicorp.com/role: "letsdate"
+  podAnnotations: {}
+  # The public host name, for the Ingress and the Gateway route. Empty: the host of HttpSettings.PublicUrl in appsettings.json.
+  hostName: ""
+  # The number of servers. More than one needs:
+  # - a database server and Redis, as the chart has them by default
+  # - an external file storage (S3, Azure Blob, ...) in appsettings.json with fileStorage.persistence.enabled: false below, or the accessMode
+  #   ReadWriteMany there
+  # - sticky sessions in your ingress controller, see Wiki/Proxies-and-Sticky-Sessions.md
+  # The chart refuses a number that the database, the cache or the files do not allow. It cannot see the sticky sessions.
+  replicationFactor: 1
+  # How many seconds a start may take. After that, Kubernetes starts the pod again. A new version updates the database at its start, so raise
+  # this before the update of a very large one.
+  startSeconds: 600
+  # The chart refuses SQLite without a volume, because the database would be gone at every restart. true allows it, only for trying things out.
+  allowNonPersistentSqlite: false
+  # The volume for the files of the members (FileStorage.Type "Physical" in appsettings.json), mounted at /app/data. A SQLite database is kept
+  # there too.
+  fileStorage:
+    persistence:
+      # false: for an external file storage together with a database server. With "Physical", the files are LOST at every restart of the pod.
+      enabled: true
+      # The size. Plan for the number and size of the photos. Most storage classes can enlarge a volume later, none can shrink it.
+      size: 10Gi
+      # The storage class. Empty: the default of the cluster. "kubectl get storageclass" lists them. Use a durable one with encryption:
+      #   AWS EKS: gp3    Azure AKS: managed-csi    Google GKE: premium-rwo
+      # "helm uninstall" and "helm upgrade" keep the volume. Deleting its claim deletes the files, unless the class has reclaimPolicy: Retain.
+      # NOTE: A hostPath class keeps the data on the disk of one node. SQLite needs a disk and breaks on a network share (NFS, SMB).
+      storageClass: ""
+      # Who can use the volume. Options:
+      # - ReadWriteOnce, ReadWriteOncePod: one server. An update stops it before the new one starts, so the application is away for a moment
+      # - ReadWriteMany: several servers. Needs a class for it (NFS, EFS, Azure Files, Filestore), not one of those above
+      accessMode: ReadWriteOnce
+      # A claim of your own in place of the one that the chart creates. Set accessMode to what it can do. The user 1654 has to be able to write.
+      existingClaim: ""
+    # Google Cloud Storage without a key, with Workload Identity on GKE: the e-mail of the Google service account that may use the bucket.
+    # Leave ClientEmail and PrivateKey empty in appsettings.json then. Workload Identity has to be on in the cluster. Allow the Google account to
+    # use the bucket, and the Kubernetes account <advanced.app.deploymentName>-sa to use the Google account:
+    #   gcloud storage buckets add-iam-policy-binding gs://BUCKET --role roles/storage.objectAdmin \
+    #     --member "serviceAccount:NAME@PROJECT.iam.gserviceaccount.com"
+    #   gcloud iam service-accounts add-iam-policy-binding NAME@PROJECT.iam.gserviceaccount.com --role roles/iam.workloadIdentityUser \
+    #     --member "serviceAccount:PROJECT.svc.id.goog[letsdate-namespace/letsdate-deployment-sa]"
+    gcpWorkloadIdentity:
+      gcpServiceAccount: ""
+  logs:
+    # A claim of your own for the log files of all servers, so that they stay and each server can show those of the others.
+    # Empty: the files are gone with the pod, and "kubectl logs" shows what it wrote.
+    # NOTE: With several servers it has to be ReadWriteMany. The user 1654 has to be able to write. Nobody deletes the files of old pods.
+    existingClaim: ""
+  # Environment variables that are no settings of appsettings.json, in the form of Kubernetes. Example:
+  #   - name: TZ
+  #     value: Europe/Berlin
+  # WARNING: Everybody who may look into the namespace can read them. Passwords belong in "secrets".
+  extraEnv: []
+  # What a server is guaranteed (requests) and what it gets at most (limits). Above its memory limit, it is stopped and started again.
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+    limits:
+      memory: 1Gi
+      cpu: 2000m
+
+
+# The content of appsettings.json, when you keep your own copy outside of the chart. Empty: the file next to this one.
+# Set it with --set-file appSettings=my-appsettings.json, at every "helm upgrade" too.
+appSettings: ""
+
+
+# The image of two small steps: the wait for Redis, and internalDatabase.fixDataPermissions
+busyboxImage: "busybox:1.38.0"
+
+
+# The built-in PostgreSQL: one server with a volume. Good for small installations and for trying things out. For high availability, take a
+# database service (Amazon RDS, Azure Database, Cloud SQL, ...) and set skipDeployment: true.
+internalDatabase:
+  # true: no PostgreSQL is deployed. Choose the database in appsettings.json -> ConnectionStrings, and write its connection string into a
+  # Secret, see "secrets" below.
+  skipDeployment: false
+  # true: a step that runs as root gives the volume to PostgreSQL. Only needed when the log of the database says "Permission denied", because
+  # the storage ignores fsGroup (hostPath, some local clusters). Clusters with strict policies forbid it.
+  fixDataPermissions: false
+  persistence:
+    # false: the database is LOST with every restart of its pod. Only for trying things out.
+    enabled: true
+    # A claim of your own in place of the one that the chart creates
+    existingClaim: ""
+    # Empty: the default class of the cluster. See app.fileStorage.persistence.storageClass
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 5Gi
+  # Can come from your own registry. The application pod uses it too, for the step that waits for the database.
+  # NOTE: It runs as user 70, the one of the alpine images. For an image on Debian, change runAsUser to 999 in templates/internaldb.yaml (and
+  # fsGroup) and in the step wait-for-db of templates/app.yaml.
+  # NOTE: PostgreSQL does not start on the data of another major version (the 19). Dump and restore the data when you change it, see "Update the
+  # built-in PostgreSQL" in the guide.
+  image: "postgres:19-alpine"
+  # The login of the database. PostgreSQL takes it over when it creates the database, and ignores later changes here. How to change the password:
+  # Step 3 of the guide.
+  settings:
+    userName: letsdate
+    # Empty: the chart makes a random password, and keeps it in the Secret <advanced.db.secretName> at every upgrade.
+    # WARNING: Tools that only render the chart (Argo CD, "helm template") cannot read the old one and make a new one each time. Use
+    # existingSecret with them.
+    password: ""
+    # A Secret of your own in place of "password", with two keys: POSTGRES_PASSWORD, and ConnectionStrings__InternalDb for the application,
+    # such as Host=db;Port=5432;Database=letsdate;Username=letsdate;Password=...
+    existingSecret: ""
+    dbName: letsdate
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+    limits:
+      memory: 1Gi
+      cpu: 1000m
+
+
+# The built-in Redis. The servers share it: it says who is online, and brings chat messages from one server to the other. It keeps nothing that
+# has to last.
+cacheSystem:
+  # true: no Redis is deployed. Name yours in appsettings.json -> CacheSettings, or choose "InMemory" there for a single server.
+  skipDeployment: false
+  # Can come from your own registry. It runs as user 999.
+  image: "redis:8-alpine"
+  resources:
+    requests:
+      memory: 64Mi
+      cpu: 50m
+    limits:
+      memory: 512Mi
+      cpu: 500m
+
+
+# Only pods of this namespace can reach the built-in PostgreSQL and Redis. Redis has no password, so this is its protection.
+# NOTE: Your network plugin has to support NetworkPolicy (Calico, Cilium, ...). Without that, the policies have no effect.
+internalServicesNetworkPolicy:
+  # false: you control the access yourself. Policies add up, so a stricter one of yours has no effect next to these. Select the pods by the label
+  # letsdate-internal-service: db (or cache) in your own ones.
+  enabled: true
+  # Others who may connect, as in a NetworkPolicy of Kubernetes. Example, a backup job in the namespace "backup":
+  #   - from:
+  #     - namespaceSelector:
+  #         matchLabels:
+  #           kubernetes.io/metadata.name: backup
+  extraIngress: []
+
+
+# Passwords and keys. They come before appsettings.json, which everybody who may look into the namespace can read. You create the Secrets, by hand
+# or with a tool such as the External Secrets Operator, and only name them here.
+# NOTE: The chart checks the types of the database, the cache and the file storage. Choose them in appsettings.json, not here.
+# After a change in a Secret, start the servers again: kubectl rollout restart deployment/letsdate-deployment -n letsdate-namespace
+secrets:
+  # A Secret whose keys are names of settings, with two underscores for each level. Example: letsdate-secrets, created with
+  #   kubectl create secret generic letsdate-secrets -n letsdate-namespace --from-env-file=secrets.env
+  # from a file with one line for each setting:
+  #   ConnectionStrings__InternalDb=Host=db.example.com;Database=letsdate;Username=...;Password=...
+  #   CacheSettings__RedisCacheSettings__Configuration=redis.example.com:6380,password=...,ssl=true
+  #   EmailSettings__SmtpPassword=...
+  # WARNING: Kubernetes skips a key without a message when it is no valid name of an environment variable.
+  envFromSecret: ""
+  # Single keys of Secrets with other names. Example:
+  #   - name: ConnectionStrings__InternalDb
+  #     secretName: database-login
+  #     key: connection-string
+  env: []
+  # Secrets that the application reads as files, such as a certificate. Each one becomes the folder /etc/letsdate/<name of the Secret>.
+  # Example: [letsdate-key]
+  files: []
+
+
+# Certificates of your own certificate authority, when a server that the application calls (mail, file storage, login) has one from it.
+# It is not for the certificate of your own address, see advanced.ingress.tls for that.
+customCaCerts:
+  enabled: false
+  # A ConfigMap with the certificates as .crt files in PEM format. Create it with
+  #   kubectl create configmap company-ca -n letsdate-namespace --from-file=company-ca.crt
+  configMapName: ""
+  # Or a Secret. If both are set, the ConfigMap is used.
+  secretName: ""
+
+
+####### ADVANCED SETTINGS ########
+
+advanced:
+  # The names of the objects in the cluster. podName is also the label "app" of the pods.
+  # NOTE: Kubernetes does not change the label of an existing Deployment. Choose the names before the installation.
+  configmap:
+    name: letsdate-config
+  app:
+    deploymentName: letsdate-deployment
+    podName: letsdate-pod
+    containerName: letsdate-container
+    serviceName: letsdate
+    # The port of the Service. The application itself always listens on 8080.
+    servicePort: 80
+  db:
+    deploymentName: db-deployment
+    podName: db-pod
+    containerName: db-container
+    serviceName: db
+    # The Secret that the chart makes for the login, see internalDatabase.settings
+    secretName: db-login
+  cache:
+    deploymentName: cache-deployment
+    podName: cache-pod
+    containerName: cache-container
+    # NOTE: appsettings.json names it too, in CacheSettings.RedisCacheSettings.Configuration
+    serviceName: cache
+  ingress:
+    # true: people reach the application through the ingress controller of the cluster. It needs two settings in appsettings.json:
+    # HttpSettings.PublicUrl and HttpSettings.TrustedProxies.
+    # false: also for a service mesh such as Istio, or a route of your own to the Service.
+    # WARNING: Create the administrator first, because the first visitor becomes one.
+    enabled: false
+    deploymentName: letsdate-ingress
+    # The IngressClass of your controller, one of "kubectl get ingressclass". Example: traefik. Empty: the default one of the cluster.
+    # NOTE: Kubernetes fills in the default only when it creates the Ingress. Name the class when you change it later.
+    className: ""
+    # Annotations for your controller. Example, a certificate from cert-manager:
+    #   cert-manager.io/cluster-issuer: "your-issuer"
+    # The chart adds these for controllers that read them, because pieces of a file have 25 MB and the chat needs long requests:
+    #   nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    #   nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    #   nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    # To change one, set the same key here. They come before the ones in the ConfigMap of the controller.
+    # What Traefik, HAProxy, F5 NGINX and AWS need is in Wiki/Proxies-and-Sticky-Sessions.md.
+    annotations: {}
+    # The certificate for HTTPS. Empty: your controller, or a load balancer in front of it, has it. Example:
+    #   - hosts:
+    #     - letsdate.example.com
+    #     secretName: letsdate-tls
+    tls: []
+  # A route for the Gateway API, the successor of Ingress. Needs version 1.2 or newer of it in the cluster, a controller, and a Gateway of your
+  # own with the address and the certificate. Needs the same settings in appsettings.json as the Ingress, and works next to it. Turn the Ingress off
+  # once the Gateway has the traffic.
+  gateway:
+    enabled: false
+    # The Gateway. It has to allow routes from this namespace (allowedRoutes). Example:
+    #   - name: public
+    #     namespace: gateways
+    parentRefs: []
+    # Empty: the same host name as the Ingress
+    hostnames: []
+  # On which nodes the pods run. Each block goes into the pod as it is, and accepts nodeSelector, affinity and tolerations.
+  # Example, only on nodes with the label and the taint role=letsdate:
+  #   appNodesConfiguration:
+  #     nodeSelector:
+  #       role: letsdate
+  #     tolerations:
+  #     - key: role
+  #       operator: Equal
+  #       value: letsdate
+  #       effect: NoSchedule
+  # Requests of a pod to the outside come from the address of its node. With nodes of its own, a firewall can tell the application apart.
+  nodeConfiguration:
+    # The application. Its servers are spread over different nodes if possible. A podAntiAffinity of your own replaces this rule.
+    appNodesConfiguration: {}
+    # The built-in PostgreSQL
+    dbNodesConfiguration: {}
+    # The built-in Redis
+    cacheNodesConfiguration: {}

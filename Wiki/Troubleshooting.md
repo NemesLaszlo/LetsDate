@@ -20,14 +20,14 @@ Then look for the line, or for what you see, in the tables below.
 | Way | Command | Files |
 |---|---|---|
 | Docker, in the folder `Docker` | `docker compose logs --tail 100` | one for each day, in the folder `Logs` of the volume `letsdate_data` |
-| Kubernetes | `kubectl logs deployment/letsdate --namespace letsdate` | only in the pod, and gone with it |
+| Kubernetes | `kubectl logs deployment/letsdate-deployment -n letsdate-namespace` | only in the pod, and gone with it |
 | From the source code | the terminal | the folder `Logs` in `Backend/LetsDate` |
 
 On Kubernetes, `--previous` at the end shows the log of the start before, when a pod starts again and again. With several pods, the command shows only
 one of them. This shows all, with the name of the pod in front of each line:
 
 ```bash
-kubectl logs --selector app.kubernetes.io/instance=letsdate --namespace letsdate --prefix --tail 100
+kubectl logs -l app=letsdate-pod -n letsdate-namespace --prefix --tail 100
 ```
 
 A line has the time, the level in three letters, and what happened: `INF` is a note, `WRN` a warning, `ERR` an error, and `FTL` means that LetsDate
@@ -87,6 +87,7 @@ LetsDate starts all the same with these:
 | `... supports a single node only: ...`, or `... needs a folder that all nodes share ...` | the same on Kubernetes, as a warning. With one pod there is nothing to do |
 | `appsettings.json is read-only. New settings have their defaults until the file is updated` | normal in a container |
 | `appsettings.json was updated with new settings` | a new version has added its settings to your file. A copy of the old file is next to it |
+| `Error loading shared library libgssapi_krb5.so.2: No such file or directory` | the program for PostgreSQL looks for a way to log in that LetsDate does not use, and goes on without it |
 | `A mail was not sent, because EmailSettings:SmtpHost is empty` | you have no mail server. If you want mails, see [Login and mail](Login-and-Mail.md) |
 
 LetsDate also starts with the next one, but you should look at it:
@@ -142,36 +143,59 @@ These sentences come from the scripts `run.sh` and `run.ps1`:
 
 ## Kubernetes
 
-These two say why a pod does not start. The first one is about Kubernetes, the second about LetsDate:
+A **pod** is one running server of LetsDate. On its way to `Running` it goes through states, and the state says where to look:
+
+![The states of a pod from Pending to Running 1/1, and the command that helps at each of them](diagrams/kubernetes-pod-states.png)
+
+*From left to right is the way of a pod that starts. Below is the command for the one where it stopped.*
+
+These are the commands. The first one shows the states. The second one is about Kubernetes, and the reason is in its last lines, under `Events`. The
+third one is the log of LetsDate:
 
 ```bash
-kubectl describe pods --selector app.kubernetes.io/instance=letsdate --namespace letsdate
-kubectl logs deployment/letsdate --namespace letsdate
+kubectl get pods -n letsdate-namespace
+kubectl describe pods -l app=letsdate-pod -n letsdate-namespace
+kubectl logs deployment/letsdate-deployment -n letsdate-namespace
 ```
 
 | What you see | What to do |
 |---|---|
 | `The chart refuses these values:` | nothing was changed. Below it is a line for each problem, with what to set instead |
-| `ErrImageNeverPull` | the image is not in the cluster. [Load it](Install-Kubernetes.md#bring-the-image-into-the-cluster), or write your registry into `image.repository` |
-| `ImagePullBackOff` | the cluster cannot get the image from the registry: a wrong name or tag, or a missing login, see `image.pullSecrets` |
-| the pod stays `Pending` | often there is no storage for the volume. `kubectl get storageclass` shows what the cluster has. The value is `data.storageClass` |
+| `ErrImageNeverPull` | the image is not in the cluster. [Load it](Install-Kubernetes.md#quick-start), or write the name with your registry into `app.image` |
+| `ImagePullBackOff` | the cluster cannot get an image from the registry: a wrong name or tag, or a missing login, see `global.imagePullSecrets` |
+| `0/1 nodes are available: 1 Insufficient memory` (or `cpu`) under `Events` | no node has enough room. Make the cluster larger, or lower the `requests` in `app.resources` |
+| a pod stays `Pending` | often there is no storage for the volume. `kubectl get storageclass` shows what the cluster has. The values are `app.fileStorage.persistence.storageClass` and `internalDatabase.persistence.storageClass` |
+| `letsdate-deployment` stays at `Init:0/2` | it waits for the database. Look at the pod of the database: `kubectl logs deployment/db-deployment -n letsdate-namespace` |
+| `PostgreSQL is running but refused the login` in `kubectl logs deployment/letsdate-deployment -c wait-for-db -n letsdate-namespace` | the password in the values is not the one that the database was created with, see [the built-in PostgreSQL](Install-Kubernetes.md#the-built-in-postgresql) |
+| `Permission denied` in the log of the database | your storage does not give the volume to PostgreSQL. Set `internalDatabase.fixDataPermissions: true` |
+| `database files are incompatible with server` in the log of the database | the image has another major version than the data, see [Update the built-in PostgreSQL](Install-Kubernetes.md#update-the-built-in-postgresql) |
+| `Read-only file system` or `Access to the path ... is denied` in the log of LetsDate | a path in `my-appsettings.json` is not below `data/` |
 | the pod is `Running` and does not become ready | `/health/ready` does not say yes. Often the database does not answer |
-| the pod is started again after 10 minutes, in the middle of `Migrating database` | the update of the tables takes longer than `startSeconds`. Raise this value |
+| the pod is started again after 10 minutes, in the middle of `Migrating database` | the update of the tables takes longer than `app.startSeconds`. Raise this value |
+| a pod is started again and again, and `kubectl describe` shows `OOMKilled` | it needed more memory than its limit. Raise `app.resources.limits.memory` |
+| uploads stop with `413` | a proxy allows too little in one request. LetsDate needs 50 MB, see [the proxy](Proxies-and-Sticky-Sessions.md#kubernetes) |
 | after an update, the old version still runs | the tag was the same as before |
-| after a change in a Secret, nothing is different | run `kubectl rollout restart deployment/letsdate --namespace letsdate` |
+| after `helm upgrade`, your settings are gone | the command needs `--values my-values.yaml` and `--set-file appSettings=my-appsettings.json` each time |
+| after a change in a Secret, nothing is different | run `kubectl rollout restart deployment/letsdate-deployment -n letsdate-namespace` |
+| `The volume claim postgres-data-claim of the built-in database is there, but not the Secret` | see [Keeping the data](Install-Kubernetes.md#keeping-the-data) |
+| `This upgrade would delete ...` | see [Keeping the data](Install-Kubernetes.md#keeping-the-data) |
+| `conflict occurred while applying object` | somebody changed a value by hand, for example with `kubectl scale` or `kubectl edit`, and Helm 4 noticed. The message names the field. Write the value that you want into `my-values.yaml`, and run the same `helm upgrade` with `--force-conflicts` in addition |
+| `spec is immutable after creation` for a PersistentVolumeClaim | Kubernetes does not change the class of a volume, and does not make it smaller. Write the old values into `my-values.yaml` again. **Do not delete the claim**, because the data is in it |
+| `cannot patch resource "namespaces"` | with Helm 4, each upgrade also sends the namespace, and you may not change it. Add `--server-side=false` to the command. Helm remembers it for the next ones |
 
 Some of the lines behind `The chart refuses these values:`
 
 | The line begins with | Why |
 |---|---|
-| `replicas is 2, but database.type is Sqlite` | only one node can use this file |
-| `replicas is 2, but cache.type is InMemory` | a node would not hear of the messages that arrive at another one |
-| `replicas is 2, but files.type is Physical and data.accessMode is ReadWriteOnce` | pods on other computers of the cluster could not reach the files |
-| `ingress.enabled is true, but publicUrl is empty` | LetsDate has to know its address |
-| `ingress.enabled is true, but trustedProxies is empty` | all visitors would look like one, and wrong passwords of one would lock out the others |
-| `mail.host is set, but publicUrl is empty` | the links in the mails begin with it |
-| `ConnectionStrings__InternalDb is a secret` | it belongs into a Secret |
-| the name of a setting, and then `does not belong in settings or env, because the chart sets it.` | the chart has a value of its own for it, and the line names it |
+| `app.replicationFactor is 2, but ...` | the servers would not share something, see [Several servers](Several-Servers.md#kubernetes) |
+| `appsettings.json selects Sqlite, but app.fileStorage.persistence is off` | the database would be gone at every restart |
+| `internalDatabase.skipDeployment is true, but there is no connection string` | LetsDate would not find its database |
+| `cacheSystem.skipDeployment is true, but appsettings.json still uses the built-in Redis` | nobody would answer at this address |
+| `advanced.ingress.enabled is true, but HttpSettings.PublicUrl in appsettings.json is empty` | LetsDate has to know its address |
+| `advanced.ingress.enabled is true, but HttpSettings.TrustedProxies in appsettings.json is empty` | all visitors would look like one, and wrong passwords of one would lock out the others |
+| `EmailSettings.SmtpHost is set in appsettings.json, but HttpSettings.PublicUrl is empty` | the links in the mails begin with it |
+| `app.extraEnv sets ..., which is a setting of the application` | it belongs into `my-appsettings.json`, or into a Secret when it is a password |
+| `advanced.gateway.enabled is true, but the Gateway API is not installed in this cluster` | the cluster does not know this kind of object |
 
 ## Several nodes
 

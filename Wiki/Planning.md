@@ -135,7 +135,7 @@ Look at these after a week, and then now and then:
 | The kind of database | LetsDate is off during the move, and one command copies the data, see [Move to another database](Command-Line.md#move-to-another-database) |
 | The place of the files | you copy them yourself, with LetsDate off, see [Move the files](Databases-and-Files.md#move-the-files-to-another-store) |
 | The address | links in mails that are out lead to the old one, browsers ask people to sign in again, and a login provider needs the new address |
-| On Kubernetes, `data.storageClass` and `data.accessMode` | a volume keeps them for good. You would need a new volume and a copy. If you may want several nodes with a shared volume, take `ReadWriteMany` now |
+| On Kubernetes, `storageClass` and `accessMode` of the volumes | a volume keeps them for good. You would need a new volume and a copy. If you may want several nodes with a shared volume, take `ReadWriteMany` now |
 | `StrictTransportSecurity:Preload` | takes months to undo, so leave it off until you are sure |
 
 The number of nodes, the cache, the mail server, the limits and everything else on [Settings](Settings.md) are a new value and a restart.

@@ -232,17 +232,31 @@ jobs:
             kubernetes: 1.38.0
     env:
       # What kubeconform calls the kinds of objects in the chart. A kind that is missing here fails the last step, and then gets its place.
-      RULES: configmap-v1 deployment-apps-v1 ingress-networking-v1 persistentvolumeclaim-v1 service-v1
+      RULES: >-
+        configmap-v1 deployment-apps-v1 ingress-networking-v1 namespace-v1 networkpolicy-networking-v1 persistentvolumeclaim-v1 secret-v1
+        service-v1 serviceaccount-v1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker run --rm --volume "$PWD/Docker/helm:/helm:ro" alpine/helm:${{ matrix.helm }} lint --strict /helm/letsdate
-      # Writes the objects of some installations into the folder that the next step reads.
-      - name: Test
-        run: >-
-          docker run --rm --volume "$PWD/Docker/helm:/helm:ro" --volume "$RUNNER_TEMP/objects:/objects"
-          --entrypoint /helm/test.sh alpine/helm:${{ matrix.helm }} /objects
+      - name: Get Helm ${{ matrix.helm }}
+        run: |
+          mkdir "$RUNNER_TEMP/helm"
+          container=$(docker create alpine/helm:${{ matrix.helm }})
+          docker cp "$container:/usr/bin/helm" "$RUNNER_TEMP/helm/helm"
+          docker rm "$container"
+          echo "$RUNNER_TEMP/helm" >> "$GITHUB_PATH"
+      - name: Compare the settings with those of the application
+        run: python3 Docker/tests/appsettings.py
+      - name: Check that the README explains every value
+        run: python3 Docker/tests/readme.py
+      # Also writes the objects of some installations into the folder that the last step reads.
+      - name: Test the chart
+        run: |
+          mkdir "$RUNNER_TEMP/objects"
+          bash Docker/tests/helm.sh --objects "$RUNNER_TEMP/objects"
+      - name: Test what an upgrade does to the data
+        run: bash Docker/tests/upgrade-guard.sh
       # The rules of a version do not change. GitHub keeps them, because their server does not answer every time.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: rules

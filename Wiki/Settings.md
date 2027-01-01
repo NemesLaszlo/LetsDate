@@ -33,7 +33,7 @@ update does not touch your values.
 | Way | Where the variables go |
 |---|---|
 | Docker | the file `settings.env` in the folder `Docker`, one in each line. `run.sh` or `run.ps1` brings them into the container |
-| Kubernetes | your values, or a Secret for passwords, see [Change a setting](Install-Kubernetes.md#change-a-setting) |
+| Kubernetes | a copy of the file itself, and a Secret for passwords, see [the settings](Install-Kubernetes.md#step-5-the-settings-of-the-application) |
 | From the source code | the variables of your terminal |
 
 The name of a variable is the name of the setting with **two underscores for each level**. In this wiki, a colon stands between the levels:
@@ -388,8 +388,8 @@ LetsDate reads its settings from several places. When a setting is in more than 
 3. environment variables
 4. the command line, for example `--Swagger:Enabled=true`. LetsDate ignores a name without a value, such as `--Swagger:Enabled=`
 
-On Kubernetes, the variables come from several places too. The value under `env` comes before the one that the chart sets, and that one comes before a
-Secret in `secrets`. The chart refuses names under `settings` and `env` that have a value of their own in the chart.
+On Kubernetes, the file is the `appsettings.json` of the chart or your own copy of it. The variables come from Secrets: `secrets.env` comes before
+`secrets.envFromSecret`, and that one before the login of the built-in database. `app.extraEnv` takes no settings of this page.
 
 In a list, each entry is a setting of its own. `HttpSettings__Urls__0` replaces the first entry and leaves a second one as it is.
 

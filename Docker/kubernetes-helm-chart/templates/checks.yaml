@@ -1,0 +1,100 @@
+{{- /*
+  Makes no object. It refuses values and settings that would give a broken installation or lose data, and names all reasons at once: what is
+  wrong, why it matters and what to do. values.schema.json checks the form of each value.
+*/}}
+{{- $settings := include "letsdate.appSettingsJson" . | fromJson }}
+{{- if $settings.Error }}
+{{- fail (printf "appsettings.json is not valid JSON: %s" $settings.Error) }}
+{{- end }}
+{{- $http := $settings.HttpSettings | default dict }}
+{{- $databaseSettings := $settings.ConnectionStrings | default dict }}
+{{- $cacheSettings := $settings.CacheSettings | default dict }}
+{{- /* The application takes the names in upper and lower case. A setting that is missing has the default of the application. */}}
+{{- $database := $databaseSettings.InternalDbType | default "Sqlite" | toString | lower }}
+{{- $cache := $cacheSettings.Type | default "InMemory" | toString | lower }}
+{{- $files := ($settings.FileStorage | default dict).Type | default "Physical" | toString | lower }}
+{{- $redis := ($cacheSettings.RedisCacheSettings | default dict).Configuration | default "" | toString }}
+{{- $servers := int .Values.app.replicationFactor }}
+{{- $volume := .Values.app.fileStorage.persistence }}
+{{- $problems := list }}
+
+{{- /* 1. Several servers have to share the database, the cache and the files. */}}
+{{- if gt $servers 1 }}
+{{- if eq $database "sqlite" }}
+{{- $problems = append $problems (printf "app.replicationFactor is %d, but appsettings.json selects Sqlite: only one server can use that file. Set ConnectionStrings.InternalDbType to Postgres, MsSql or MySql, or app.replicationFactor to 1." $servers) }}
+{{- end }}
+{{- if eq $cache "inmemory" }}
+{{- $problems = append $problems (printf "app.replicationFactor is %d, but appsettings.json selects the InMemory cache: a server would not hear of the messages that arrive at another one. Set CacheSettings.Type to Redis, or app.replicationFactor to 1." $servers) }}
+{{- end }}
+{{- if and $volume.enabled (ne $volume.accessMode "ReadWriteMany") }}
+{{- $problems = append $problems (printf "app.replicationFactor is %d, but app.fileStorage.persistence is a %s volume: servers on other nodes could not use it. Set its accessMode to ReadWriteMany with a storage class that can do it, or use an external file storage in appsettings.json with app.fileStorage.persistence.enabled: false, or set app.replicationFactor to 1." $servers $volume.accessMode) }}
+{{- else if and (not $volume.enabled) (eq $files "physical") }}
+{{- $problems = append $problems (printf "app.replicationFactor is %d and app.fileStorage.persistence is off, but appsettings.json selects the Physical file storage: each server would have files of its own. Set FileStorage.Type to an external file storage, or turn on a volume with accessMode ReadWriteMany, or set app.replicationFactor to 1." $servers) }}
+{{- end }}
+{{- end }}
+
+{{- /* 2. The database and the cache have to be there, and have to stay. */}}
+{{- if and (eq $database "sqlite") (not $volume.enabled) (not .Values.app.allowNonPersistentSqlite) }}
+{{- $problems = append $problems "appsettings.json selects Sqlite, but app.fileStorage.persistence is off: the database would be lost at every restart of the pod and at every helm upgrade. Turn the volume on, or select Postgres for the built-in PostgreSQL. To run a database that does not last anyway, set app.allowNonPersistentSqlite: true." }}
+{{- end }}
+{{- $secretNames := list }}
+{{- range .Values.secrets.env }}
+{{- $secretNames = append $secretNames (.name | lower) }}
+{{- end }}
+{{- if and .Values.internalDatabase.skipDeployment (ne $database "sqlite") (empty $databaseSettings.InternalDb) (not .Values.secrets.envFromSecret) (not (has "connectionstrings__internaldb" $secretNames)) }}
+{{- $problems = append $problems "internalDatabase.skipDeployment is true, but there is no connection string for another database. Put it into a Secret as ConnectionStrings__InternalDb, and name the Secret in secrets.envFromSecret or secrets.env." }}
+{{- end }}
+{{- if and .Values.internalDatabase.settings.password .Values.internalDatabase.settings.existingSecret }}
+{{- $problems = append $problems "internalDatabase.settings has both password and existingSecret. Set only one of them." }}
+{{- end }}
+{{- if and .Values.cacheSystem.skipDeployment (eq $cache "redis") (eq $redis (printf "%s:6379" .Values.advanced.cache.serviceName)) (not .Values.secrets.envFromSecret) (not (has "cachesettings__rediscachesettings__configuration" $secretNames)) }}
+{{- $problems = append $problems (printf "cacheSystem.skipDeployment is true, but appsettings.json still uses the built-in Redis at %s. Name your own server in CacheSettings.RedisCacheSettings.Configuration, or set CacheSettings.Type to InMemory for a single server." $redis) }}
+{{- end }}
+
+{{- /* 3. The address, the port, and the proxy in front of the application. */}}
+{{- $outside := list }}
+{{- if .Values.advanced.ingress.enabled }}{{ $outside = append $outside "advanced.ingress.enabled" }}{{ end }}
+{{- if .Values.advanced.gateway.enabled }}{{ $outside = append $outside "advanced.gateway.enabled" }}{{ end }}
+{{- if and $outside (not $http.PublicUrl) }}
+{{- $problems = append $problems (printf "%s is true, but HttpSettings.PublicUrl in appsettings.json is empty: the host name comes from it, and the application checks with it whether a request comes from its own pages. Set it to what people type into the browser, such as https://letsdate.example.com." (join " and " $outside)) }}
+{{- end }}
+{{- if and $outside (not $http.TrustedProxies) }}
+{{- $problems = append $problems (printf "%s is true, but HttpSettings.TrustedProxies in appsettings.json is empty: all visitors would seem to have the address of the proxy, and too many wrong passwords of one would lock out the others. Set it to the addresses of the pods of the controller, such as [\"10.244.0.0/16\"]." (join " and " $outside)) }}
+{{- end }}
+{{- if and ($settings.EmailSettings | default dict).SmtpHost (not $http.PublicUrl) }}
+{{- $problems = append $problems "EmailSettings.SmtpHost is set in appsettings.json, but HttpSettings.PublicUrl is empty: the links in the emails begin with it. Set it to what people type into the browser, such as https://letsdate.example.com." }}
+{{- end }}
+{{- if not (regexMatch ":8080/?\"" ($http.Urls | default list | toJson)) }}
+{{- $problems = append $problems "HttpSettings.Urls in appsettings.json has to contain http://+:8080, because Kubernetes reaches the application at this port. The port of the Service is advanced.app.servicePort." }}
+{{- end }}
+{{- with .Values.advanced.gateway }}
+{{- if and .enabled (not .parentRefs) }}
+{{- $problems = append $problems "advanced.gateway.enabled is true, but advanced.gateway.parentRefs is empty. Name the Gateway that the route belongs to, for example parentRefs: [{ name: public, namespace: gateways }]." }}
+{{- end }}
+{{- /* Helm knows apps/v1/Deployment only when it has asked a cluster. helm template has not, and then a missing Gateway API says nothing. */}}
+{{- if and .enabled ($.Capabilities.APIVersions.Has "apps/v1/Deployment") (not ($.Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/HTTPRoute")) }}
+{{- $problems = append $problems "advanced.gateway.enabled is true, but the Gateway API is not installed in this cluster (gateway.networking.k8s.io/v1, HTTPRoute). Install version 1.2 or newer of it and a controller first, or set advanced.gateway.enabled: false." }}
+{{- end }}
+{{- end }}
+
+{{- /* 4. Environment variables come before appsettings.json. These would get past the checks above, or show a secret to everybody. */}}
+{{- range $secretNames }}
+{{- if has . (list "connectionstrings__internaldbtype" "cachesettings__type" "filestorage__type") }}
+{{- $problems = append $problems (printf "secrets.env sets %s. It is no secret, and the chart checks it: set it in appsettings.json." .) }}
+{{- end }}
+{{- end }}
+{{- $sections := keys $settings | join " " | lower | splitList " " }}
+{{- range .Values.app.extraEnv }}
+{{- if has (.name | lower | replace ":" "__" | splitList "__" | first) $sections }}
+{{- $problems = append $problems (printf "app.extraEnv sets %s, which is a setting of the application. Set it in appsettings.json, or in a Secret when it is a password or a key (see \"secrets\")." .name) }}
+{{- end }}
+{{- end }}
+
+{{- /* 5. The certificates of your own authority need a source. */}}
+{{- if and .Values.customCaCerts.enabled (not .Values.customCaCerts.configMapName) (not .Values.customCaCerts.secretName) }}
+{{- $problems = append $problems "customCaCerts.enabled is true, but neither configMapName nor secretName is set. Name the ConfigMap or the Secret with your certificates." }}
+{{- end }}
+
+{{- if $problems }}
+{{- fail (printf "\n\nThe chart refuses these values:\n- %s\n" (join "\n- " $problems)) }}
+{{- end }}

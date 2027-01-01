@@ -1,0 +1,537 @@
+---
+# Source: letsdate/templates/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: letsdate-namespace
+  annotations:
+    # helm uninstall and helm upgrade never delete the namespace, and so never the volumes in it.
+    helm.sh/resource-policy: keep
+---
+# Source: letsdate/templates/networkpolicy-internal.yaml
+# Only pods of this namespace can connect to the built-in PostgreSQL: the application, and any backup job that you run here. Without this, every
+# pod in the cluster could reach it. See internalServicesNetworkPolicy in values.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-deployment-ingress
+  namespace: letsdate-namespace
+spec:
+  podSelector:
+    matchLabels:
+      app: db-pod
+      letsdate-internal-service: db
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+# Source: letsdate/templates/networkpolicy-internal.yaml
+# The same for the built-in Redis, which has no password.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cache-deployment-ingress
+  namespace: letsdate-namespace
+spec:
+  podSelector:
+    matchLabels:
+      app: cache-pod
+      letsdate-internal-service: cache
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 6379
+---
+# Source: letsdate/templates/app.yaml
+# The identity of the application pod in the cluster. It gets no token, because the application never talks to the Kubernetes API.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: letsdate-deployment-sa
+  namespace: letsdate-namespace
+automountServiceAccountToken: false
+---
+# Source: letsdate/templates/internaldb.yaml
+# The login of the built-in PostgreSQL: the password for the database, and the connection string for the application.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-login
+  namespace: letsdate-namespace
+  annotations:
+    # It stays as long as the volume of the database, which nobody could open without the password.
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "(random)"
+  ConnectionStrings__InternalDb: "Host=db;Port=5432;Database=letsdate;Username=\"letsdate\";Password=\"(random)\""
+---
+# Source: letsdate/templates/volume.yaml
+# The volume of the built-in PostgreSQL. The storage class of the cluster creates it, and it follows the pod to another node, unless the class
+# keeps its data on the disk of one node (hostPath).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data-claim
+  namespace: letsdate-namespace
+  annotations:
+    # helm uninstall and helm upgrade never delete this claim.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+# Source: letsdate/templates/volume.yaml
+# The volume of the application (/app/data), with the files of the members and the file of SQLite.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filestore-claim
+  namespace: letsdate-namespace
+  annotations:
+    # helm uninstall and helm upgrade never delete this claim.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+# Source: letsdate/templates/app.yaml
+# One address inside the cluster for all servers. Only those that are ready get requests.
+apiVersion: v1
+kind: Service
+metadata:
+  name: letsdate
+  namespace: letsdate-namespace
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+  selector:
+    app: letsdate-pod
+  type: ClusterIP
+---
+# Source: letsdate/templates/cache.yaml
+# The application reaches Redis by this name ("cache:6379").
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+  namespace: letsdate-namespace
+spec:
+  ports:
+  - port: 6379
+    targetPort: 6379
+  selector:
+    app: cache-pod
+---
+# Source: letsdate/templates/internaldb.yaml
+# The application reaches the database by this name ("db:5432").
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: letsdate-namespace
+spec:
+  ports:
+  - port: 5432
+    targetPort: 5432
+  selector:
+    app: db-pod
+---
+# Source: letsdate/templates/app.yaml
+# The servers of the application.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: letsdate-deployment
+  namespace: letsdate-namespace
+spec:
+  replicas: 1
+  strategy:
+    # The volume belongs to one node while a pod uses it, so a new pod on another node would wait for it forever. Recreate stops the old pod
+    # first.
+    type: Recreate
+  selector:
+    matchLabels:
+      app: letsdate-pod
+  template:
+    metadata:
+      labels:
+        app: letsdate-pod
+      annotations:
+        # Starts the servers again when helm upgrade brings another appsettings.json.
+        checksum/config: (checksum)
+    spec:
+      serviceAccountName: letsdate-deployment-sa
+      automountServiceAccountToken: false
+      # No variables with the addresses of other services. The application would take them for settings.
+      enableServiceLinks: false
+      # The longest stop: 5 seconds in preStop, 30 for requests that are running, and some to spare.
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsUser: 1654
+        runAsGroup: 1654
+        # Gives the volume to the group of the application, so that it can write there without a step that runs as root. OnRootMismatch looks only
+        # at the top folder, because a look at each photo would delay every start.
+        fsGroup: 1654
+        fsGroupChangePolicy: OnRootMismatch
+        # Required by the Pod Security Standard "restricted", like the securityContext of each container.
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        # Spreads the servers over different nodes if possible, so that one broken node does not take all of them with it.
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: letsdate-pod
+              topologyKey: kubernetes.io/hostname
+      initContainers:
+      # Waits for the built-in PostgreSQL, because the application ends when it cannot reach its database. The step logs in, so a refused login is in
+      # its log. The application still starts then: its connection string can come from your own Secret.
+      - name: wait-for-db
+        image: postgres:19-alpine
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: PGHOST
+          value: "db"
+        - name: PGPORT
+          value: "5432"
+        - name: PGUSER
+          value: "letsdate"
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-login
+              key: POSTGRES_PASSWORD
+        - name: PGDATABASE
+          value: "letsdate"
+        - name: PGCONNECT_TIMEOUT
+          value: "5"
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "Waiting for PostgreSQL at $PGHOST:$PGPORT (database $PGDATABASE, user $PGUSER)..."
+          while true; do
+            if out=$(psql -X -q -t -c 'select 1' 2>&1); then
+              echo "PostgreSQL accepts the login."
+              exit 0
+            fi
+            case "$out" in
+              *"starting up"*|*"shutting down"*|*"recovery mode"*)
+                echo "  Database not ready yet, retrying in 3s..."
+                sleep 3;;
+              *FATAL*)
+                echo "PostgreSQL is running but refused the login: $out"
+                echo "PostgreSQL keeps the user, password and database it was first created with. Changing"
+                echo "internalDatabase.settings later does not change them (see Step 3 of Wiki/Install-Kubernetes.md)."
+                echo "Starting the application, which uses its own connection string."
+                exit 0;;
+              *)
+                echo "  Database not ready yet, retrying in 3s..."
+                sleep 3;;
+            esac
+          done
+        securityContext:
+          runAsUser: 70
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        resources:
+          requests:
+            memory: 16M
+            cpu: 10m
+          limits:
+            memory: 64M
+            cpu: 100m
+      # Waits up to a minute for the built-in Redis. The application also starts without it, but the chat and the list of who is online do not work
+      # until Redis is there.
+      - name: wait-for-cache
+        image: busybox:1.38.0
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: CACHE_HOST
+          value: "cache"
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "Waiting for Redis at $CACHE_HOST:6379 (up to a minute)..."
+          end=$(( $(date +%s) + 60 ))
+          until nc -z -w 3 "$CACHE_HOST" 6379; do
+            if [ "$(date +%s)" -ge "$end" ]; then
+              echo "Redis did not answer, starting the application anyway. See kubectl get pods -l app=cache-pod"
+              exit 0
+            fi
+            echo "  Cache not ready yet, retrying in 3s..."
+            sleep 3
+          done
+          echo "Redis accepts connections."
+        securityContext:
+          runAsUser: 65534
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        resources:
+          requests:
+            memory: 16M
+            cpu: 10m
+          limits:
+            memory: 32M
+            cpu: 50m
+      containers:
+      - name: letsdate-container
+        image: example/app:1
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        ports:
+        - name: http
+          containerPort: 8080
+        # Environment variables come before appsettings.json. When two Secrets have the same name, the later one counts, so yours can replace the
+        # login of the built-in database.
+        envFrom:
+        - secretRef:
+            name: db-login
+        env:
+        # The name of the log file contains it, because servers cannot share a file.
+        - name: SERVER_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        volumeMounts:
+        - name: appsettings-vol
+          mountPath: /app/appsettings.json
+          subPath: appsettings.json
+          readOnly: true
+        # The disk of the container is read-only. The application writes into these three folders only.
+        - name: filestore
+          mountPath: /app/data
+        - name: logs
+          mountPath: /app/data/Logs
+        - name: temp
+          mountPath: /tmp/letsdate
+        # Has the server started? The two below wait for this one, so a long update of the database is not taken for a server that hangs.
+        startupProbe:
+          httpGet:
+            path: /health/live
+            port: http
+          periodSeconds: 2
+          timeoutSeconds: 2
+          failureThreshold: 300
+        # May it get requests? Not while its database is away.
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+        # Does it hang? It is started again after a minute without an answer. The database does not count here: a new start would not help it.
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
+        lifecycle:
+          preStop:
+            # The ingress controller needs a moment to learn that this server stops. Requests until then still get their answer.
+            sleep:
+              seconds: 5
+        resources:
+          limits:
+            cpu: 2000m
+            memory: 1Gi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+      restartPolicy: Always
+      volumes:
+      - name: appsettings-vol
+        configMap:
+          name: letsdate-config
+      # The files of the members and the file of SQLite (see volume.yaml)
+      - name: filestore
+        persistentVolumeClaim:
+          claimName: filestore-claim
+      - name: logs
+        emptyDir:
+          sizeLimit: 1Gi
+      # Uploads on their way, and other temporary files
+      - name: temp
+        emptyDir:
+          sizeLimit: 1Gi
+---
+# Source: letsdate/templates/cache.yaml
+# The built-in Redis (see cacheSystem in values.yaml). Several servers need it, because it brings chat messages from one to the other.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache-deployment
+  namespace: letsdate-namespace
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cache-pod
+  template:
+    metadata:
+      labels:
+        app: cache-pod
+        # The label that the NetworkPolicy selects, so that it never matches pods of others in a shared namespace
+        letsdate-internal-service: cache
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: cache-container
+        image: redis:8-alpine
+        imagePullPolicy: IfNotPresent
+        args: ["redis-server", "--port", "6379", "--save", ""]
+        securityContext:
+          runAsUser: 999
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        ports:
+        - containerPort: 6379
+        readinessProbe:
+          tcpSocket:
+            port: 6379
+          periodSeconds: 5
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      restartPolicy: Always
+      volumes:
+      - name: data
+        emptyDir: {}
+---
+# Source: letsdate/templates/internaldb.yaml
+# The built-in PostgreSQL, one server with a volume (see internalDatabase in values.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-deployment
+  namespace: letsdate-namespace
+spec:
+  replicas: 1
+  strategy:
+    # Two servers must never use the same data. Recreate stops the old pod before the new one starts.
+    type: Recreate
+  selector:
+    matchLabels:
+      app: db-pod
+  template:
+    metadata:
+      labels:
+        app: db-pod
+        # The label that the NetworkPolicy selects, so that it never matches pods of others in a shared namespace
+        letsdate-internal-service: db
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        # Gives the volume to the group of PostgreSQL (user 70), on storage classes that support it. For the others there is
+        # internalDatabase.fixDataPermissions.
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: db-container
+        image: postgres:19-alpine
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          runAsUser: 70
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        env:
+        - name: POSTGRES_DB
+          value: "letsdate"
+        - name: POSTGRES_USER
+          value: "letsdate"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-login
+              key: POSTGRES_PASSWORD
+        # A folder inside of the volume, because some volumes have a folder "lost+found" at the top, and PostgreSQL wants an empty one.
+        - name: PGDATA
+          value: /var/lib/postgresql/pgdata
+        ports:
+        - containerPort: 5432
+        # While PostgreSQL creates the database, it does not listen on the network yet.
+        readinessProbe:
+          tcpSocket:
+            port: 5432
+          periodSeconds: 5
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        volumeMounts:
+        - name: postgres-data
+          mountPath: /var/lib/postgresql
+        # The only other folders that PostgreSQL writes
+        - name: temp
+          mountPath: /tmp
+        - name: temp
+          mountPath: /var/run/postgresql
+          subPath: run
+      restartPolicy: Always
+      volumes:
+      - name: postgres-data
+        persistentVolumeClaim:
+          claimName: postgres-data-claim
+      - name: temp
+        emptyDir: {}

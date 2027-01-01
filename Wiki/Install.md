@@ -19,6 +19,10 @@ tells what is the same for both.
 | one computer or server, or want to try it | [Docker](Install-Docker.md) | one command. Nothing else has to be installed |
 | a Kubernetes cluster | [Kubernetes](Install-Kubernetes.md) | with a chart that checks your values. Do not set up a cluster only for LetsDate |
 
+![A decision: with a cluster that somebody looks after take Kubernetes, otherwise Docker. Below each is what one server and several servers need](diagrams/install-ways.png)
+
+*The first question decides. Each way works with one server or with several, and the lowest row says what that needs.*
+
 If you are not sure, take Docker. You can [move to the other way](Upgrade-and-Backup.md#move-to-another-computer-or-another-way) later and keep the
 data.
 
@@ -53,7 +57,8 @@ folder:
 git submodule update --init
 ```
 
-LetsDate keeps its data in one folder. It needs no database server and no mail server to start.
+You need no other server to start. With Docker, LetsDate keeps everything in one folder, the database too. On Kubernetes, the chart brings PostgreSQL and
+Redis along. A mail server can come later.
 
 ## Create the administrator at once
 
@@ -72,7 +77,7 @@ the way between the browser and the server. Without it, everybody on the way can
    | Way | Address behind the proxy | `HttpSettings:TrustedProxies` |
    |---|---|---|
    | Docker, proxy on the same computer | `http://127.0.0.1:5100` | an address of Docker, see [Docker](Install-Docker.md#https-and-the-proxy) |
-   | Kubernetes | the chart does this | `trustedProxies` in your values, see [Kubernetes](Install-Kubernetes.md#open-it-for-others) |
+   | Kubernetes | the chart does this | the pods of the ingress controller, see [Kubernetes](Install-Kubernetes.md#step-7-open-it-for-others) |
 
    `HttpSettings:PublicUrl` gets the address that people type, such as `https://letsdate.example.com`.
 4. Start LetsDate again, and open the address on another computer.
@@ -114,7 +119,7 @@ This shows the log:
 | Way | Command |
 |---|---|
 | Docker, in the folder `Docker` | `docker compose logs --tail 100` |
-| Kubernetes | `kubectl logs deployment/letsdate --namespace letsdate` |
+| Kubernetes | `kubectl logs deployment/letsdate-deployment -n letsdate-namespace` |
 
 [Troubleshooting](Troubleshooting.md#the-application-does-not-start) has these lines with what to do, and those that are no problem.
 
@@ -124,7 +129,7 @@ This shows the log:
 
 All settings are in the file `Backend/LetsDate/appsettings.json`, with an explanation of each. You change one with an environment variable, a value that
 a program gets when it starts: `EmailSettings__SmtpPort=465` is the value `SmtpPort` in the section `EmailSettings`. With Docker, it goes into the file
-`settings.env`. On Kubernetes, it goes into your values or into a Secret.
+`settings.env`. On Kubernetes, you change a copy of the file itself, and passwords go into a Secret.
 
 Every change needs a restart of LetsDate. [Settings](Settings.md) says more about the names, and lists all of them with their options and defaults.
 
@@ -133,7 +138,7 @@ Every change needs a restart of LetsDate. [Settings](Settings.md) says more abou
 | | Program | Settings | Data | Log |
 |---|---|---|---|---|
 | Docker | the image `letsdate` | `Docker/settings.env` | the volume `letsdate_data`, in the container `/app/data` | `docker compose logs`, and a file for each day in the folder `Logs` of the data |
-| Kubernetes | the image `letsdate` | your values and your Secrets | the volume `letsdate-data`, in the container `/app/data` | `kubectl logs` |
+| Kubernetes | the image `letsdate` | `my-appsettings.json`, `my-values.yaml` and your Secrets | the volume `filestore-claim`, in the container `/app/data`, and the database in the volume `postgres-data-claim` | `kubectl logs` |
 
 The volume with the data is the **data folder**. In it are the database `database.db` and the folder `FileStorage` with the pictures. While LetsDate runs,
 there can be two more files whose names begin with `database.db`. They belong to the database.

@@ -13,6 +13,7 @@ This page says what the nodes have to share, what stays on each of them, what th
 - [Keys and settings](#keys-and-settings)
 - [Scheduled jobs and the time zone](#scheduled-jobs-and-the-time-zone)
 - [Load balancer](#load-balancer)
+- [Health checks](#health-checks)
 - [Kubernetes](#kubernetes)
 - [A log folder for each node](#a-log-folder-for-each-node)
 - [Set it up](#set-it-up)
@@ -166,7 +167,7 @@ The nodes speak plain HTTP on the addresses in `HttpSettings:Urls`. The load bal
 | Wait at least 100 seconds without data | the chat keeps a line open on which nothing may be said for up to 90 seconds |
 | Pass answers on at once, without buffering | otherwise the chat hangs with one of its three ways |
 | Accept requests a little larger than `PhotoSettings:MaxUploadSize`, 11 MB as shipped | otherwise it refuses large photos before LetsDate sees them |
-| Ask each node `/health/ready`, best every 2 seconds, and send nobody to a node that does not answer 200 | a node that stops or has lost its database says 503 |
+| Ask each node `/health/ready`, best every 2 seconds, and send nobody to a node that does not answer 200 | a node that stops or has lost its database says 503, see [Health checks](#health-checks) |
 | Set `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` | so LetsDate can know who asks, and that it was over HTTPS |
 
 [Proxies and sticky sessions](Proxies-and-Sticky-Sessions.md) has all of this ready to copy for nginx, Traefik and HAProxy.
@@ -183,35 +184,122 @@ question out.
 Sticky sessions have nothing to do with the login. When a node stops, the load balancer picks another one for its browsers, and nobody has to sign in
 again.
 
-## Kubernetes
+## Health checks
 
-The chart starts one pod. The value `replicas` says how many there are:
+A **health check** is a small request that a load balancer or a monitoring tool sends again and again, to find out whether a node works. LetsDate has two
+addresses for it. They need no login, and you do not have to switch them on.
 
-```yaml
-replicas: 2
-database:
-  type: Postgres
-cache:
-  type: Redis
-files:
-  type: AmazonS3
+| Address | The question | The answer |
+|---|---|---|
+| `/health/ready` | can this node serve people now? | 200 with `Healthy` or `Degraded`, or 503 with `Unhealthy` |
+| `/health/live` | does the program run? It looks at nothing else | 200 with `Healthy`, or no answer at all |
+
+**Take `/health/ready`** for the load balancer and for a monitoring tool. `/health/live` only decides whether LetsDate has to be started again. Do not start a
+node again because `/health/ready` says 503: the reason is usually the database, and starting again does not bring that back.
+
+`Degraded` means that the cache or the file storage does not answer. The node keeps its visitors then, because the other nodes use the same ones, and
+would be no better. Let a monitoring tool look at the word as well as at the number, so that you hear of it.
+
+### Try it first
+
+Before you set up the load balancer, ask each node yourself, from the computer of the load balancer:
+
+```bash
+curl -i http://10.20.30.11:8080/health/ready
 ```
 
-The logins of the three go into a Secret, see [Change a setting](Install-Kubernetes.md#change-a-setting).
+```
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+
+{"status":"Healthy","checks":{"database":"Healthy","cache":"Healthy","files":"Healthy"}}
+```
+
+Some other lines are left out here. If there is no answer, the node listens only on its own computer (`HttpSettings:Urls`), or a firewall is in between.
+
+### Rules for every load balancer
+
+- **Ask each node at its own address.** The address that people use is answered by one of the nodes, and says nothing about the others.
+- **Ask with `GET` or `HEAD`.** LetsDate answers only these two there.
+- **Accept only the status 200.** A redirect (301, 302) comes from a proxy in between, and does not show that the node works.
+- **Ask every 2 seconds, and take a node out after 2 failed answers.** A node that stops says so at once, and the sooner the load balancer knows, the fewer
+  people notice. This does not make work for the database: a node asks its stores at most every 5 seconds, and gives the same result to everybody until then.
+- **Wait more than 5 seconds for the answer, if the load balancer lets you choose.** That is how long a node waits for the database before it says 503.
+  With a shorter time, you see a timeout in place of the 503. Both count as failed.
+
+[Proxies and sticky sessions](Proxies-and-Sticky-Sessions.md) has the lines for Traefik and HAProxy. The free nginx cannot ask. It notices a node that is
+gone when a request fails there. On Kubernetes, the chart has set up the checks already.
+
+### An Application Load Balancer of AWS
+
+For nodes without Kubernetes, such as containers on EC2:
+
+1. In the EC2 console, open **Target Groups**, and choose the one with your nodes.
+2. On the tab **Health checks**, choose **Edit**, and set **Health check path** to `/health/ready`.
+3. Under **Advanced health check settings**, set **Interval** to 5 seconds, the shortest that AWS has, **Timeout** to 4, and leave **Success codes** at 200.
+4. On the tab **Attributes**, choose **Edit**, then **Turn on stickiness**, with **Load balancer generated cookie** as the **Stickiness type**.
+5. In the attributes of the load balancer itself, set **Connection idle timeout** to at least 100 seconds. The default of 60 breaks the chat again and
+   again.
+6. The security group of the nodes has to allow the port of LetsDate from the load balancer, and from nobody else.
+
+When all nodes fail, for example because the database is away, AWS sends requests to all of them again. People then see the error of LetsDate.
+
+### When a node says Unhealthy
+
+1. Ask the other nodes too. If all say 503, the database is the reason: look whether its server runs and accepts connections.
+2. If only one says it, look at the network and the firewall between this node and the database, and compare its connection string with that of another.
+3. If `checks` is empty in the answer, the node is about to stop.
+4. When the database is back, the node says `Healthy` again after a few seconds. You do not have to start it again.
+
+A 503 without this JSON is not from LetsDate. It comes from a proxy that does not reach the node.
+
+## Kubernetes
+
+The chart starts one pod. `app.replicationFactor` in your `my-values.yaml` says how many there are. The chart brings PostgreSQL and Redis along, so
+only the files are missing. Either they are in a store outside of the cluster:
+
+```yaml
+app:
+  replicationFactor: 2
+  fileStorage:
+    persistence:
+      enabled: false
+```
+
+with its type and its address under `FileStorage` in `my-appsettings.json`, and its keys in a
+[Secret](Install-Kubernetes.md#step-6-passwords-and-keys). Or they are on a volume that several nodes can use at once:
+
+```yaml
+app:
+  replicationFactor: 2
+  fileStorage:
+    persistence:
+      accessMode: ReadWriteMany
+      storageClass: your-shared-class     # usually a network share, such as NFS, EFS, Azure Files or Filestore
+```
+
+Kubernetes cannot change the kind of a volume that exists. Copy the pictures into a new one first, and name that in `existingClaim`.
 
 **The chart refuses values that cannot work with several pods**, and changes nothing in the cluster then. It names all reasons at once, below
 `The chart refuses these values:`
 
 | The line begins with | What to set |
 |---|---|
-| `replicas is 2, but database.type is Sqlite` | `database.type` to `MsSql`, `Postgres` or `MySql` |
-| `replicas is 2, but cache.type is InMemory` | `cache.type` to `Redis` |
-| `replicas is 2, but files.type is Physical and data.accessMode is ReadWriteOnce` | `files.type` to a store in the cloud, or `data.accessMode` to `ReadWriteMany`. The second one needs a storage class that several nodes can use at once, usually a network share |
+| `app.replicationFactor is 2, but appsettings.json selects Sqlite` | `ConnectionStrings.InternalDbType` to `Postgres`, `MsSql` or `MySql` |
+| `app.replicationFactor is 2, but appsettings.json selects the InMemory cache` | `CacheSettings.Type` to `Redis` |
+| `app.replicationFactor is 2, but app.fileStorage.persistence is a ReadWriteOnce volume` | one of the two blocks above |
+| `app.replicationFactor is 2 and app.fileStorage.persistence is off` | `FileStorage.Type` to a store outside of the cluster |
 
-Or set `replicas` to 1. The chart cannot see whether your ingress controller has sticky sessions. After the installation it reminds you of them, and
-`values.yaml` has the lines for several controllers, under `service.annotations` and `ingress.annotations`.
+Or set `app.replicationFactor` to 1. The chart cannot see whether your ingress controller has sticky sessions. After the installation it reminds you
+of them, and [Proxies and sticky sessions](Proxies-and-Sticky-Sessions.md#kubernetes) has the lines for several controllers.
 
-If you raise the number with `kubectl scale`, nobody checks the values. Change `replicas` in your file instead, and run `helm upgrade`.
+An update brings one new server at a time, and stops an old one only when the new one is ready. So somebody always answers.
+
+If you raise the number with `kubectl scale`, nobody checks the values, and with Helm 4 the next `helm upgrade` stops with a conflict. Change
+`app.replicationFactor` in your file instead, and run `helm upgrade`.
+
+The built-in PostgreSQL and Redis are one pod each. LetsDate is away while the one of the database moves to another node. If that must not happen,
+take [a database of your own](Install-Kubernetes.md#a-database-of-your-own).
 
 ## A log folder for each node
 
@@ -226,8 +314,9 @@ application:
   ```
 
 - **Kubernetes**: nothing to do. The log of each pod is in `kubectl logs`, and its file is in a folder that belongs to this pod alone and is gone with
-  it. If the files should stay, make a volume and write the name of its claim into `logs.existingClaim`. It has to be able to do `ReadWriteMany`, and
-  the user with the number 1654 has to be able to write there. Each file has the name of its pod. Delete those of pods that are gone from time to time.
+  it. If the files should stay, make a volume and write the name of its claim into `app.logs.existingClaim`. It has to be able to do `ReadWriteMany`,
+  and the user with the number 1654 has to be able to write there. Each file has the name of its pod. Delete those of pods that are gone from time to
+  time.
 
 When you look for the reason of a problem, look at the logs of all nodes. A request is in the log of the node that answered it. The first line of each
 start names the computer: `LetsDate 2.0.0 starts on node-1, instance ...`.
@@ -374,7 +463,7 @@ Lines that can appear besides those [above](#database):
 A database that does not answer or refuses the login ends the start at once, before the lock, with
 [`The application cannot start: ...`](Troubleshooting.md#the-application-does-not-start).
 
-On Kubernetes, a pod may take 10 minutes to start, waiting included. That is the value `startSeconds`. Raise it before the update of a very large
+On Kubernetes, a pod may take 10 minutes to start, waiting included. That is the value `app.startSeconds`. Raise it before the update of a very large
 database. During an update, nodes with the old version can run for a moment while the tables have the new form already, see
 [Upgrade and backup](Upgrade-and-Backup.md#several-servers).
 
@@ -472,6 +561,9 @@ Before you add one, look at what is busy: another node does not help a slow data
 - [Hosting and scaling SignalR](https://learn.microsoft.com/aspnet/core/signalr/scale): why several servers need sticky sessions and a backplane
 - [Redis backplane for SignalR](https://learn.microsoft.com/aspnet/core/signalr/redis-backplane): what is lost while Redis is away, the prefix, and
   the advice about the data center
+- AWS: [health checks](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html) and
+  [sticky sessions](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html#sticky-sessions) of an
+  Application Load Balancer
 - Locks: [PostgreSQL](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS),
   [SQL Server](https://learn.microsoft.com/sql/relational-databases/system-stored-procedures/sp-getapplock-transact-sql),
   [MySQL](https://dev.mysql.com/doc/refman/8.4/en/locking-functions.html)

@@ -9,8 +9,8 @@ until then, and stays readable in the history at commit [`d5f22b5`](https://gith
 |---|---|
 | `Backend/` | ASP.NET Core, SignalR and Entity Framework Core, for SQLite, PostgreSQL, SQL Server and MySQL |
 | `Frontend/` | Angular with Angular Material |
-| `Docker/` | Dockerfile, compose files and Helm chart (to come) |
-| `Wiki/` | The documentation, with diagrams and screenshots (to come) |
+| [`Docker/`](Docker/README.md) | Dockerfile, compose files and the chart for Kubernetes |
+| [`Wiki/`](Wiki/Home.md) | The documentation, with diagrams |
 
 ## License
 

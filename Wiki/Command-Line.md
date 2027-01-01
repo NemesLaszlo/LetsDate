@@ -18,7 +18,7 @@ depends on [how you installed it](Install.md). This command shows all the others
 |---|---|
 | Docker, in the folder `Docker` | `docker compose exec app dotnet LetsDate.dll help` |
 | Docker, while LetsDate is stopped | `docker compose run --rm app help` |
-| Kubernetes | `kubectl exec deployment/letsdate --namespace letsdate -- dotnet LetsDate.dll help` |
+| Kubernetes | `kubectl exec deployment/letsdate-deployment -n letsdate-namespace -- dotnet LetsDate.dll help` |
 | From the source code, in the folder `Backend` | `dotnet run --project LetsDate -- help` |
 
 In place of `help` you write the command. The examples on this page show only the words that go there. `--help` behind a command explains it, for
@@ -71,7 +71,7 @@ Many people begin with SQLite and move to a database server later:
    | Way | While LetsDate is stopped |
    |---|---|
    | Docker | use the line with `docker compose run` |
-   | Kubernetes | start the pod `letsdate-backup` as in steps 1 and 2 of [the backup](Upgrade-and-Backup.md#kubernetes), and write `letsdate-backup` in place of `deployment/letsdate` |
+   | Kubernetes | start the pod `letsdate-backup` as in steps 1 and 2 of [the backup](Upgrade-and-Backup.md#kubernetes), and write `letsdate-backup` in place of `deployment/letsdate-deployment` |
 
 4. Enter the new database in the [settings](Databases-and-Files.md#settings-of-the-database), and start LetsDate.
 5. Open a few profiles and conversations. Keep the old file until you are sure, and then delete it, because it is full of personal data.

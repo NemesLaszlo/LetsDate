@@ -34,7 +34,8 @@ Three rules:
 
 ## Make a backup
 
-These commands are for LetsDate as shipped, with SQLite and the pictures in the data folder. With a database server or another file store, read
+These commands are for LetsDate as shipped: with SQLite and the pictures in the data folder, and on Kubernetes with the built-in PostgreSQL. With a
+database server of your own or another file store, read
 [A database server or a cloud store](#a-database-server-or-a-cloud-store).
 
 ### Docker
@@ -52,8 +53,17 @@ on Windows, write `MSYS_NO_PATHCONV=1` in front of `docker run`.
 
 ### Kubernetes
 
-Many clusters can make a copy of a volume by themselves, called a snapshot. If yours can, stop LetsDate and use that. Otherwise a small pod reads the
-volume:
+LetsDate keeps its data in two places here: the built-in PostgreSQL has the database, and a volume has the pictures. The passwords are in Secrets, and
+belong into the backup too, because the database cannot be opened without them.
+
+![From the cluster into a safe place: the database with pg_dump, the pictures through a small pod, and a copy of the settings and passwords](diagrams/backup-kubernetes.png)
+
+*Three things leave the cluster. The small pod is only there because nobody can look into a volume without one.*
+
+Run this in Bash, because older versions of PowerShell damage the files.
+
+Many clusters can make a copy of a volume by themselves, called a snapshot. If yours can, stop LetsDate and use that for both volumes. Otherwise a
+small pod with the settings and the volume of LetsDate does it:
 
 1. Make a file `backup-pod.yaml`. If your image comes from a registry, write its name into it, and `IfNotPresent` in place of `Never`:
 
@@ -72,34 +82,61 @@ volume:
          image: letsdate:latest
          imagePullPolicy: Never
          command: ["sleep", "infinity"]
+         envFrom:
+           - secretRef:
+               name: db-login             # with a database of your own, the name of your Secret
          volumeMounts:
            - name: data
              mountPath: /app/data
+           - name: settings
+             mountPath: /app/appsettings.json
+             subPath: appsettings.json
      volumes:
        - name: data
          persistentVolumeClaim:
-           claimName: letsdate-data
+           claimName: filestore-claim
+       - name: settings
+         configMap:
+           name: letsdate-config
    ```
 
-2. Stop LetsDate, start the pod, and pack the data into a file on your computer. Run this in Bash, because older versions of PowerShell damage the
-   file:
+2. Stop LetsDate, and start the pod:
 
    ```bash
-   kubectl scale deployment/letsdate --replicas=0 --namespace letsdate
-   kubectl wait --for=delete pod --selector app.kubernetes.io/instance=letsdate --namespace letsdate --timeout=60s
-   kubectl apply --filename backup-pod.yaml --namespace letsdate
-   kubectl wait --for=condition=Ready pod/letsdate-backup --namespace letsdate
-   kubectl exec letsdate-backup --namespace letsdate -- sh -c 'cd /app/data && tar -czf - database.db* FileStorage' > letsdate-data.tar.gz
+   kubectl scale deployment/letsdate-deployment --replicas=0 -n letsdate-namespace
+   kubectl wait --for=delete pod -l app=letsdate-pod -n letsdate-namespace --timeout=60s
+   kubectl apply -f backup-pod.yaml -n letsdate-namespace
+   kubectl wait --for=condition=Ready pod/letsdate-backup -n letsdate-namespace
    ```
 
-3. Remove the pod and start LetsDate again:
+   The last line ends with `pod/letsdate-backup condition met`. People cannot open LetsDate from now until step 4.
+
+3. Write the built-in database and the pictures into two files on your computer:
 
    ```bash
-   kubectl delete pod letsdate-backup --namespace letsdate
-   kubectl scale deployment/letsdate --replicas=1 --namespace letsdate
+   kubectl exec deploy/db-deployment -n letsdate-namespace -- pg_dump -U letsdate -d letsdate --no-owner > letsdate.sql
+   kubectl exec letsdate-backup -n letsdate-namespace -- tar -czf - -C /app/data FileStorage > letsdate-data.tar.gz
    ```
 
-Keep `my-values.yaml` with it, and the passwords from your Secrets in the place where you keep passwords.
+   Look at both files before you go on: `tail letsdate.sql` has to show `PostgreSQL database dump complete`, and `tar -tzf letsdate-data.tar.gz` lists
+   the pictures. With SQLite, leave the first line out, and write `FileStorage database.db` at
+   the end of the second one. For a database server of your own, see [A database server or a cloud store](#a-database-server-or-a-cloud-store).
+4. Remove the pod, and start LetsDate again:
+
+   ```bash
+   kubectl delete pod letsdate-backup -n letsdate-namespace
+   kubectl scale deployment/letsdate-deployment --replicas=1 -n letsdate-namespace
+   ```
+
+   With several servers, write the number of `app.replicationFactor` in place of `1`. Helm 4 notices a different number, and stops the next
+   `helm upgrade` with `conflict occurred while applying object`.
+
+Keep `my-values.yaml` and `my-appsettings.json` with it, and the passwords from your Secrets in the place where you keep passwords. This shows the one of
+the built-in database:
+
+```bash
+kubectl get secret db-login -n letsdate-namespace -o jsonpath='{.data.POSTGRES_PASSWORD}' | base64 -d
+```
 
 ## Bring a new version
 
@@ -120,7 +157,7 @@ Keep `my-values.yaml` with it, and the passwords from your Secrets in the place 
    | Way | Commands |
    |---|---|
    | Docker | `bash run.sh` or `./run.ps1` in the folder `Docker` |
-   | Kubernetes | build the image with a new tag, push it, write the tag into `my-values.yaml`, and run `helm upgrade letsdate ./letsdate --namespace letsdate --values my-values.yaml` in the folder `Docker/helm` |
+   | Kubernetes | build the image with a new tag, push it, write the tag into `my-values.yaml`, and run `helm upgrade letsdate . --values my-values.yaml --set-file appSettings=my-appsettings.json` in the folder `Docker/kubernetes-helm-chart` |
 
 4. **Look.** Open LetsDate, sign in and look at a page with pictures. The log must have no errors.
 
@@ -159,15 +196,23 @@ docker compose up --detach
 
 ### Back on Kubernetes
 
-Stop LetsDate and start the pod as under [Kubernetes](#kubernetes), without the last line that packs the data. Then:
+Stop LetsDate and start the pod as in steps 1 and 2 under [Kubernetes](#kubernetes). Then empty the database and read the old one in, and do the same
+with the pictures:
 
 ```bash
-kubectl exec letsdate-backup --namespace letsdate -- sh -c 'rm -rf /app/data/database.db* /app/data/FileStorage'
-kubectl exec -i letsdate-backup --namespace letsdate -- tar -xzf - -C /app/data < letsdate-data.tar.gz
+kubectl exec deploy/db-deployment -n letsdate-namespace -- psql -U letsdate -d letsdate -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+kubectl exec -i deploy/db-deployment -n letsdate-namespace -- psql -U letsdate -d letsdate -v ON_ERROR_STOP=1 -q < letsdate.sql
+kubectl exec letsdate-backup -n letsdate-namespace -- rm -rf /app/data/FileStorage
+kubectl exec -i letsdate-backup -n letsdate-namespace -- tar -xzf - -C /app/data < letsdate-data.tar.gz
 ```
 
-Remove the pod and start LetsDate again, as in the last step there. If you go back to an old version, run `helm upgrade` with its tag in place of
-`kubectl scale`.
+The first line lists the tables that it removed (`drop cascades to ...`). The second one writes nothing when everything went well, and stops at the first
+error otherwise.
+
+With SQLite, leave out the first two lines, and delete `/app/data/database.db`, `database.db-shm` and `database.db-wal` with the folder.
+
+Remove the pod and start LetsDate again, as in the last step there. If you go back to an old version, write its tag into
+`my-values.yaml`, and run `helm upgrade` in place of `kubectl scale`. Add `--force-conflicts` with Helm 4, because you stopped LetsDate by hand.
 
 ### Check it
 
@@ -176,7 +221,8 @@ the database, otherwise pictures are missing.
 
 ## Move to another computer or another way
 
-The data is the same everywhere, so a backup from Docker also works on Kubernetes.
+The pictures and the file of SQLite are the same everywhere, so a backup from Docker also works on Kubernetes, when you
+[choose SQLite there](Install-Kubernetes.md#sqlite). For the built-in PostgreSQL of Kubernetes, move the database afterwards.
 
 1. Make a backup, and leave the old LetsDate switched off. Two of them with the same data would go different ways from then on.
 2. Install LetsDate in the new place. Do not create an administrator, because yours is in the backup.
@@ -207,7 +253,7 @@ A new version brings the tables to its own form before it answers the first requ
 | Way | How long it may take |
 |---|---|
 | Docker | the script waits 5 minutes and then says that LetsDate does not answer. The update goes on, and `docker compose logs --follow` shows it |
-| Kubernetes | 10 minutes, the value `startSeconds` |
+| Kubernetes | 10 minutes, the value `app.startSeconds` |
 
 Raise the value before the update of a very large database, and do not stop LetsDate in the middle of it.
 

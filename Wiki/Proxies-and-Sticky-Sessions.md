@@ -340,18 +340,66 @@ IIS accepts requests of up to about 28 MB as installed, which is enough for piec
 
 ### Kubernetes
 
-The ingress controller is the proxy here, and each one has its own way to switch on sticky sessions. For Traefik these are annotations on the
-`Service`:
+The ingress controller is the proxy here, and each one has its own way. The lines go into your `my-values.yaml`: `app.serviceAnnotations` are for the
+Service, `advanced.ingress.annotations` for the Ingress. The cookie is only needed with several servers, the rest always.
+
+**Traefik.** The chat works as installed. This is the cookie:
 
 ```yaml
-metadata:
-  annotations:
+app:
+  serviceAnnotations:
     traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
     traefik.ingress.kubernetes.io/service.sticky.cookie.name: letsdate-server
     traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: "true"
     traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "true"
     traefik.ingress.kubernetes.io/service.sticky.cookie.samesite: lax
 ```
+
+For large files over a slow connection, Traefik itself needs [one more setting](Install-Kubernetes.md#ingress).
+
+**HAProxy Kubernetes Ingress Controller**, the one of HAProxy Technologies. In addition, `timeout-client: 100s` goes into the ConfigMap of the
+controller:
+
+```yaml
+app:
+  serviceAnnotations:
+    haproxy.org/cookie-persistence: letsdate-server
+advanced:
+  ingress:
+    annotations:
+      haproxy.org/timeout-server: 100s
+```
+
+**NGINX Ingress Controller of F5.** In the last line, `letsdate` is the name of the Service and `letsdate-server` that of the cookie:
+
+```yaml
+advanced:
+  ingress:
+    annotations:
+      nginx.org/websocket-services: letsdate
+      nginx.org/proxy-buffering: "false"
+      nginx.org/proxy-read-timeout: 600s
+      nginx.org/proxy-send-timeout: 600s
+      nginx.org/client-max-body-size: 50m
+      nginx.org/sticky-cookie-services: serviceName=letsdate letsdate-server httponly secure path=/
+```
+
+**AWS Load Balancer Controller.** The last line is the cookie:
+
+```yaml
+advanced:
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/healthcheck-path: /health/ready
+      alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=100
+      alb.ingress.kubernetes.io/target-group-attributes: stickiness.enabled=true,stickiness.type=lb_cookie
+```
+
+**A controller that reads `nginx.ingress.kubernetes.io`** gets the size and the times from the chart. The cookie is
+`nginx.ingress.kubernetes.io/affinity: cookie` under `advanced.ingress.annotations`.
+
+**Gateway API.** The route has no common setting for sticky sessions yet. Look for it in the documentation of your controller.
 
 The controller "Ingress NGINX" of the Kubernetes project has had no updates since March 2026, not even for security. Do not choose it for a new
 installation.

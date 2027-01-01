@@ -1,0 +1,13 @@
+{{- if .Values.installNameSpace }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.nameSpace }}
+  {{- if eq (include "letsdate.keepNameSpace" .) "true" }}
+  annotations:
+    # helm uninstall and helm upgrade never delete the namespace, and so never the volumes in it.
+    helm.sh/resource-policy: keep
+  {{- end }}
+{{- else }}
+{{- include "letsdate.guardNamespace" . }}
+{{- end }}

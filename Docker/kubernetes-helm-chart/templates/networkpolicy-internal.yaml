@@ -1,0 +1,54 @@
+{{- with .Values.internalServicesNetworkPolicy }}
+{{- if .enabled }}
+{{- if not $.Values.internalDatabase.skipDeployment }}
+# Only pods of this namespace can connect to the built-in PostgreSQL: the application, and any backup job that you run here. Without this, every
+# pod in the cluster could reach it. See internalServicesNetworkPolicy in values.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Values.advanced.db.deploymentName }}-ingress
+  namespace: {{ $.Values.nameSpace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $.Values.advanced.db.podName }}
+      letsdate-internal-service: db
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 5432
+  {{- with .extraIngress }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- if not $.Values.cacheSystem.skipDeployment }}
+---
+# The same for the built-in Redis, which has no password.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Values.advanced.cache.deploymentName }}-ingress
+  namespace: {{ $.Values.nameSpace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $.Values.advanced.cache.podName }}
+      letsdate-internal-service: cache
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 6379
+  {{- with .extraIngress }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

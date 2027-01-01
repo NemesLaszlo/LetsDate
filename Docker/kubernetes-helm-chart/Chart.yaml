@@ -1,0 +1,11 @@
+apiVersion: v2
+name: letsdate
+description: LetsDate, a dating application with profiles, likes and a chat - with an optional built-in PostgreSQL database and Redis cache
+type: application
+
+# Version of this chart (Semantic Versioning). Increase it when the templates, values.yaml or appsettings.json change.
+version: 2.0.0
+# The version of the application that the chart was made for
+appVersion: "2.0.0"
+# 1.30 is the first version that can wait before it stops a pod ("sleep" in templates/app.yaml) without a special switch.
+kubeVersion: ">=1.30.0-0"
