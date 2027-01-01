@@ -1,0 +1,391 @@
+@use '@angular/material' as mat;
+@use './theme/tokens';
+
+$font: (system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
+$control-corner: 8px;
+$control-height: 44px;
+$gray-ripple: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
+
+html {
+  color-scheme: light dark;
+
+  @include mat.theme(
+    (
+      color: mat.$orange-palette,
+      typography: (
+        plain-family: $font,
+        brand-family: $font,
+        medium-weight: 600,
+      ),
+      density: 0,
+    ),
+    $overrides: tokens.$system
+  );
+
+  // Everything that can be pressed is 44 pixels high, enough for a finger. Material would make it 40 and add an invisible
+  // edge, which overlaps with the next button.
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--app-action),
+      filled-container-height: $control-height,
+      filled-container-shape: $control-corner,
+      filled-label-text-color: var(--app-on-action),
+      filled-touch-target-display: none,
+      outlined-container-height: $control-height,
+      outlined-container-shape: $control-corner,
+      outlined-label-text-color: var(--mat-sys-on-surface),
+      outlined-outline-color: var(--mat-sys-outline),
+      outlined-ripple-color: $gray-ripple,
+      outlined-state-layer-color: var(--mat-sys-on-surface),
+      outlined-touch-target-display: none,
+      text-container-height: $control-height,
+      text-container-shape: $control-corner,
+      text-label-text-color: var(--mat-sys-on-surface),
+      text-ripple-color: $gray-ripple,
+      text-state-layer-color: var(--mat-sys-on-surface),
+      text-touch-target-display: none,
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      container-shape: $control-corner,
+      state-layer-size: $control-height,
+      touch-target-display: none,
+    )
+  );
+  @include mat.checkbox-overrides(
+    (
+      state-layer-size: $control-height,
+    )
+  );
+  @include mat.button-toggle-overrides(
+    (
+      height: $control-height,
+      label-text-size: 0.8125rem,
+    )
+  );
+  @include mat.form-field-overrides(
+    (
+      container-height: $control-height,
+      container-vertical-padding: 10px,
+      outlined-container-shape: $control-corner,
+      outlined-outline-color: var(--mat-sys-outline),
+    )
+  );
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--mat-sys-surface),
+      subhead-size: 1.25rem,
+      subhead-line-height: 1.75rem,
+      subhead-weight: 600,
+    )
+  );
+  @include mat.tabs-overrides(
+    (
+      active-label-text-color: var(--mat-sys-on-surface),
+      inactive-label-text-color: var(--mat-sys-on-surface-variant),
+      active-hover-label-text-color: var(--mat-sys-on-surface),
+      active-focus-label-text-color: var(--mat-sys-on-surface),
+      active-indicator-color: var(--app-brand),
+      active-hover-indicator-color: var(--app-brand),
+      active-focus-indicator-color: var(--app-brand),
+      divider-color: var(--mat-sys-outline-variant),
+    )
+  );
+  @include mat.progress-spinner-overrides(
+    (
+      active-indicator-color: var(--app-brand),
+    )
+  );
+
+  // What opens above the page has an edge, because it has the same color as the panels under it.
+  @include mat.menu-overrides(
+    (
+      container-elevation-shadow: var(--app-popup-shadow),
+    )
+  );
+  @include mat.select-overrides(
+    (
+      container-elevation-shadow: var(--app-popup-shadow),
+    )
+  );
+  @include mat.autocomplete-overrides(
+    (
+      container-elevation-shadow: var(--app-popup-shadow),
+    )
+  );
+  @include mat.datepicker-overrides(
+    (
+      calendar-container-elevation-shadow: var(--app-popup-shadow),
+    )
+  );
+
+  --app-popup-shadow: 0 0 0 1px var(--mat-sys-outline-variant), 0 8px 24px rgb(0 0 0 / 14%);
+  --app-danger: light-dark(#b3122f, #c9304a);
+  --app-brand: #{tokens.$brand};
+  --app-action: light-dark(#c23f12, #{tokens.$brand});
+  --app-on-action: light-dark(#ffffff, #1a0a04);
+  --app-online: light-dark(#2f7d3b, #74c480);
+  --app-page: 1200px;
+  --app-bar: 56px;
+  // The messages of the signed-in user, next to the lighter gray of those of the other one
+  --app-own-message: light-dark(#d8d5d1, #4c4a47);
+  // The buttons of the sign-in providers, in the colors that they ask for
+  --app-microsoft: light-dark(#ffffff, #2f2f2f);
+  --app-microsoft-edge: light-dark(#8c8c8c, #2f2f2f);
+  --app-microsoft-text: light-dark(#5e5e5e, #ffffff);
+  --app-google: light-dark(#ffffff, #131314);
+  --app-google-edge: light-dark(#747775, #8e918f);
+  --app-google-text: light-dark(#1f1f1f, #e3e3e3);
+  // What the on-screen keyboard leaves free (see core/visible-area.ts)
+  --app-visible-height: 100dvh;
+  --app-visible-top: 0px;
+
+  // Whatever gets the focus is scrolled out from behind the two bars.
+  scroll-padding-block: calc(var(--app-bar) + 0.75rem) 4.75rem;
+}
+
+// A chosen theme wins over the one of the system (see core/theme.ts).
+html[data-theme='light'] {
+  color-scheme: light;
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--mat-sys-background);
+  color: var(--mat-sys-on-background);
+  font: 400 1rem/1.5 var(--mat-sys-body-large-font);
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+ul[role='list'],
+ol[role='list'] {
+  padding: 0;
+  list-style: none;
+}
+h1 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+}
+h2 {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+h3 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+h1:focus,
+main:focus {
+  outline: none;
+}
+a {
+  color: var(--mat-sys-primary);
+  text-underline-offset: 0.2em;
+}
+// Inline pictures would get the space below a line of text.
+img,
+mat-icon svg {
+  display: block;
+  max-width: 100%;
+}
+:focus-visible {
+  outline: 2px solid var(--mat-sys-on-surface);
+  outline-offset: 2px;
+}
+
+// Words shared by many pages
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+// Only for a screen reader. `LiveAnnouncer` puts its text at the end of the page and has no style of its own for it.
+.visually-hidden,
+.cdk-live-announcer-element {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.cdk-live-announcer-element {
+  top: 0;
+}
+.small {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.panel {
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+}
+.stack {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  // A long word must not push the page wider than the screen.
+  grid-template-columns: minmax(0, 1fr);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+// Buttons that delete or end something: `<button matButton="filled" class="danger">`
+.danger.mat-mdc-unelevated-button {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--app-danger),
+      filled-label-text-color: #fff,
+    )
+  );
+}
+.danger.mat-mdc-button,
+.danger.mat-mdc-outlined-button {
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-error),
+      outlined-label-text-color: var(--mat-sys-error),
+    )
+  );
+}
+
+mat-form-field {
+  width: 100%;
+}
+// The box stays beside the first line of its text, also when there are more lines.
+mat-checkbox .mat-internal-form-field {
+  align-items: start;
+
+  > .mat-internal-form-field-label {
+    padding-block: 0.625rem;
+  }
+}
+// "All" would be a little narrower than a finger, and three choices too wide for the narrow column on a tablet.
+.mat-button-toggle {
+  min-width: $control-height;
+
+  // With a wide font, "Not answered" takes two lines there.
+  &.mat-button-toggle-appearance-standard .mat-button-toggle-label-content {
+    display: inline-flex;
+    align-items: center;
+    min-height: $control-height;
+    padding: 0 0.5rem;
+    line-height: 1.2;
+    white-space: normal;
+  }
+}
+// The check mark of the chosen entry in a menu (see shared/choice.ts), in the place that Material keeps for its focus ring
+.choice.mat-mdc-menu-item::before {
+  content: '';
+  display: block;
+  position: static;
+  border: 0;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: 12px;
+}
+.choice.mat-mdc-menu-item[aria-checked='true']::before {
+  background: var(--mat-sys-on-surface-variant);
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>');
+}
+// Seven days next to each other, each large enough for a finger. Material has the same selector with one class less.
+.mat-datepicker-content .mat-datepicker-content-container .mat-calendar {
+  width: 21.25rem;
+  height: auto;
+}
+// In the middle of the button, whether that is a button or a link.
+.mat-mdc-icon-button > mat-icon {
+  display: block;
+}
+// On phones, messages appear above the navigation. The empty space around them must not catch the finger that is meant for it.
+@media (max-width: 719.98px) {
+  .mat-mdc-snack-bar-container {
+    margin-bottom: 68px !important;
+  }
+}
+// On Discover, also above its buttons, which are at the bottom edge until the profile has two columns.
+@media (max-width: 959.98px) {
+  html:has(app-discover-page) {
+    scroll-padding-bottom: 9rem;
+
+    .mat-mdc-snack-bar-container {
+      margin-bottom: 72px !important;
+    }
+  }
+}
+@media (max-width: 719.98px) {
+  html:has(app-discover-page) .mat-mdc-snack-bar-container {
+    margin-bottom: 133px !important;
+  }
+}
+.cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
+  pointer-events: none;
+
+  > .mat-mdc-snack-bar-container {
+    pointer-events: auto;
+  }
+}
+// Material only keeps buttons apart that are direct neighbors.
+mat-dialog-actions app-submit-button {
+  margin-left: 0.5rem;
+}
+// A dialog stays above the on-screen keyboard. When there is little room, its content scrolls between the title and the buttons.
+.cdk-global-overlay-wrapper {
+  top: var(--app-visible-top);
+  height: var(--app-visible-height);
+}
+.cdk-overlay-pane.mat-mdc-dialog-panel {
+  max-height: calc(var(--app-visible-height) - 2rem);
+}
+mat-dialog-container form {
+  // Its parts take part in the layout of the dialog.
+  display: contents;
+}
+mat-hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

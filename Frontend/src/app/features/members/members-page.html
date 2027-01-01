@@ -1,0 +1,58 @@
+<div class="page-head">
+  <h1>Members</h1>
+  @if (shown(); as page) {
+    <p class="muted small" role="status">
+      {{ page.total }} {{ page.total === 1 ? 'member' : 'members' }}
+    </p>
+  }
+</div>
+
+<div class="tools">
+  <button matButton="outlined" type="button" (click)="openFilter()">
+    <mat-icon svgIcon="filter" />
+    Filters{{ filterCount() ? ' (' + filterCount() + ')' : '' }}
+  </button>
+  <button matButton="outlined" type="button" [matMenuTriggerFor]="order">
+    Sort: {{ orderLabel() }}
+    <mat-icon iconPositionEnd svgIcon="open" />
+  </button>
+  <mat-menu #order="matMenu" xPosition="before">
+    @for (one of orders; track one.value) {
+      <button
+        mat-menu-item
+        type="button"
+        appChoice
+        [chosen]="one.value === query().orderBy"
+        (click)="change({ ...query(), orderBy: one.value, page: 1 })"
+      >
+        {{ one.label }}
+      </button>
+    }
+  </mat-menu>
+</div>
+
+<p class="filter-text muted small">{{ filterText() }}</p>
+
+<app-load-state [of]="members" [hasOld]="!!shown()" />
+@if (shown(); as page) {
+  @if (page.total > 0) {
+    <app-member-grid [members]="page.items" [attr.aria-busy]="members.isLoading()" />
+    <app-paginator [page]="page.page" [pageSize]="page.pageSize" [total]="page.total" />
+  } @else {
+    <app-state-panel
+      heading="Nobody matches"
+      text="Try fewer filters or another country, or come back when more people have joined."
+    >
+      @if (!isAnyCountry()) {
+        <button matButton="outlined" type="button" (click)="showAllCountries()">
+          Look in all countries
+        </button>
+      }
+      @if (filterCount() > 0) {
+        <button matButton="outlined" type="button" (click)="resetFilter()">
+          Reset the filters
+        </button>
+      }
+    </app-state-panel>
+  }
+}

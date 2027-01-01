@@ -1,0 +1,3 @@
+# Your own files, see Wiki/Install-Kubernetes.md. They are not part of the chart.
+my-*
+secrets.env

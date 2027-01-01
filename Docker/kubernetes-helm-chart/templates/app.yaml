@@ -1,0 +1,368 @@
+# The identity of the application pod in the cluster. It gets no token, because the application never talks to the Kubernetes API.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.advanced.app.deploymentName }}-sa
+  namespace: {{ .Values.nameSpace }}
+  {{- with .Values.app.fileStorage.gcpWorkloadIdentity.gcpServiceAccount }}
+  annotations:
+    # Workload Identity of GKE: the application reaches Google Cloud Storage as this Google service account, without a key.
+    iam.gke.io/gcp-service-account: {{ . }}
+  {{- end }}
+automountServiceAccountToken: false
+
+---
+
+{{- $volume := .Values.app.fileStorage.persistence }}
+{{- $nodeConfig := .Values.advanced.nodeConfiguration.appNodesConfiguration }}
+{{- $affinity := $nodeConfig.affinity | default dict }}
+# The servers of the application.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.advanced.app.deploymentName }}
+  namespace: {{ .Values.nameSpace }}
+spec:
+  replicas: {{ .Values.app.replicationFactor }}
+  strategy:
+    {{- if and $volume.enabled (ne $volume.accessMode "ReadWriteMany") }}
+    # The volume belongs to one node while a pod uses it, so a new pod on another node would wait for it forever. Recreate stops the old pod
+    # first.
+    type: Recreate
+    {{- else }}
+    # First start a new server. An old one stops when the new one is ready, so there are never fewer than before.
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    {{- end }}
+  selector:
+    matchLabels:
+      app: {{ .Values.advanced.app.podName }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.advanced.app.podName }}
+      annotations:
+        {{- with .Values.app.podAnnotations }}
+        # Rendered before checksum/config: YAML keeps the last value of a duplicated key, so an annotation of the same name cannot switch off the
+        # restart after a changed appsettings.json.
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        # Starts the servers again when helm upgrade brings another appsettings.json.
+        checksum/config: {{ include "letsdate.appSettings" . | sha256sum }}
+    spec:
+      serviceAccountName: {{ .Values.advanced.app.deploymentName }}-sa
+      automountServiceAccountToken: false
+      # No variables with the addresses of other services. The application would take them for settings.
+      enableServiceLinks: false
+      {{- with include "letsdate.imagePullSecrets" . }}
+      {{- . | trim | nindent 6 }}
+      {{- end }}
+      # The longest stop: 5 seconds in preStop, 30 for requests that are running, and some to spare.
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsUser: 1654
+        runAsGroup: 1654
+        # Gives the volume to the group of the application, so that it can write there without a step that runs as root. OnRootMismatch looks only
+        # at the top folder, because a look at each photo would delay every start.
+        fsGroup: 1654
+        fsGroupChangePolicy: OnRootMismatch
+        # Required by the Pod Security Standard "restricted", like the securityContext of each container.
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        {{- if not (hasKey $affinity "podAntiAffinity") }}
+        # Spreads the servers over different nodes if possible, so that one broken node does not take all of them with it.
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: {{ .Values.advanced.app.podName }}
+              topologyKey: kubernetes.io/hostname
+        {{- end }}
+        {{- /* The configured affinity goes into the same block: a second affinity key would replace the first. */}}
+        {{- with $affinity }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- if or (not .Values.internalDatabase.skipDeployment) (not .Values.cacheSystem.skipDeployment) .Values.customCaCerts.enabled }}
+      initContainers:
+      {{- if not .Values.internalDatabase.skipDeployment }}
+      # Waits for the built-in PostgreSQL, because the application ends when it cannot reach its database. The step logs in, so a refused login is in
+      # its log. The application still starts then: its connection string can come from your own Secret.
+      - name: wait-for-db
+        image: {{ .Values.internalDatabase.image }}
+        imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+        env:
+        - name: PGHOST
+          value: {{ .Values.advanced.db.serviceName | quote }}
+        - name: PGPORT
+          value: "5432"
+        - name: PGUSER
+          value: {{ .Values.internalDatabase.settings.userName | quote }}
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "letsdate.dbSecret" . }}
+              key: POSTGRES_PASSWORD
+        - name: PGDATABASE
+          value: {{ .Values.internalDatabase.settings.dbName | quote }}
+        - name: PGCONNECT_TIMEOUT
+          value: "5"
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "Waiting for PostgreSQL at $PGHOST:$PGPORT (database $PGDATABASE, user $PGUSER)..."
+          while true; do
+            if out=$(psql -X -q -t -c 'select 1' 2>&1); then
+              echo "PostgreSQL accepts the login."
+              exit 0
+            fi
+            case "$out" in
+              *"starting up"*|*"shutting down"*|*"recovery mode"*)
+                echo "  Database not ready yet, retrying in 3s..."
+                sleep 3;;
+              *FATAL*)
+                echo "PostgreSQL is running but refused the login: $out"
+                echo "PostgreSQL keeps the user, password and database it was first created with. Changing"
+                echo "internalDatabase.settings later does not change them (see Step 3 of Wiki/Install-Kubernetes.md)."
+                echo "Starting the application, which uses its own connection string."
+                exit 0;;
+              *)
+                echo "  Database not ready yet, retrying in 3s..."
+                sleep 3;;
+            esac
+          done
+        securityContext:
+          runAsUser: 70
+          {{- include "letsdate.containerSecurity" . | nindent 10 }}
+        resources:
+          requests:
+            memory: 16M
+            cpu: 10m
+          limits:
+            memory: 64M
+            cpu: 100m
+      {{- end }}
+      {{- if not .Values.cacheSystem.skipDeployment }}
+      # Waits up to a minute for the built-in Redis. The application also starts without it, but the chat and the list of who is online do not work
+      # until Redis is there.
+      - name: wait-for-cache
+        image: {{ .Values.busyboxImage }}
+        imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+        env:
+        - name: CACHE_HOST
+          value: {{ .Values.advanced.cache.serviceName | quote }}
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "Waiting for Redis at $CACHE_HOST:6379 (up to a minute)..."
+          end=$(( $(date +%s) + 60 ))
+          until nc -z -w 3 "$CACHE_HOST" 6379; do
+            if [ "$(date +%s)" -ge "$end" ]; then
+              echo "Redis did not answer, starting the application anyway. See kubectl get pods -l app={{ .Values.advanced.cache.podName }}"
+              exit 0
+            fi
+            echo "  Cache not ready yet, retrying in 3s..."
+            sleep 3
+          done
+          echo "Redis accepts connections."
+        securityContext:
+          runAsUser: 65534
+          {{- include "letsdate.containerSecurity" . | nindent 10 }}
+        resources:
+          requests:
+            memory: 16M
+            cpu: 10m
+          limits:
+            memory: 32M
+            cpu: 50m
+      {{- end }}
+      {{- if .Values.customCaCerts.enabled }}
+      # Writes the certificates of the system and your own ones into one file, which the application gets in place of that of the system.
+      - name: merge-ca-certs
+        image: {{ .Values.app.image }}
+        imagePullPolicy: {{ include "letsdate.appPullPolicy" . }}
+        command: ["sh", "-c", "cat /etc/ssl/certs/ca-certificates.crt /custom-ca-certs/*.crt > /merged-certs/ca-certificates.crt"]
+        securityContext:
+          {{- include "letsdate.containerSecurity" . | nindent 10 }}
+        volumeMounts:
+        - name: custom-ca-certs
+          mountPath: /custom-ca-certs
+          readOnly: true
+        - name: merged-certs
+          mountPath: /merged-certs
+        resources:
+          requests:
+            memory: 32M
+            cpu: 10m
+          limits:
+            memory: 64M
+            cpu: 50m
+      {{- end }}
+      {{- end }}
+      containers:
+      - name: {{ .Values.advanced.app.containerName }}
+        image: {{ .Values.app.image }}
+        imagePullPolicy: {{ include "letsdate.appPullPolicy" . }}
+        securityContext:
+          {{- include "letsdate.containerSecurity" . | nindent 10 }}
+        ports:
+        - name: http
+          containerPort: 8080
+        # Environment variables come before appsettings.json. When two Secrets have the same name, the later one counts, so yours can replace the
+        # login of the built-in database.
+        {{- $internalLogin := eq (include "letsdate.usesInternalDatabase" .) "true" }}
+        {{- if or $internalLogin .Values.secrets.envFromSecret }}
+        envFrom:
+        {{- if $internalLogin }}
+        - secretRef:
+            name: {{ include "letsdate.dbSecret" . }}
+        {{- end }}
+        {{- with .Values.secrets.envFromSecret }}
+        - secretRef:
+            name: {{ . }}
+        {{- end }}
+        {{- end }}
+        env:
+        # The name of the log file contains it, because servers cannot share a file.
+        - name: SERVER_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        {{- range .Values.secrets.env }}
+        - name: {{ .name }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ .secretName }}
+              key: {{ .key }}
+        {{- end }}
+        {{- with .Values.app.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        volumeMounts:
+        - name: appsettings-vol
+          mountPath: /app/appsettings.json
+          subPath: appsettings.json
+          readOnly: true
+        # The disk of the container is read-only. The application writes into these three folders only.
+        - name: filestore
+          mountPath: /app/data
+        - name: logs
+          mountPath: /app/data/Logs
+        - name: temp
+          mountPath: /tmp/letsdate
+        {{- range $index, $name := .Values.secrets.files }}
+        - name: secret-files-{{ $index }}
+          mountPath: /etc/letsdate/{{ $name }}
+          readOnly: true
+        {{- end }}
+        {{- if .Values.customCaCerts.enabled }}
+        - name: merged-certs
+          mountPath: /etc/ssl/certs/ca-certificates.crt
+          subPath: ca-certificates.crt
+          readOnly: true
+        {{- end }}
+        # Has the server started? The two below wait for this one, so a long update of the database is not taken for a server that hangs.
+        startupProbe:
+          httpGet:
+            path: /health/live
+            port: http
+          periodSeconds: 2
+          timeoutSeconds: 2
+          failureThreshold: {{ div (add .Values.app.startSeconds 1) 2 }}
+        # May it get requests? Not while its database is away.
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+        # Does it hang? It is started again after a minute without an answer. The database does not count here: a new start would not help it.
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
+        lifecycle:
+          preStop:
+            # The ingress controller needs a moment to learn that this server stops. Requests until then still get their answer.
+            sleep:
+              seconds: 5
+        resources:
+          {{- toYaml .Values.app.resources | nindent 10 }}
+      restartPolicy: Always
+      {{- with omit $nodeConfig "affinity" }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      volumes:
+      - name: appsettings-vol
+        configMap:
+          name: {{ .Values.advanced.configmap.name }}
+      # The files of the members and the file of SQLite (see volume.yaml)
+      - name: filestore
+        {{- if $volume.enabled }}
+        persistentVolumeClaim:
+          claimName: {{ $volume.existingClaim | default "filestore-claim" }}
+        {{- else }}
+        emptyDir:
+          sizeLimit: 1Gi
+        {{- end }}
+      - name: logs
+        {{- if .Values.app.logs.existingClaim }}
+        persistentVolumeClaim:
+          claimName: {{ .Values.app.logs.existingClaim }}
+        {{- else }}
+        emptyDir:
+          sizeLimit: 1Gi
+        {{- end }}
+      # Uploads on their way, and other temporary files
+      - name: temp
+        emptyDir:
+          sizeLimit: 1Gi
+      {{- range $index, $name := .Values.secrets.files }}
+      - name: secret-files-{{ $index }}
+        secret:
+          secretName: {{ $name }}
+          # Readable for the group of the application, and for nobody else
+          defaultMode: 0440
+      {{- end }}
+      {{- if .Values.customCaCerts.enabled }}
+      - name: custom-ca-certs
+        {{- if .Values.customCaCerts.configMapName }}
+        configMap:
+          name: {{ .Values.customCaCerts.configMapName }}
+        {{- else }}
+        secret:
+          secretName: {{ .Values.customCaCerts.secretName }}
+          defaultMode: 0440
+        {{- end }}
+      - name: merged-certs
+        emptyDir:
+          sizeLimit: 4Mi
+      {{- end }}
+
+---
+
+# One address inside the cluster for all servers. Only those that are ready get requests.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.advanced.app.serviceName }}
+  namespace: {{ .Values.nameSpace }}
+  {{- with .Values.app.serviceAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ports:
+  - name: http
+    port: {{ .Values.advanced.app.servicePort }}
+    targetPort: http
+  selector:
+    app: {{ .Values.advanced.app.podName }}
+  type: {{ .Values.app.serviceType }}

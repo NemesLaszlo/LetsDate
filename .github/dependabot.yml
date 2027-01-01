@@ -1,0 +1,78 @@
+version: 2
+updates:
+  # Only the packages of the application. CommonLibraries, the submodule, has its own list in its own repository.
+  - package-ecosystem: nuget
+    directory: /Backend
+    schedule:
+      interval: weekly
+    groups:
+      microsoft:
+        patterns: ["Microsoft.EntityFrameworkCore*", "Microsoft.Extensions.*", "Microsoft.AspNetCore.*", "Npgsql.*", "Microting.*"]
+      # They share one package, so a new version of it needs a new version of all of them.
+      file-stores:
+        patterns: ["Cloud.File.Storage.Manager.*"]
+      tests:
+        patterns: ["NUnit*", "Microsoft.NET.Test.Sdk"]
+    # The major version of these packages is that of .NET, which is updated by hand, from one LTS to the next.
+    ignore:
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microting.EntityFrameworkCore.MySql"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: /Frontend
+    schedule:
+      interval: weekly
+    groups:
+      # Their packages only fit together in the same version.
+      angular:
+        patterns: ["@angular/*", "angular-eslint"]
+      development:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+    ignore:
+      # Each version of Angular needs a certain version of TypeScript. "ng update" changes both.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "@angular/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "angular-eslint"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directory: /Docker
+    schedule:
+      interval: weekly
+    groups:
+      dotnet:
+        patterns: ["dotnet/*"]
+    ignore:
+      # Only the LTS versions of Node.js and .NET, which are the even ones.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker-compose
+    directories: [/Docker, /Backend/LetsDate.Tests/Live]
+    schedule:
+      interval: monthly
+    groups:
+      # One pull request for the servers of the tests and those of the cluster, which are partly the same.
+      servers:
+        patterns: ["*"]
+    ignore:
+      # The tests stay on the oldest version of MySQL that the application supports. The next one is chosen by hand.
+      - dependency-name: mysql
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,84 @@
+.notice {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+// While it moves, the profile may leave the page at the sides, but not make it wider.
+.card {
+  overflow-x: clip;
+  margin-inline: -1rem;
+  padding-inline: 1rem;
+
+  &.gliding {
+    --app-profile-glide: transform 0.2s ease-out, opacity 0.2s;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.main {
+  flex: 1;
+}
+.keys {
+  display: none;
+}
+
+// What the drag will do when the finger lets go
+.stamp {
+  position: fixed;
+  z-index: 4;
+  top: 40%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  font-weight: 600;
+  opacity: 0.6;
+  pointer-events: none;
+
+  &.sure {
+    opacity: 1;
+  }
+  &.sure.like {
+    background: var(--app-action);
+    color: var(--app-on-action);
+  }
+}
+
+@media (max-width: 959.98px) {
+  // The buttons are always there, above the navigation of a phone.
+  .choices {
+    position: fixed;
+    z-index: 4;
+    inset: auto 0 0;
+    padding: 0.625rem 1rem;
+    background: var(--mat-sys-background);
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+  .row {
+    max-width: 35rem;
+    margin: 0 auto;
+  }
+  .card {
+    padding-bottom: 4rem;
+  }
+}
+@media (max-width: 719.98px) {
+  .choices {
+    bottom: calc(61px + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 960px) and (hover: hover) {
+  .keys {
+    display: block;
+    margin-top: 0.75rem;
+  }
+}

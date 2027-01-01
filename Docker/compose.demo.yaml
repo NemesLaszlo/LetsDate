@@ -1,0 +1,26 @@
+# The demo: LetsDate with invented people, to look around. By hand, in this folder:
+#   docker compose --file compose.demo.yaml up --build --detach
+#   docker compose --file compose.demo.yaml down --volumes    removes it with everything in it
+#
+# Has a name, a port and a volume of its own. So it can run next to the installation of compose.yaml and never writes into its data.
+name: letsdate-demo
+
+services:
+  app:
+    # Everything from compose.yaml, except for what follows.
+    extends:
+      file: compose.yaml
+      service: app
+    # http://localhost:5101. Another port: LETSDATE_DEMO_PORT=8001 in a file .env here.
+    ports: !override
+      - "127.0.0.1:${LETSDATE_DEMO_PORT:-5101}:8080"
+    # Not the file settings.env: it could name the database of the real installation.
+    env_file: !reset []
+    environment:
+      # The invented people are only possible in the environment Demo, so nobody gets them into a real installation by mistake.
+      ASPNETCORE_ENVIRONMENT: Demo
+      DemoData__Enabled: "true"
+
+volumes:
+  # Docker keeps it as "letsdate-demo_data". Not the volume of compose.yaml, although it is called data there too.
+  data:

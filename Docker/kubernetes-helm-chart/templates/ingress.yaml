@@ -1,0 +1,40 @@
+{{- with .Values.advanced.ingress }}
+{{- if .enabled }}
+{{- /*
+  Large files arrive in pieces of 25 MB, and a request of the chat can stay open for long. A controller that is built on nginx allows 1 MB and 60
+  seconds if nobody says anything else. A key of advanced.ingress.annotations wins, and other controllers ignore these.
+*/}}
+{{- $defaultAnnotations := dict
+      "nginx.ingress.kubernetes.io/proxy-body-size" "50m"
+      "nginx.ingress.kubernetes.io/proxy-read-timeout" "600"
+      "nginx.ingress.kubernetes.io/proxy-send-timeout" "600" }}
+{{- $annotations := merge (deepCopy .annotations) $defaultAnnotations }}
+# The way in from outside. The ingress controller of the cluster carries it out.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .deploymentName }}
+  namespace: {{ $.Values.nameSpace }}
+  annotations:
+    {{- toYaml $annotations | nindent 4 }}
+spec:
+  {{- with .className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+  - host: {{ include "letsdate.hostName" $ }}
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: {{ $.Values.advanced.app.serviceName }}
+            port:
+              number: {{ $.Values.advanced.app.servicePort }}
+{{- end }}
+{{- end }}

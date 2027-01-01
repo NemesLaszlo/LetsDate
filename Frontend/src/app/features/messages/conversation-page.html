@@ -1,0 +1,114 @@
+<header>
+  <a class="back" matIconButton routerLink="/messages" aria-label="Back to all messages">
+    <mat-icon svgIcon="back" />
+  </a>
+  @if (conversation(); as one) {
+    <app-avatar
+      [name]="one.member.knownAs"
+      [photoUrl]="one.member.mainPhotoId | photoUrl: 'Thumb'"
+      [online]="presence()?.online ?? false"
+    />
+  }
+  <div class="who">
+    <!-- The heading stays the same element while the data arrives, because the focus is on it. -->
+    <h1 [class.visually-hidden]="!conversation()">
+      @if (conversation(); as one) {
+        @if (one.writing === 'Open' || one.writing === 'NeedsMatch') {
+          <a [routerLink]="['/members', one.member.id]">{{ one.member.knownAs }}</a>
+        } @else {
+          {{ one.member.knownAs }}
+        }
+      } @else {
+        Conversation
+      }
+    </h1>
+    @if (presence(); as now) {
+      <p class="small muted">
+        {{ now.online ? 'Online now' : 'Active ' + (now.lastActiveAt | relativeTime) }}
+      </p>
+    }
+  </div>
+  <app-connection-status />
+</header>
+
+<div #scroller class="scroller" tabindex="0" role="region" aria-label="Messages">
+  <app-load-state [of]="thread" />
+  @if (conversation(); as one) {
+    @if (loaded().hasMore) {
+      <p class="older">
+        <button
+          matButton
+          type="button"
+          [disabled]="isLoadingOlder()"
+          disabledInteractive
+          (click)="showOlder(loaded().messages.at(0))"
+        >
+          Show older messages
+        </button>
+      </p>
+    }
+    @for (day of days(); track day.label) {
+      <h2 class="day small muted">{{ day.label }}</h2>
+      <ol role="list">
+        @for (message of day.messages; track message.key) {
+          <li [class.mine]="message.isMine">
+            <button
+              class="bubble"
+              type="button"
+              [matMenuTriggerFor]="actions"
+              [matMenuTriggerData]="{ message }"
+            >
+              <span class="visually-hidden">{{ message.isMine ? 'You: ' : 'They: ' }}</span>{{
+                message.text
+              }}
+            </button>
+            <p class="state muted" [class.failed]="message.state === 'failed'">
+              {{ message.sentAt | date: 'shortTime' }}
+              @if (message.isMine) {
+                · {{ stateTexts[message.state] }}
+              }
+              @if (message.state === 'failed' && one.writing === 'Open') {
+                <button matButton type="button" (click)="tryAgain()">Try again</button>
+              }
+            </p>
+          </li>
+        }
+      </ol>
+    } @empty {
+      <p class="empty muted">No messages yet.</p>
+    }
+  }
+</div>
+
+<mat-menu #actions="matMenu">
+  <ng-template matMenuContent let-message="message">
+    <button mat-menu-item type="button" (click)="copy(message)">
+      <mat-icon svgIcon="copy" />
+      <span>Copy</span>
+    </button>
+    <button mat-menu-item type="button" (click)="delete(message)">
+      <mat-icon svgIcon="remove" />
+      <span>Delete</span>
+    </button>
+  </ng-template>
+</mat-menu>
+
+@if (conversation(); as one) {
+  @switch (one.writing) {
+    @case ('Open') {
+      <app-composer (written)="write($event)" />
+    }
+    @case ('NeedsMatch') {
+      <app-needs-match class="closed" [memberId]="one.member.id" (matched)="thread.reload()" />
+    }
+    @case ('BlockedByMe') {
+      <div class="closed">
+        <p>You blocked {{ one.member.knownAs }}</p>
+        <button matButton="outlined" type="button" (click)="unblock(one.member.id)">Unblock</button>
+      </div>
+    }
+    @case ('Closed') {
+      <p class="closed muted">You can no longer write in this conversation.</p>
+    }
+  }
+}

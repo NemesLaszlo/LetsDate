@@ -1,0 +1,32 @@
+<Solution>
+  <Folder Name="/Common/">
+    <Project Path="Common/Common.csproj" />
+    <Project Path="Database/Database.csproj" />
+  </Folder>
+  <Folder Name="/Services/">
+    <Project Path="Services.App/Services.App.csproj" />
+    <Project Path="Services.Chat/Services.Chat.csproj" />
+    <Project Path="Services.DemoData/Services.DemoData.csproj" />
+    <Project Path="Services.Email/Services.Email.csproj" />
+    <Project Path="Services.FileStorage/Services.FileStorage.csproj" />
+    <Project Path="Services.Members/Services.Members.csproj" />
+    <Project Path="Services.Safety/Services.Safety.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="CLAUDE.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="openapi.json" />
+  </Folder>
+  <Folder Name="/submodules/" />
+  <Folder Name="/submodules/CommonLibraries/">
+    <Project Path="submodules/CommonLibraries/CommonLibraries.AspNetCore/CommonLibraries.AspNetCore.csproj" />
+    <Project Path="submodules/CommonLibraries/CommonLibraries.Caching/CommonLibraries.Caching.csproj" />
+    <Project Path="submodules/CommonLibraries/CommonLibraries.Core/CommonLibraries.Core.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="LetsDate.Tests/LetsDate.Tests.csproj" />
+  </Folder>
+  <Project Path="LetsDate/LetsDate.csproj" />
+</Solution>

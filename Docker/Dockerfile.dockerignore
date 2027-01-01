@@ -1,0 +1,32 @@
+# What the build may see. Docker reads this file because it has the name of the Dockerfile in front.
+# First nothing, then the two folders that are needed. So a new file next to them, perhaps with a password, never gets into an image.
+*
+!Backend
+!Frontend
+
+# Results of builds on this computer. The image makes its own.
+**/bin
+**/obj
+**/node_modules
+Frontend/dist
+Frontend/.angular
+Frontend/test-results
+Frontend/playwright-report
+
+# What the application wrote while it ran from its folder: databases, files, logs, backups of the settings.
+Backend/LetsDate/database.db*
+Backend/LetsDate/FileStorage
+Backend/LetsDate/Logs
+Backend/LetsDate/wwwroot/Frontend
+**/appsettings.json.backup.*
+
+# Not part of the application. A change here does not start a new build.
+**/.git
+**/.vs
+**/*.md
+**/*.user
+**/*.Tests
+Frontend/e2e
+Frontend/src/**/*.spec.ts
+Backend/submodules/CommonLibraries/docs
+Backend/submodules/CommonLibraries/samples

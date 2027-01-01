@@ -1,0 +1,40 @@
+<Project>
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <!-- Packages of Microsoft stay on 10.0.x, like the runtime. -->
+  <ItemGroup>
+    <PackageVersion Include="Cloud.File.Storage.Manager.AmazonS3" Version="3.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.AzureBlob" Version="4.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.Box" Version="3.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.Common" Version="4.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.GoogleCloudStorage" Version="2.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.Minio" Version="3.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.Physical" Version="3.0.0" />
+    <PackageVersion Include="Cloud.File.Storage.Manager.SharePoint" Version="3.0.0" />
+    <PackageVersion Include="MailKit" Version="5.2.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+    <PackageVersion Include="Microting.EntityFrameworkCore.MySql" Version="10.0.16" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+    <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="NUnit" Version="5.0.0" />
+    <PackageVersion Include="NUnit.Analyzers" Version="4.16.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
+  </ItemGroup>
+
+</Project>

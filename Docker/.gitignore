@@ -1,0 +1,6 @@
+# The settings of an installation. They can have passwords in them.
+.env
+settings.env
+# The same for Kubernetes, see Wiki/Install-Kubernetes.md
+kubernetes-helm-chart/my-*
+secrets.env

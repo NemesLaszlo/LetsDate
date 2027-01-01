@@ -1,0 +1,9 @@
+# The settings of the application. The pod mounts them as /app/appsettings.json.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.advanced.configmap.name }}
+  namespace: {{ .Values.nameSpace }}
+data:
+  appsettings.json: |-
+{{ include "letsdate.appSettings" . | indent 4 }}

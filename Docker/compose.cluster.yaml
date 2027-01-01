@@ -1,0 +1,139 @@
+# Two servers of LetsDate on one computer, with everything that several servers need: to try it out, and for tests. By hand, in this folder:
+#   docker compose --file compose.cluster.yaml up --build --detach --wait
+#   docker compose --file compose.cluster.yaml down --volumes    removes it with everything in it
+#
+#   http://localhost:5110    LetsDate through Traefik, the proxy that chooses the server
+#   http://localhost:5111    server 1 alone
+#   http://localhost:5112    server 2 alone
+#   http://localhost:5113    the mails that LetsDate has sent. None of them leaves this computer
+#
+# WARNING: Not for real use. The passwords below are public, there is no HTTPS, and when this computer stops, everything stops.
+# Has a name, ports and volumes of its own, so it can run next to compose.yaml and compose.demo.yaml. Each image has its digest, so a newer
+# one comes only when it is written here.
+name: letsdate-cluster
+
+# What both servers have in common.
+x-server: &server
+  # Everything from compose.yaml, except for what follows.
+  extends:
+    file: compose.yaml
+    service: app
+  # Not the file settings.env: it could name the database of the real installation.
+  env_file: !reset []
+  environment:
+    # What the servers share: the database, the cache with the news from one server to the other, and the files.
+    ConnectionStrings__InternalDbType: Postgres
+    ConnectionStrings__InternalDb: Host=postgres;Database=letsdate;Username=letsdate;Password=only-for-trying
+    CacheSettings__Type: Redis
+    CacheSettings__RedisCacheSettings__Configuration: redis:6379
+    FileStorage__Type: Minio
+    FileStorage__Minio__HostAndPort: minio:9000
+    FileStorage__Minio__UseSSL: "false"
+    FileStorage__Minio__AccessKey: letsdate
+    FileStorage__Minio__SecretKey: only-for-trying
+    FileStorage__Minio__BucketName: letsdate
+    # The mail catcher. It has no encryption.
+    EmailSettings__SmtpHost: mail
+    EmailSettings__SmtpPort: "1025"
+    EmailSettings__Encryption: None
+    EmailSettings__FromEmail: no-reply@example.com
+  # Not again after a restart of the computer: the rest of this file does not come back either.
+  restart: "no"
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    minio:
+      condition: service_started
+
+services:
+  # Passes each request on to one of the servers. traefik/routes.yaml says how.
+  proxy:
+    image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
+    command:
+      - --entryPoints.web.address=:8000
+      # How long a whole request may take, with its content. A piece of a large file has 25 MB, which takes longer than the default of
+      # 60 seconds over a slow connection.
+      - --entryPoints.web.transport.respondingTimeouts.readTimeout=600s
+      - --providers.file.filename=/etc/traefik/routes.yaml
+      # For the health check below.
+      - --ping=true
+      # Writes each request into the log, with the server that answered it.
+      - --accessLog=true
+      # No questions to the internet about newer versions, and no reports about how it is used.
+      - --global.checkNewVersion=false
+      - --global.sendAnonymousUsage=false
+    volumes:
+      - ./traefik/routes.yaml:/etc/traefik/routes.yaml:ro
+    ports:
+      - "127.0.0.1:5110:8000"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping=true"]
+      interval: 2s
+      retries: 30
+    depends_on:
+      server-1:
+        condition: service_healthy
+      server-2:
+        condition: service_healthy
+
+  # Each server has a data folder of its own. So a file that should be in the shared store, but is written there, is missing on the other
+  # server, and that shows.
+  server-1:
+    <<: *server
+    ports: !override
+      - "127.0.0.1:5111:8080"
+    volumes: !override
+      - server-1:/app/data
+  server-2:
+    <<: *server
+    ports: !override
+      - "127.0.0.1:5112:8080"
+    volumes: !override
+      - server-2:/app/data
+
+  postgres:
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    environment:
+      POSTGRES_USER: letsdate
+      POSTGRES_PASSWORD: only-for-trying
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # Over the network: while PostgreSQL prepares its folder, it answers only inside the container.
+      test: pg_isready -h 127.0.0.1 -U letsdate
+      interval: 2s
+      retries: 60
+
+  # Writes nothing to the disk: what is lost here is read from the database again.
+  redis:
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    command: redis-server --save ""
+    healthcheck:
+      test: redis-cli ping
+      interval: 2s
+      retries: 60
+
+  # The file store. MinIO speaks the protocol of Amazon S3. Its makers publish no images any more; this one is from Chainguard and has no
+  # other tag.
+  minio:
+    image: cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: letsdate
+      MINIO_ROOT_PASSWORD: only-for-trying
+    volumes:
+      - minio:/data
+
+  # The mail catcher. It takes every mail and shows it on a page.
+  mail:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "127.0.0.1:5113:8025"
+
+volumes:
+  server-1:
+  server-2:
+  postgres:
+  minio:

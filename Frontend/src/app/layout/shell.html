@@ -1,0 +1,57 @@
+<a class="skip" href="#main" (click)="skip($event)">Skip to content</a>
+
+<header>
+  <div class="bar">
+    <a class="home" [routerLink]="homePath" [attr.aria-label]="info.name() + ', start page'">
+      <app-brand />
+    </a>
+    @if (hasProfile()) {
+      <nav class="top" aria-label="Main">
+        @for (item of navigation; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+            {{ item.label }}
+            @if (item.path === '/messages' && unread.count(); as count) {
+              <app-badge [count]="count" />
+              <span class="visually-hidden">{{ count }} unread</span>
+            }
+          </a>
+        }
+      </nav>
+    }
+    <app-connection-status />
+    <app-user-menu />
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  @if (!hasProfile()) {
+    <p class="notice small">
+      <a routerLink="/complete-profile">Complete your profile</a> to use the member pages.
+    </p>
+  }
+  <router-outlet />
+</main>
+
+@if (hasProfile()) {
+  <nav class="bottom" aria-label="Main">
+    @for (item of navigation; track item.path) {
+      <a
+        [routerLink]="item.path"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        #link="routerLinkActive"
+      >
+        <span class="icon">
+          <mat-icon [svgIcon]="link.isActive ? item.activeIcon : item.icon" />
+          @if (item.path === '/messages' && unread.count(); as count) {
+            <app-badge class="corner" [count]="count" />
+          }
+        </span>
+        {{ item.label }}
+        @if (item.path === '/messages' && unread.count(); as count) {
+          <span class="visually-hidden">{{ count }} unread</span>
+        }
+      </a>
+    }
+  </nav>
+}

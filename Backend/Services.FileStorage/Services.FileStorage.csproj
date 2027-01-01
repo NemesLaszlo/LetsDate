@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Cloud.File.Storage.Manager.AmazonS3" />
+    <PackageReference Include="Cloud.File.Storage.Manager.AzureBlob" />
+    <PackageReference Include="Cloud.File.Storage.Manager.Box" />
+    <PackageReference Include="Cloud.File.Storage.Manager.Common" />
+    <PackageReference Include="Cloud.File.Storage.Manager.GoogleCloudStorage" />
+    <PackageReference Include="Cloud.File.Storage.Manager.Minio" />
+    <PackageReference Include="Cloud.File.Storage.Manager.Physical" />
+    <PackageReference Include="Cloud.File.Storage.Manager.SharePoint" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Common/Common.csproj" />
+    <ProjectReference Include="../Services.App/Services.App.csproj" />
+  </ItemGroup>
+
+</Project>

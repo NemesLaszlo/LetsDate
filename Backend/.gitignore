@@ -1,0 +1,8 @@
+# Created by running the application
+LetsDate/database.db*
+LetsDate/FileStorage/
+LetsDate/Logs/
+appsettings.json.backup.*
+
+# The built frontend, copied here by the container build
+LetsDate/wwwroot/

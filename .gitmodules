@@ -1,0 +1,3 @@
+[submodule "Backend/submodules/CommonLibraries"]
+	path = Backend/submodules/CommonLibraries
+	url = https://github.com/NemesLaszlo/CommonLibraries.git

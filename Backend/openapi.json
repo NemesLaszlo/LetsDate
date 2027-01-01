@@ -1,0 +1,6041 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "LetsDate | v1",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/app": {
+      "get": {
+        "tags": [
+          "App"
+        ],
+        "summary": "The name and the version of the application, and what the server allows.",
+        "operationId": "App_GetInfo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppInfoDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/sync": {
+      "get": {
+        "tags": [
+          "Chat"
+        ],
+        "summary": "All unread messages, the newest conversations, and what is new in the open one.",
+        "operationId": "Chat_Sync",
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "query",
+            "description": "The open conversation, if there is one.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "afterSeq",
+            "in": "query",
+            "description": "Up to which number the page has everything of it: the last \u0060upToSeq\u0060. Without it, the newest messages come.",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/conversations": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "One page of the conversations. Those without a message are left out.",
+        "operationId": "Conversations_List",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Default: \u0060Inbox\u0060.",
+            "schema": {
+              "$ref": "#/components/schemas/ConversationFilter"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationDTOOfConversationDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      },
+      "post": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "The conversation with a member. If there is none, it begins now, and the other member learns of it with the first message.",
+        "description": "Errors: NotFound.",
+        "operationId": "Conversations_Open",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenConversationDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenConversationDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenConversationDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/conversations/{id}": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "One conversation.",
+        "description": "Errors: NotFound.",
+        "operationId": "Conversations_Get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/conversations/{id}/messages": {
+      "get": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Messages after a number, before one, or the newest. Also while the conversation is closed.",
+        "description": "Errors: NotFound.",
+        "operationId": "Messages_List",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "afterSeq",
+            "in": "query",
+            "description": "Those after this number, to catch up.",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "beforeSeq",
+            "in": "query",
+            "description": "Those before this number, to read what is older.",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many, from 1 to 100. Default: 50.",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagesPageDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      },
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Sends a text. When it is sent again with the same \u0060clientMessageId\u0060, the answer has the message that is there already.",
+        "description": "Errors: NotFound, ConversationClosed, ChatNotAllowed, RateLimited, DailyLimitReached.",
+        "operationId": "Messages_Send",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageAckDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/conversations/{id}/pictures": {
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Sends a picture, perhaps with a text below it.",
+        "description": "Errors: NotFound, ConversationClosed, ChatNotAllowed, RateLimited, DailyLimitReached, FileTooLarge, NotAPicture, ServerBusy, FileStoreUnavailable.",
+        "operationId": "Messages_SendPicture",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "clientMessageId",
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "clientMessageId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  },
+                  "text": {
+                    "maxLength": 2000,
+                    "minLength": 0,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageAckDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/conversations/{id}/messages/{messageId}/picture/{size}": {
+      "get": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "The picture of a message, also while the conversation is closed.",
+        "description": "Errors: NotFound, FileStoreUnavailable.",
+        "operationId": "Messages_GetPicture",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "size",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PictureSize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/conversations/{id}/delivered": {
+      "put": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "A browser of the reader has all messages up to a number.",
+        "description": "Errors: NotFound.",
+        "operationId": "Messages_MarkDelivered",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveredMarkDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/conversations/{id}/read": {
+      "put": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "The reader has seen all messages up to a number.",
+        "description": "Errors: NotFound.",
+        "operationId": "Messages_MarkRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadMarkDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/conversations/{id}/messages/{messageId}": {
+      "delete": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Deletes a message for the reader only. Nothing changes when it is deleted already.",
+        "description": "Errors: NotFound.",
+        "operationId": "Messages_Delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/admin/questions": {
+      "get": {
+        "tags": [
+          "AdminProfileCatalog"
+        ],
+        "summary": "All questions, in the order in which they were added.",
+        "operationId": "AdminProfileCatalog_ListQuestions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminQuestionDTO"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "ProfileCatalogAdmin"
+      },
+      "post": {
+        "tags": [
+          "AdminProfileCatalog"
+        ],
+        "summary": "Adds a question.",
+        "operationId": "AdminProfileCatalog_CreateQuestion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuestionDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuestionDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuestionDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminQuestionDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "ProfileCatalogAdmin"
+      }
+    },
+    "/api/admin/questions/{id}": {
+      "put": {
+        "tags": [
+          "AdminProfileCatalog"
+        ],
+        "summary": "Changes a question, or switches it on or off.",
+        "description": "Errors: NotFound.",
+        "operationId": "AdminProfileCatalog_UpdateQuestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuestionDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuestionDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuestionDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminQuestionDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "ProfileCatalogAdmin"
+      }
+    },
+    "/api/admin/interests": {
+      "get": {
+        "tags": [
+          "AdminProfileCatalog"
+        ],
+        "summary": "All interests, in the order of the alphabet.",
+        "operationId": "AdminProfileCatalog_ListInterests",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminInterestDTO"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "ProfileCatalogAdmin"
+      },
+      "post": {
+        "tags": [
+          "AdminProfileCatalog"
+        ],
+        "summary": "Adds an interest. A name that is there already is not valid.",
+        "operationId": "AdminProfileCatalog_CreateInterest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInterestDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInterestDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInterestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminInterestDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "ProfileCatalogAdmin"
+      }
+    },
+    "/api/admin/interests/{id}": {
+      "put": {
+        "tags": [
+          "AdminProfileCatalog"
+        ],
+        "summary": "Changes an interest, or switches it on or off. A name that is there already is not valid.",
+        "description": "Errors: NotFound.",
+        "operationId": "AdminProfileCatalog_UpdateInterest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInterestDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInterestDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInterestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminInterestDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "ProfileCatalogAdmin"
+      }
+    },
+    "/api/blocks": {
+      "get": {
+        "tags": [
+          "Blocks"
+        ],
+        "summary": "One page of the members whom the reader has blocked, the last one first.",
+        "operationId": "Blocks_List",
+        "parameters": [
+          {
+            "name": "count",
+            "in": "query",
+            "description": "The size of a page, from 1 to 50. Default: 20.",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "How many items to skip. Default: 0.",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationDTOOfBlockedMemberDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      },
+      "post": {
+        "tags": [
+          "Blocks"
+        ],
+        "summary": "Blocks a member, who is not told. The reader\u0027s like of them is gone. Nothing changes when they are blocked already.",
+        "description": "Errors: NotFound.",
+        "operationId": "Blocks_Block",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockMemberDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockMemberDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockMemberDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/blocks/remove": {
+      "post": {
+        "tags": [
+          "Blocks"
+        ],
+        "summary": "Takes a block back. Nothing changes when there is none.",
+        "operationId": "Blocks_Remove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockMemberDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockMemberDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockMemberDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/discover": {
+      "get": {
+        "tags": [
+          "Discover"
+        ],
+        "summary": "The next profiles. Only people with an approved photo, and nobody whom the reader likes or has passed in the last 30 days.",
+        "operationId": "Discover_List",
+        "parameters": [
+          {
+            "name": "count",
+            "in": "query",
+            "description": "How many profiles, from 1 to 10. Default: 5.",
+            "schema": {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "maxLength": 3,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Gender"
+              }
+            }
+          },
+          {
+            "name": "minAge",
+            "in": "query",
+            "schema": {
+              "maximum": 120,
+              "minimum": 18,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "maxAge",
+            "in": "query",
+            "schema": {
+              "maximum": 120,
+              "minimum": 18,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "lookingFor",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/LookingFor"
+            }
+          },
+          {
+            "name": "interests",
+            "in": "query",
+            "schema": {
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberDTO"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/discover/passes": {
+      "post": {
+        "tags": [
+          "Discover"
+        ],
+        "summary": "Does not show a member again for 30 days. Passing them again starts the time anew.",
+        "description": "Errors: NotFound.",
+        "operationId": "Discover_Pass",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassMemberDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassMemberDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PassMemberDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/discover/passes/undo": {
+      "post": {
+        "tags": [
+          "Discover"
+        ],
+        "summary": "Takes a pass back. Nothing changes when there is none.",
+        "operationId": "Discover_UndoPass",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassMemberDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassMemberDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PassMemberDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/likes": {
+      "get": {
+        "tags": [
+          "Likes"
+        ],
+        "summary": "One page of the members whom the reader likes, who like the reader, or both.",
+        "operationId": "Likes_List",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "query",
+            "description": "Default: \u0060Liked\u0060.",
+            "schema": {
+              "$ref": "#/components/schemas/LikeList"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationDTOOfLikedMemberDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      },
+      "post": {
+        "tags": [
+          "Likes"
+        ],
+        "summary": "Likes a member. Nothing changes when the reader does already.",
+        "description": "Errors: NotFound.",
+        "operationId": "Likes_Like",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LikeMemberDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LikeMemberDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/LikeMemberDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/likes/remove": {
+      "post": {
+        "tags": [
+          "Likes"
+        ],
+        "summary": "Takes a like back. Nothing changes when there is none.",
+        "operationId": "Likes_Remove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LikeMemberDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LikeMemberDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/LikeMemberDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/members": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "One page of the members whom the reader can see and who fit the filter.",
+        "operationId": "Members_List",
+        "parameters": [
+          {
+            "name": "orderBy",
+            "in": "query",
+            "description": "Default: \u0060LastActive\u0060.",
+            "schema": {
+              "$ref": "#/components/schemas/MemberOrder"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "description": "The size of a page, from 1 to 50. Default: 12.",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "How many members to skip. Default: 0.",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "maxLength": 3,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Gender"
+              }
+            }
+          },
+          {
+            "name": "minAge",
+            "in": "query",
+            "schema": {
+              "maximum": 120,
+              "minimum": 18,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "maxAge",
+            "in": "query",
+            "schema": {
+              "maximum": 120,
+              "minimum": 18,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "lookingFor",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/LookingFor"
+            }
+          },
+          {
+            "name": "interests",
+            "in": "query",
+            "schema": {
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationDTOOfMemberCardDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/members/{id}": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The profile of a member.",
+        "description": "Errors: NotFound.",
+        "operationId": "Members_Get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/members/me": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "One\u0027s own profile, also while it is suspended.",
+        "operationId": "Members_GetOwn",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnMemberDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      },
+      "put": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Changes one\u0027s own profile. Answers, interests and photos have addresses of their own.",
+        "description": "Errors: ProfileChanged.",
+        "operationId": "Members_UpdateOwn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnMemberDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/members/me/answers": {
+      "put": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Replaces all answers of one\u0027s own profile.",
+        "description": "Errors: ProfileChanged.",
+        "operationId": "Members_SetAnswers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAnswersDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAnswersDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAnswersDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnMemberDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/members/me/interests": {
+      "put": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Replaces all interests of one\u0027s own profile.",
+        "operationId": "Members_SetInterests",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInterestsDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInterestsDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInterestsDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnMemberDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/moderation/photos": {
+      "get": {
+        "tags": [
+          "ModerationPhotos"
+        ],
+        "summary": "One page of the photos in a state, the oldest first. The reader\u0027s own are left out.",
+        "operationId": "ModerationPhotos_List",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Default: \u0060Pending\u0060, those that wait.",
+            "schema": {
+              "$ref": "#/components/schemas/PhotoState"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationDTOOfModerationPhotoDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "PhotoModerator"
+      }
+    },
+    "/api/moderation/photos/{id}/{size}": {
+      "get": {
+        "tags": [
+          "ModerationPhotos"
+        ],
+        "summary": "The picture itself, in every state but \u0060Rejected\u0060, whose pictures are gone.",
+        "description": "Errors: NotFound, FileStoreUnavailable.",
+        "operationId": "ModerationPhotos_GetFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "size",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PhotoSize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "PhotoModerator"
+      }
+    },
+    "/api/moderation/photos/{id}/approve": {
+      "post": {
+        "tags": [
+          "ModerationPhotos"
+        ],
+        "summary": "Shows a photo to everybody. Nothing changes when it is approved already.",
+        "description": "Errors: Forbidden, NotFound, AlreadySettled.",
+        "operationId": "ModerationPhotos_Approve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "PhotoModerator"
+      }
+    },
+    "/api/moderation/photos/{id}/reject": {
+      "post": {
+        "tags": [
+          "ModerationPhotos"
+        ],
+        "summary": "Rejects a photo that waits, or one that was approved. Its pictures are gone for good. Nothing changes when it is rejected already.",
+        "description": "Errors: Forbidden, NotFound.",
+        "operationId": "ModerationPhotos_Reject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPhotoDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPhotoDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPhotoDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "PhotoModerator"
+      }
+    },
+    "/api/members/me/export": {
+      "get": {
+        "tags": [
+          "OwnData"
+        ],
+        "summary": "A ZIP file with everything that the person has entered. Without a profile it is only about the account.",
+        "operationId": "OwnData_Export",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/photos": {
+      "post": {
+        "tags": [
+          "Photos"
+        ],
+        "summary": "Adds a photo at the end of one\u0027s own. Until a moderator approves it, nobody else sees it.",
+        "description": "Errors: PhotoLimitReached, FileTooLarge, NotAPicture, ServerBusy, FileStoreUnavailable.",
+        "operationId": "Photos_Upload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/photos/order": {
+      "put": {
+        "tags": [
+          "Photos"
+        ],
+        "summary": "Puts one\u0027s own photos in a new order. All of them have to be there.",
+        "operationId": "Photos_SetOrder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPhotosDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPhotosDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPhotosDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PhotoDTO"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/photos/{id}": {
+      "delete": {
+        "tags": [
+          "Photos"
+        ],
+        "summary": "Deletes one of one\u0027s own photos, also while the profile is suspended.",
+        "description": "Errors: NotFound.",
+        "operationId": "Photos_Delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/photos/{id}/{size}": {
+      "get": {
+        "tags": [
+          "Photos"
+        ],
+        "summary": "The picture itself: of an approved photo of a member whom the reader can see, or of any of one\u0027s own.",
+        "description": "Errors: NotFound, FileStoreUnavailable.",
+        "operationId": "Photos_GetFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "size",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PhotoSize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/profile-catalog": {
+      "get": {
+        "tags": [
+          "ProfileCatalog"
+        ],
+        "summary": "The questions, the interests and the optional parts that are switched on.",
+        "operationId": "ProfileCatalog_Get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileCatalogDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    },
+    "/api/moderation/summary": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "The numbers in the menu. People who only approve photos get no number of reports.",
+        "operationId": "Moderation_GetSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationSummaryDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "PhotoModerator"
+      }
+    },
+    "/api/moderation/members": {
+      "get": {
+        "tags": [
+          "ModerationMembers"
+        ],
+        "summary": "One page of the members, by their display name.",
+        "operationId": "ModerationMembers_List",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "A part of the display name or of the user name.",
+            "schema": {
+              "maxLength": 50,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Default: both.",
+            "schema": {
+              "$ref": "#/components/schemas/MemberState"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationDTOOfModerationMemberCardDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Moderator"
+      }
+    },
+    "/api/moderation/members/{id}": {
+      "get": {
+        "tags": [
+          "ModerationMembers"
+        ],
+        "summary": "The profile of a member in every state, with all photos.",
+        "description": "Errors: NotFound.",
+        "operationId": "ModerationMembers_Get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationMemberDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Moderator"
+      }
+    },
+    "/api/moderation/members/{id}/clear-texts": {
+      "post": {
+        "tags": [
+          "ModerationMembers"
+        ],
+        "summary": "Empties what a member wrote about themselves, and sets the display name to \u0060Member\u0060.",
+        "description": "Errors: Forbidden, NotFound.",
+        "operationId": "ModerationMembers_ClearTexts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Moderator"
+      }
+    },
+    "/api/moderation/members/{id}/suspended": {
+      "put": {
+        "tags": [
+          "ModerationMembers"
+        ],
+        "summary": "Suspends a member, or takes it back. A suspended member can sign in, read the reason, download their data and leave.",
+        "description": "Errors: Forbidden, NotFound.",
+        "operationId": "ModerationMembers_SetSuspended",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendMemberDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendMemberDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendMemberDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Moderator"
+      }
+    },
+    "/api/moderation/reports": {
+      "get": {
+        "tags": [
+          "ModerationReports"
+        ],
+        "summary": "One page of the reports, the oldest first.",
+        "operationId": "ModerationReports_List",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Default: \u0060Open\u0060.",
+            "schema": {
+              "$ref": "#/components/schemas/ReportState"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationDTOOfReportSummaryDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Moderator"
+      }
+    },
+    "/api/moderation/reports/{id}": {
+      "get": {
+        "tags": [
+          "ModerationReports"
+        ],
+        "summary": "One report, with the copy that it keeps.",
+        "description": "Errors: NotFound.",
+        "operationId": "ModerationReports_Get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Moderator"
+      }
+    },
+    "/api/moderation/reports/{id}/picture/{size}": {
+      "get": {
+        "tags": [
+          "ModerationReports"
+        ],
+        "summary": "The picture of the reported message, for as long as the message is there.",
+        "description": "Errors: NotFound, FileStoreUnavailable.",
+        "operationId": "ModerationReports_GetPicture",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "size",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PictureSize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Moderator"
+      }
+    },
+    "/api/moderation/reports/{id}/close": {
+      "post": {
+        "tags": [
+          "ModerationReports"
+        ],
+        "summary": "Closes a report and does what the decision says. Either both happen or neither.",
+        "description": "Errors: Forbidden, NotFound, AlreadySettled.",
+        "operationId": "ModerationReports_Close",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseReportDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseReportDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseReportDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Moderator"
+      }
+    },
+    "/api/reports": {
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Reports a member, a photo or a message. 200 instead of 201: the reader has reported it before, and this is the id of that report. The answer does not tell whether somebody has looked at it.",
+        "description": "Errors: NotFound, RateLimited.",
+        "operationId": "Reports_Create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportDTO"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportDTO"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportIdDTO"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportIdDTO"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Public"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminInterestDTO": {
+        "required": [
+          "enabled",
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether members can choose it. Profiles that have it already keep it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "An interest as those see it who edit the interests."
+      },
+      "AdminQuestionDTO": {
+        "required": [
+          "enabled",
+          "id",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether members can choose it. Answers that are there already stay."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "description": "A question as those see it who edit the questions."
+      },
+      "AnswerDTO": {
+        "required": [
+          "questionId",
+          "answer"
+        ],
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "description": "A question that can be chosen, or one that the member has answered already.",
+            "format": "uuid"
+          },
+          "answer": {
+            "maxLength": 150,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "description": "An answer to store."
+      },
+      "AppInfoDTO": {
+        "required": [
+          "name",
+          "logo",
+          "links",
+          "version",
+          "demo",
+          "chat",
+          "photos"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What the pages call the application."
+          },
+          "logo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address of the logo. Null: the frontend shows the one it brings."
+          },
+          "links": {
+            "$ref": "#/components/schemas/AppLinksDTO"
+          },
+          "version": {
+            "type": "string",
+            "description": "Such as \u00602.0.0\u0060. A page that was loaded from an older one can ask for a reload."
+          },
+          "demo": {
+            "type": "boolean",
+            "description": "The application was filled with invented people, and the sign-in page tells the name of one to look around with."
+          },
+          "chat": {
+            "$ref": "#/components/schemas/ChatInfoDTO"
+          },
+          "photos": {
+            "$ref": "#/components/schemas/PhotoInfoDTO"
+          }
+        },
+        "description": "What the pages need before anybody has signed in."
+      },
+      "AppLinksDTO": {
+        "required": [
+          "privacy",
+          "terms",
+          "contact"
+        ],
+        "type": "object",
+        "properties": {
+          "privacy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "terms": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contact": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The links at the end of each page. Null: there is no such page, and no link."
+      },
+      "BlockedMemberDTO": {
+        "required": [
+          "id",
+          "knownAs",
+          "blockedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knownAs": {
+            "type": "string"
+          },
+          "blockedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Somebody whom the reader has blocked. The name is there to find the right one; nothing else of the profile is."
+      },
+      "BlockMemberDTO": {
+        "required": [
+          "memberId"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "Whom to block, or whose block to take back."
+      },
+      "ChatInfoDTO": {
+        "required": [
+          "transports",
+          "whoMayWrite"
+        ],
+        "type": "object",
+        "properties": {
+          "transports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatTransport"
+            },
+            "description": "The ways that the server allows, in the order to try them. With \u0060WebSockets\u0060 alone the page skips the negotiation, and several servers need no sticky sessions."
+          },
+          "whoMayWrite": {
+            "$ref": "#/components/schemas/ChatPartners"
+          }
+        },
+        "description": "How the chat works here."
+      },
+      "ChatPartners": {
+        "enum": [
+          "Everybody",
+          "MutualLikes"
+        ],
+        "description": "Who may write to whom."
+      },
+      "ChatTransport": {
+        "enum": [
+          "WebSockets",
+          "ServerSentEvents",
+          "LongPolling"
+        ],
+        "description": "How a browser stays connected to the chat. The names are those of SignalR."
+      },
+      "Children": {
+        "enum": [
+          "Have",
+          "WantSomeday",
+          "DoNotWant",
+          "NotSure",
+          null
+        ]
+      },
+      "CloseReportDTO": {
+        "required": [
+          "resolution"
+        ],
+        "type": "object",
+        "properties": {
+          "resolution": {
+            "description": "\u0060Dismissed\u0060, \u0060PhotoRemoved\u0060, \u0060TextsCleared\u0060 or \u0060MemberSuspended\u0060.",
+            "$ref": "#/components/schemas/ReportResolution"
+          },
+          "reason": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reported member reads it. Needed for \u0060PhotoRemoved\u0060 and \u0060MemberSuspended\u0060, and ignored for the others."
+          }
+        },
+        "description": "What a moderator decided. The decision is also carried out."
+      },
+      "ClosingDTO": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "enum": [
+              "ProfileIncomplete",
+              "MemberSuspended"
+            ],
+            "description": "Why the server ends a connection for good. The names are those of the errors."
+          }
+        },
+        "description": "Why the server ends the connection."
+      },
+      "ConnectedDTO": {
+        "required": [
+          "memberId",
+          "transport",
+          "serverId"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "Who is signed in. When it is not who it was before, the page drops what it holds and loads again.",
+            "format": "uuid"
+          },
+          "transport": {
+            "enum": [
+              "WebSockets",
+              "ServerSentEvents",
+              "LongPolling"
+            ],
+            "description": "How a browser stays connected to the chat. The names are those of SignalR."
+          },
+          "serverId": {
+            "type": "string",
+            "description": "Six characters that are new at each start of a server. They only help to find out which server answers."
+          }
+        },
+        "description": "What a page learns about its new connection."
+      },
+      "ConversationChangedDTO": {
+        "required": [
+          "conversationId"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A conversation that has to be read again."
+      },
+      "ConversationDTO": {
+        "required": [
+          "id",
+          "member",
+          "writing",
+          "lastSeq",
+          "lastMessage",
+          "unread",
+          "myReadSeq",
+          "otherDeliveredSeq",
+          "otherReadSeq",
+          "otherReadAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member": {
+            "description": "The other one of the two.",
+            "$ref": "#/components/schemas/ConversationPartnerDTO"
+          },
+          "writing": {
+            "$ref": "#/components/schemas/ConversationWriting"
+          },
+          "lastSeq": {
+            "type": "integer",
+            "description": "The number of the newest message, or 0. Also when the reader has deleted that message.",
+            "format": "int64"
+          },
+          "lastMessage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The newest message that the reader has not deleted.",
+                "$ref": "#/components/schemas/MessagePreviewDTO"
+              }
+            ]
+          },
+          "unread": {
+            "type": "integer",
+            "description": "How many messages the reader has not read.",
+            "format": "int32"
+          },
+          "myReadSeq": {
+            "type": "integer",
+            "description": "Up to which number the reader has read.",
+            "format": "int64"
+          },
+          "otherDeliveredSeq": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Up to which number a browser of the other member has the messages.",
+            "format": "int64"
+          },
+          "otherReadSeq": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Up to which number the other member has read.",
+            "format": "int64"
+          },
+          "otherReadAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "A conversation as the reader has it."
+      },
+      "ConversationFilter": {
+        "enum": [
+          "Inbox",
+          "Unread",
+          "Outbox"
+        ],
+        "description": "Which conversations a list has."
+      },
+      "ConversationPartnerDTO": {
+        "required": [
+          "id",
+          "knownAs",
+          "mainPhotoId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knownAs": {
+            "type": "string"
+          },
+          "mainPhotoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "The other member of a conversation. The name stays also when the conversation is closed."
+      },
+      "ConversationWriting": {
+        "enum": [
+          "Open",
+          "NeedsMatch",
+          "BlockedByMe",
+          "Closed"
+        ],
+        "description": "Whether the reader can write in a conversation."
+      },
+      "Country": {
+        "enum": [
+          "AD",
+          "AE",
+          "AF",
+          "AG",
+          "AI",
+          "AL",
+          "AM",
+          "AO",
+          "AQ",
+          "AR",
+          "AS",
+          "AT",
+          "AU",
+          "AW",
+          "AX",
+          "AZ",
+          "BA",
+          "BB",
+          "BD",
+          "BE",
+          "BF",
+          "BG",
+          "BH",
+          "BI",
+          "BJ",
+          "BL",
+          "BM",
+          "BN",
+          "BO",
+          "BQ",
+          "BR",
+          "BS",
+          "BT",
+          "BV",
+          "BW",
+          "BY",
+          "BZ",
+          "CA",
+          "CC",
+          "CD",
+          "CF",
+          "CG",
+          "CH",
+          "CI",
+          "CK",
+          "CL",
+          "CM",
+          "CN",
+          "CO",
+          "CR",
+          "CU",
+          "CV",
+          "CW",
+          "CX",
+          "CY",
+          "CZ",
+          "DE",
+          "DJ",
+          "DK",
+          "DM",
+          "DO",
+          "DZ",
+          "EC",
+          "EE",
+          "EG",
+          "EH",
+          "ER",
+          "ES",
+          "ET",
+          "FI",
+          "FJ",
+          "FK",
+          "FM",
+          "FO",
+          "FR",
+          "GA",
+          "GB",
+          "GD",
+          "GE",
+          "GF",
+          "GG",
+          "GH",
+          "GI",
+          "GL",
+          "GM",
+          "GN",
+          "GP",
+          "GQ",
+          "GR",
+          "GS",
+          "GT",
+          "GU",
+          "GW",
+          "GY",
+          "HK",
+          "HM",
+          "HN",
+          "HR",
+          "HT",
+          "HU",
+          "ID",
+          "IE",
+          "IL",
+          "IM",
+          "IN",
+          "IO",
+          "IQ",
+          "IR",
+          "IS",
+          "IT",
+          "JE",
+          "JM",
+          "JO",
+          "JP",
+          "KE",
+          "KG",
+          "KH",
+          "KI",
+          "KM",
+          "KN",
+          "KP",
+          "KR",
+          "KW",
+          "KY",
+          "KZ",
+          "LA",
+          "LB",
+          "LC",
+          "LI",
+          "LK",
+          "LR",
+          "LS",
+          "LT",
+          "LU",
+          "LV",
+          "LY",
+          "MA",
+          "MC",
+          "MD",
+          "ME",
+          "MF",
+          "MG",
+          "MH",
+          "MK",
+          "ML",
+          "MM",
+          "MN",
+          "MO",
+          "MP",
+          "MQ",
+          "MR",
+          "MS",
+          "MT",
+          "MU",
+          "MV",
+          "MW",
+          "MX",
+          "MY",
+          "MZ",
+          "NA",
+          "NC",
+          "NE",
+          "NF",
+          "NG",
+          "NI",
+          "NL",
+          "NO",
+          "NP",
+          "NR",
+          "NU",
+          "NZ",
+          "OM",
+          "PA",
+          "PE",
+          "PF",
+          "PG",
+          "PH",
+          "PK",
+          "PL",
+          "PM",
+          "PN",
+          "PR",
+          "PS",
+          "PT",
+          "PW",
+          "PY",
+          "QA",
+          "RE",
+          "RO",
+          "RS",
+          "RU",
+          "RW",
+          "SA",
+          "SB",
+          "SC",
+          "SD",
+          "SE",
+          "SG",
+          "SH",
+          "SI",
+          "SJ",
+          "SK",
+          "SL",
+          "SM",
+          "SN",
+          "SO",
+          "SR",
+          "SS",
+          "ST",
+          "SV",
+          "SX",
+          "SY",
+          "SZ",
+          "TC",
+          "TD",
+          "TF",
+          "TG",
+          "TH",
+          "TJ",
+          "TK",
+          "TL",
+          "TM",
+          "TN",
+          "TO",
+          "TR",
+          "TT",
+          "TV",
+          "TW",
+          "TZ",
+          "UA",
+          "UG",
+          "UM",
+          "US",
+          "UY",
+          "UZ",
+          "VA",
+          "VC",
+          "VE",
+          "VG",
+          "VI",
+          "VN",
+          "VU",
+          "WF",
+          "WS",
+          "YE",
+          "YT",
+          "ZA",
+          "ZM",
+          "ZW"
+        ],
+        "description": "The countries and territories of ISO 3166-1 by their two-letter codes. Pages get the names from the browser. The codes are stored, so one that the standard gives up has to stay here."
+      },
+      "CreateReportDTO": {
+        "required": [
+          "kind",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "memberId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "photoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "messageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What a moderator should know. May be left out."
+          }
+        },
+        "description": "Tells the moderators about something. Exactly one of the three ids is set, the one that fits \u0060kind\u0060."
+      },
+      "DeliveredDTO": {
+        "required": [
+          "conversationId",
+          "memberId",
+          "seq"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "description": "Whose browser.",
+            "format": "uuid"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "A browser of a member has all messages up to a number."
+      },
+      "DeliveredMarkDTO": {
+        "required": [
+          "deliveredSeq"
+        ],
+        "type": "object",
+        "properties": {
+          "deliveredSeq": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "Where the mark for \u0022delivered\u0022 is now."
+      },
+      "Education": {
+        "enum": [
+          "HighSchool",
+          "Vocational",
+          "Bachelor",
+          "Master",
+          "Doctorate",
+          "Other",
+          null
+        ]
+      },
+      "ErrorResponseDTO": {
+        "required": [
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Identifies the request in the logs."
+          },
+          "error": {
+            "enum": [
+              "Unexpected",
+              "InvalidInput",
+              "LoginRequired",
+              "Forbidden",
+              "NotFound",
+              "ProfileIncomplete",
+              "MemberSuspended",
+              "MemberTooYoung",
+              "ProfileChanged",
+              "PhotoLimitReached",
+              "FileTooLarge",
+              "NotAPicture",
+              "ServerBusy",
+              "FileStoreUnavailable",
+              "ConversationClosed",
+              "ChatNotAllowed",
+              "RateLimited",
+              "DailyLimitReached",
+              "AlreadySettled"
+            ],
+            "description": "The errors that a caller can tell apart. The frontend chooses its text by them, so a name stays for good. Each has a method in Errors."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text for the caller."
+          },
+          "details": {
+            "description": "Anything else the caller needs, such as the fields that were invalid."
+          }
+        },
+        "description": "The body of every failed response."
+      },
+      "Gender": {
+        "enum": [
+          "Male",
+          "Female"
+        ],
+        "description": "The gender of a member. The names are stored, so an old one keeps its name for good."
+      },
+      "Habit": {
+        "enum": [
+          "Never",
+          "Sometimes",
+          "Often",
+          null
+        ]
+      },
+      "HubAnswerDTO": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "False: nothing was done, and \u0060error\u0060 says why."
+          },
+          "error": {
+            "enum": [
+              "Unexpected",
+              "InvalidInput",
+              "LoginRequired",
+              "Forbidden",
+              "NotFound",
+              "ProfileIncomplete",
+              "MemberSuspended",
+              "MemberTooYoung",
+              "ProfileChanged",
+              "PhotoLimitReached",
+              "FileTooLarge",
+              "NotAPicture",
+              "ServerBusy",
+              "FileStoreUnavailable",
+              "ConversationClosed",
+              "ChatNotAllowed",
+              "RateLimited",
+              "DailyLimitReached",
+              "AlreadySettled",
+              null
+            ]
+          },
+          "retryAfterSeconds": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "When to try again. Only for an error that goes away by itself.",
+            "format": "int32"
+          }
+        },
+        "description": "What a method of the hub answers. When it brings something back, that is in the field \u0060data\u0060, which is null after an error."
+      },
+      "HubMarkDTO": {
+        "required": [
+          "conversationId",
+          "upToSeq"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "upToSeq": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "A mark that is set over the hub."
+      },
+      "HubQueryMessageDTO": {
+        "required": [
+          "conversationId"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "afterSeq": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Those after this number, to catch up.",
+            "format": "int64"
+          },
+          "beforeSeq": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Those before this number, to read what is older.",
+            "format": "int64"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer",
+            "description": "How many, from 1 to 100. Default: 50.",
+            "format": "int32"
+          }
+        },
+        "description": "Which messages to read over the hub."
+      },
+      "HubSendMessageDTO": {
+        "required": [
+          "conversationId",
+          "clientMessageId",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientMessageId": {
+            "type": "string",
+            "description": "A new id for each message, and the same one when it is sent again. So a message that arrived without the page hearing of it is not there twice.",
+            "format": "uuid"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "description": "A text to send over the hub."
+      },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
+      "InterestDTO": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "An interest that members can have."
+      },
+      "Language": {
+        "enum": [
+          "ar",
+          "bg",
+          "cs",
+          "da",
+          "de",
+          "el",
+          "en",
+          "es",
+          "et",
+          "fi",
+          "fr",
+          "he",
+          "hi",
+          "hr",
+          "hu",
+          "it",
+          "ja",
+          "ko",
+          "lt",
+          "lv",
+          "nl",
+          "no",
+          "pl",
+          "pt",
+          "ro",
+          "ru",
+          "sk",
+          "sl",
+          "sr",
+          "sv",
+          "tr",
+          "uk",
+          "vi",
+          "zh"
+        ],
+        "description": "The languages that members can choose, by their two-letter codes of ISO 639-1. They are written small, as everywhere on the web, and pages get the names from the browser. The codes are stored, so one that is there has to stay."
+      },
+      "LikedMemberDTO": {
+        "required": [
+          "mutual",
+          "id",
+          "knownAs",
+          "age",
+          "city",
+          "country",
+          "mainPhotoId",
+          "lastActiveAt",
+          "likedByMe"
+        ],
+        "type": "object",
+        "properties": {
+          "mutual": {
+            "type": "boolean",
+            "description": "The two like each other."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knownAs": {
+            "type": "string",
+            "description": "The name to show."
+          },
+          "age": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "city": {
+            "type": "string",
+            "description": "The town. Empty after a moderator cleared the texts."
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "mainPhotoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null when the member has no approved photo. The page then shows a gray placeholder.",
+            "format": "uuid"
+          },
+          "lastActiveAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "likedByMe": {
+            "type": "boolean",
+            "description": "Whether the reader likes this member."
+          }
+        },
+        "description": "A member in one of the lists of likes."
+      },
+      "LikeDTO": {
+        "required": [
+          "mutual"
+        ],
+        "type": "object",
+        "properties": {
+          "mutual": {
+            "type": "boolean",
+            "description": "The other member likes the reader too."
+          }
+        },
+        "description": "What a like led to."
+      },
+      "LikeList": {
+        "enum": [
+          "Liked",
+          "LikedBy",
+          "Mutual"
+        ],
+        "description": "The lists of likes."
+      },
+      "LikeMemberDTO": {
+        "required": [
+          "memberId"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "Whom to like, or whose like to take back."
+      },
+      "LookingFor": {
+        "enum": [
+          "LongTerm",
+          "ShortTerm",
+          "Friendship",
+          "NotSure",
+          null
+        ]
+      },
+      "MarkDTO": {
+        "required": [
+          "upToSeq"
+        ],
+        "type": "object",
+        "properties": {
+          "upToSeq": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "Up to where messages were delivered or read. A mark only goes up: a smaller number changes nothing."
+      },
+      "MatchedDTO": {
+        "required": [
+          "memberId",
+          "knownAs"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knownAs": {
+            "type": "string"
+          }
+        },
+        "description": "Somebody who likes the reader and whom the reader likes."
+      },
+      "MemberAnswerDTO": {
+        "required": [
+          "question",
+          "answer"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "The question as it was when the member answered it."
+          },
+          "answer": {
+            "type": "string"
+          }
+        },
+        "description": "A question and what a member answers."
+      },
+      "MemberCardDTO": {
+        "required": [
+          "id",
+          "knownAs",
+          "age",
+          "city",
+          "country",
+          "mainPhotoId",
+          "lastActiveAt",
+          "likedByMe"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knownAs": {
+            "type": "string",
+            "description": "The name to show."
+          },
+          "age": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "city": {
+            "type": "string",
+            "description": "The town. Empty after a moderator cleared the texts."
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "mainPhotoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null when the member has no approved photo. The page then shows a gray placeholder.",
+            "format": "uuid"
+          },
+          "lastActiveAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "likedByMe": {
+            "type": "boolean",
+            "description": "Whether the reader likes this member."
+          }
+        },
+        "description": "A member as lists show them."
+      },
+      "MemberDTO": {
+        "required": [
+          "photos",
+          "lastActiveAt",
+          "likedByMe",
+          "likesMe",
+          "id",
+          "knownAs",
+          "age",
+          "gender",
+          "city",
+          "country",
+          "mainPhotoId",
+          "aboutMe",
+          "facts",
+          "answers",
+          "interests",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberPhotoDTO"
+            },
+            "description": "The approved ones, in the member\u0027s order. The first one is the main photo."
+          },
+          "lastActiveAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "likedByMe": {
+            "type": "boolean",
+            "description": "Whether the reader likes this member."
+          },
+          "likesMe": {
+            "type": "boolean",
+            "description": "Whether this member likes the reader."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knownAs": {
+            "type": "string",
+            "description": "The name to show."
+          },
+          "age": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gender": {
+            "$ref": "#/components/schemas/Gender"
+          },
+          "city": {
+            "type": "string",
+            "description": "The town. Empty after a moderator cleared the texts."
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "mainPhotoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null when the member has no approved photo. The page then shows a gray placeholder.",
+            "format": "uuid"
+          },
+          "aboutMe": {
+            "type": "string",
+            "description": "Plain text with line breaks, perhaps empty."
+          },
+          "facts": {
+            "$ref": "#/components/schemas/MemberFactsDTO"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberAnswerDTO"
+            },
+            "description": "In the member\u0027s order."
+          },
+          "interests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the interests, in the order of the alphabet."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "The profile of a member. It has everything that a card has."
+      },
+      "MemberFactsDTO": {
+        "type": "object",
+        "properties": {
+          "heightCm": {
+            "maximum": 230,
+            "minimum": 120,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "work": {
+            "maxLength": 60,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the person does for a living, in their own words."
+          },
+          "education": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Education"
+              }
+            ]
+          },
+          "lookingFor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LookingFor"
+              }
+            ]
+          },
+          "drinking": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Habit"
+              }
+            ]
+          },
+          "smoking": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Habit"
+              }
+            ]
+          },
+          "children": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Children"
+              }
+            ]
+          },
+          "pets": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Pets"
+              }
+            ]
+          },
+          "languages": {
+            "maxItems": 5,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            },
+            "description": "In the member\u0027s order."
+          }
+        },
+        "description": "The optional parts of a profile. Null: the member did not fill it in, or an administrator switched the part off. In a change, null takes the value away, and a part that is off is ignored."
+      },
+      "MemberForModeratorsDTO": {
+        "required": [
+          "userName",
+          "state",
+          "suspendedReason",
+          "photos",
+          "id",
+          "knownAs",
+          "age",
+          "gender",
+          "city",
+          "country",
+          "mainPhotoId",
+          "aboutMe",
+          "facts",
+          "answers",
+          "interests",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "userName": {
+            "type": "string",
+            "description": "The name with which the person signs in."
+          },
+          "state": {
+            "$ref": "#/components/schemas/MemberState"
+          },
+          "suspendedReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the member is suspended. The person reads it too. Null while they are active."
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoDTO"
+            },
+            "description": "All photos in every state, in the member\u0027s order. The pictures are at \u0060/api/moderation/photos/{id}/{size}\u0060."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knownAs": {
+            "type": "string",
+            "description": "The name to show."
+          },
+          "age": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gender": {
+            "$ref": "#/components/schemas/Gender"
+          },
+          "city": {
+            "type": "string",
+            "description": "The town. Empty after a moderator cleared the texts."
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "mainPhotoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null when the member has no approved photo. The page then shows a gray placeholder.",
+            "format": "uuid"
+          },
+          "aboutMe": {
+            "type": "string",
+            "description": "Plain text with line breaks, perhaps empty."
+          },
+          "facts": {
+            "$ref": "#/components/schemas/MemberFactsDTO"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberAnswerDTO"
+            },
+            "description": "In the member\u0027s order."
+          },
+          "interests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the interests, in the order of the alphabet."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "The profile of a member as moderators see it. It does not say when the person was active or whom they like, because that is not what moderators decide about."
+      },
+      "MemberOrder": {
+        "enum": [
+          "LastActive",
+          "Created"
+        ],
+        "description": "The order of the list of members."
+      },
+      "MemberPhotoDTO": {
+        "required": [
+          "id",
+          "size"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "size": {
+            "type": "integer",
+            "description": "The side of the square in pixels.",
+            "format": "int32"
+          }
+        },
+        "description": "An approved photo of another member. The pictures are at \u0060/api/photos/{id}/{size}\u0060."
+      },
+      "MemberState": {
+        "enum": [
+          "Active",
+          "Suspended"
+        ],
+        "description": "Whether a member can take part. The names are stored, so an old one keeps its name for good."
+      },
+      "MemberTypingDTO": {
+        "required": [
+          "conversationId",
+          "memberId"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "Who is typing where."
+      },
+      "MessageAckDTO": {
+        "required": [
+          "message",
+          "duplicate"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "$ref": "#/components/schemas/MessageDTO"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "description": "It was stored before, by an earlier attempt."
+          }
+        },
+        "description": "The message is stored."
+      },
+      "MessageDTO": {
+        "required": [
+          "id",
+          "conversationId",
+          "seq",
+          "senderId",
+          "clientMessageId",
+          "kind",
+          "text",
+          "picture",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seq": {
+            "type": "integer",
+            "description": "Its place in the conversation. A number that is missing is a message that the reader has deleted, or one that is still on its way.",
+            "format": "int64"
+          },
+          "senderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientMessageId": {
+            "type": "string",
+            "description": "What the page that sent it chose. It finds its own message by it.",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text, or what is written below the picture, perhaps empty."
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Null for a text.",
+                "$ref": "#/components/schemas/MessagePictureDTO"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A message, the same for both members."
+      },
+      "MessageKind": {
+        "enum": [
+          "Text",
+          "Picture"
+        ],
+        "description": "What a message is. The names are stored, so an old one keeps its name for good."
+      },
+      "MessagePictureDTO": {
+        "required": [
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "The size of a picture in pixels, so that a page keeps its place while it loads."
+      },
+      "MessagePreviewDTO": {
+        "required": [
+          "seq",
+          "senderId",
+          "kind",
+          "preview",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "senderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
+          },
+          "preview": {
+            "type": "string",
+            "description": "The first 120 characters of the text. Empty for a picture without one."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "The last message of a conversation, for the list."
+      },
+      "MessageRemovedDTO": {
+        "required": [
+          "conversationId",
+          "messageId"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A message that the reader has deleted for themselves."
+      },
+      "MessagesPageDTO": {
+        "required": [
+          "messages",
+          "upToSeq",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessageDTO"
+            },
+            "description": "The oldest first, without those that the reader has deleted."
+          },
+          "upToSeq": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "From now on the page has everything up to this number, and asks for what comes after it. Null for older messages, which say nothing about the end.",
+            "format": "int64"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "There are more in the direction in which the page asked."
+          }
+        },
+        "description": "Some messages of a conversation."
+      },
+      "ModerationMemberCardDTO": {
+        "required": [
+          "id",
+          "userName",
+          "knownAs",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userName": {
+            "type": "string",
+            "description": "The name with which the person signs in."
+          },
+          "knownAs": {
+            "type": "string",
+            "description": "The name that members see."
+          },
+          "state": {
+            "$ref": "#/components/schemas/MemberState"
+          }
+        },
+        "description": "A member as the lists of the moderators show them."
+      },
+      "ModerationMemberDTO": {
+        "required": [
+          "member",
+          "openReports",
+          "closedReports"
+        ],
+        "type": "object",
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberForModeratorsDTO"
+          },
+          "openReports": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "closedReports": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "A member with the numbers of the reports about them. Reports that concern the reader are not counted."
+      },
+      "ModerationPhotoDTO": {
+        "required": [
+          "id",
+          "memberId",
+          "userName",
+          "knownAs",
+          "state",
+          "rejectReason",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userName": {
+            "type": "string",
+            "description": "The name with which the owner signs in."
+          },
+          "knownAs": {
+            "type": "string",
+            "description": "The name that members see."
+          },
+          "state": {
+            "$ref": "#/components/schemas/PhotoState"
+          },
+          "rejectReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A photo in the list of the moderators. The pictures are at \u0060/api/moderation/photos/{id}/{size}\u0060."
+      },
+      "ModerationSummaryDTO": {
+        "required": [
+          "pendingPhotos",
+          "openReports"
+        ],
+        "type": "object",
+        "properties": {
+          "pendingPhotos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openReports": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Null for people who only approve photos and may not see reports.",
+            "format": "int32"
+          }
+        },
+        "description": "What waits for the moderators. What concerns the reader is not counted."
+      },
+      "OpenConversationDTO": {
+        "required": [
+          "memberId"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "With whom to have a conversation."
+      },
+      "OrderPhotosDTO": {
+        "required": [
+          "photoIds"
+        ],
+        "type": "object",
+        "properties": {
+          "photoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of all photos, also of those that wait or were rejected. The first approved one becomes the main photo."
+          }
+        },
+        "description": "The new order of one\u0027s own photos."
+      },
+      "OwnAnswerDTO": {
+        "required": [
+          "questionId",
+          "question",
+          "answer"
+        ],
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "description": "Send it back to keep the answer, also when the question can no longer be chosen.",
+            "format": "uuid"
+          },
+          "question": {
+            "type": "string",
+            "description": "The question as it was when the member answered it."
+          },
+          "answer": {
+            "type": "string"
+          }
+        },
+        "description": "One of one\u0027s own answers."
+      },
+      "OwnMemberDTO": {
+        "required": [
+          "id",
+          "revision",
+          "knownAs",
+          "birthDate",
+          "age",
+          "gender",
+          "city",
+          "country",
+          "mainPhotoId",
+          "aboutMe",
+          "facts",
+          "answers",
+          "interests",
+          "photos",
+          "state",
+          "suspendedReason",
+          "createdAt",
+          "lastActiveAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Send it back with a change of the profile or of the answers, so that the server knows which state the page shows.",
+            "format": "int64"
+          },
+          "knownAs": {
+            "type": "string",
+            "description": "The name that others see. \u0060Member\u0060 after a moderator cleared the texts."
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "It never changes, like the gender.",
+            "format": "date"
+          },
+          "age": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gender": {
+            "$ref": "#/components/schemas/Gender"
+          },
+          "city": {
+            "type": "string",
+            "description": "The town. Empty after a moderator cleared the texts: the page then asks for it."
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "mainPhotoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first approved photo. Without one, the member is not on Discover.",
+            "format": "uuid"
+          },
+          "aboutMe": {
+            "type": "string",
+            "description": "Plain text with line breaks, perhaps empty."
+          },
+          "facts": {
+            "$ref": "#/components/schemas/MemberFactsDTO"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnAnswerDTO"
+            },
+            "description": "In one\u0027s own order."
+          },
+          "interests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterestDTO"
+            },
+            "description": "In the order of the alphabet."
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoDTO"
+            },
+            "description": "All of them in every state, in one\u0027s own order."
+          },
+          "state": {
+            "$ref": "#/components/schemas/MemberState"
+          },
+          "suspendedReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the moderator wrote. Null while the member is active."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastActiveAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "One\u0027s own profile, with what nobody else sees and what the page needs to change it."
+      },
+      "PaginationDTOOfBlockedMemberDTO": {
+        "required": [
+          "offset",
+          "totalItemCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "description": "How many items were skipped.",
+            "format": "int32"
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The page size that was asked for; null when there was none.",
+            "format": "int32"
+          },
+          "totalItemCount": {
+            "type": "integer",
+            "description": "How many items there are on all pages.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedMemberDTO"
+            },
+            "description": "The items of this page."
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PaginationDTOOfConversationDTO": {
+        "required": [
+          "offset",
+          "totalItemCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "description": "How many items were skipped.",
+            "format": "int32"
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The page size that was asked for; null when there was none.",
+            "format": "int32"
+          },
+          "totalItemCount": {
+            "type": "integer",
+            "description": "How many items there are on all pages.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationDTO"
+            },
+            "description": "The items of this page."
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PaginationDTOOfLikedMemberDTO": {
+        "required": [
+          "offset",
+          "totalItemCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "description": "How many items were skipped.",
+            "format": "int32"
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The page size that was asked for; null when there was none.",
+            "format": "int32"
+          },
+          "totalItemCount": {
+            "type": "integer",
+            "description": "How many items there are on all pages.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LikedMemberDTO"
+            },
+            "description": "The items of this page."
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PaginationDTOOfMemberCardDTO": {
+        "required": [
+          "offset",
+          "totalItemCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "description": "How many items were skipped.",
+            "format": "int32"
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The page size that was asked for; null when there was none.",
+            "format": "int32"
+          },
+          "totalItemCount": {
+            "type": "integer",
+            "description": "How many items there are on all pages.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberCardDTO"
+            },
+            "description": "The items of this page."
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PaginationDTOOfModerationMemberCardDTO": {
+        "required": [
+          "offset",
+          "totalItemCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "description": "How many items were skipped.",
+            "format": "int32"
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The page size that was asked for; null when there was none.",
+            "format": "int32"
+          },
+          "totalItemCount": {
+            "type": "integer",
+            "description": "How many items there are on all pages.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationMemberCardDTO"
+            },
+            "description": "The items of this page."
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PaginationDTOOfModerationPhotoDTO": {
+        "required": [
+          "offset",
+          "totalItemCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "description": "How many items were skipped.",
+            "format": "int32"
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The page size that was asked for; null when there was none.",
+            "format": "int32"
+          },
+          "totalItemCount": {
+            "type": "integer",
+            "description": "How many items there are on all pages.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationPhotoDTO"
+            },
+            "description": "The items of this page."
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PaginationDTOOfReportSummaryDTO": {
+        "required": [
+          "offset",
+          "totalItemCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "description": "How many items were skipped.",
+            "format": "int32"
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The page size that was asked for; null when there was none.",
+            "format": "int32"
+          },
+          "totalItemCount": {
+            "type": "integer",
+            "description": "How many items there are on all pages.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSummaryDTO"
+            },
+            "description": "The items of this page."
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PassMemberDTO": {
+        "required": [
+          "memberId"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "Whom to pass, or whose pass to take back."
+      },
+      "Pets": {
+        "enum": [
+          "Dog",
+          "Cat",
+          "Both",
+          "Other",
+          "None",
+          null
+        ]
+      },
+      "PhotoDTO": {
+        "required": [
+          "id",
+          "state",
+          "position",
+          "size",
+          "createdAt",
+          "rejectReason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PhotoState"
+          },
+          "position": {
+            "type": "integer",
+            "description": "The place in the order of the member, the smallest first. Numbers can be missing.",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "description": "The side of the square in pixels.",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rejectReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the moderator wrote. Null unless the photo was rejected, and then its pictures are gone."
+          }
+        },
+        "description": "A photo as its owner and moderators see it."
+      },
+      "PhotoInfoDTO": {
+        "required": [
+          "maxUploadBytes",
+          "maxPhotos",
+          "requireApproval"
+        ],
+        "type": "object",
+        "properties": {
+          "maxUploadBytes": {
+            "type": "integer",
+            "description": "The size of one file, also of a picture in the chat.",
+            "format": "int64"
+          },
+          "maxPhotos": {
+            "type": "integer",
+            "description": "For one member.",
+            "format": "int32"
+          },
+          "requireApproval": {
+            "type": "boolean",
+            "description": "A moderator looks at each new photo before others see it."
+          }
+        },
+        "description": "What members can upload, so that a page can refuse a file before it is sent."
+      },
+      "PhotoReviewedDTO": {
+        "required": [
+          "photoId",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "enum": [
+              "Pending",
+              "Approved",
+              "Rejected"
+            ],
+            "description": "Who may see a photo. The names are stored, so an old one keeps its name for good."
+          }
+        },
+        "description": "What a moderator decided about a photo of the reader."
+      },
+      "PhotoSize": {
+        "enum": [
+          "Thumb",
+          "Card",
+          "Full"
+        ],
+        "description": "Which picture of a photo."
+      },
+      "PhotoState": {
+        "enum": [
+          "Pending",
+          "Approved",
+          "Rejected"
+        ],
+        "description": "Who may see a photo. The names are stored, so an old one keeps its name for good."
+      },
+      "PictureSize": {
+        "enum": [
+          "Thumb",
+          "Full"
+        ],
+        "description": "Which file of a picture in a message."
+      },
+      "PresenceDTO": {
+        "required": [
+          "memberId",
+          "online",
+          "lastActiveAt"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "online": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Null: the server does not know, because the cache is away. The page then shows only the time."
+          },
+          "lastActiveAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Whether a member is there."
+      },
+      "PresenceListDTO": {
+        "required": [
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "required": [
+                "memberId",
+                "online",
+                "lastActiveAt"
+              ],
+              "type": "object",
+              "properties": {
+                "memberId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "online": {
+                  "type": [
+                    "null",
+                    "boolean"
+                  ],
+                  "description": "Null: the server does not know, because the cache is away. The page then shows only the time."
+                },
+                "lastActiveAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "description": "Whether a member is there."
+            },
+            "description": "Those that the reader can see. The others are left out."
+          }
+        },
+        "description": "The members whom a page watches from now on."
+      },
+      "ProfileCatalogDTO": {
+        "required": [
+          "questions",
+          "interests",
+          "parts"
+        ],
+        "type": "object",
+        "properties": {
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestionDTO"
+            },
+            "description": "In the order in which they were added."
+          },
+          "interests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterestDTO"
+            },
+            "description": "In the order of the alphabet."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfilePartDTO"
+            }
+          }
+        },
+        "description": "What members can choose from. Everything here is switched on."
+      },
+      "ProfilePart": {
+        "enum": [
+          "Height",
+          "Work",
+          "Education",
+          "LookingFor",
+          "Drinking",
+          "Smoking",
+          "Children",
+          "Pets",
+          "Languages"
+        ],
+        "description": "The optional parts of a profile, in the order in which pages show them."
+      },
+      "ProfilePartDTO": {
+        "required": [
+          "part",
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "part": {
+            "$ref": "#/components/schemas/ProfilePart"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values to choose from. Empty for the height and the work, which people type."
+          }
+        },
+        "description": "An optional part of the profile."
+      },
+      "QuerySyncDTO": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The open conversation, if there is one.",
+            "format": "uuid"
+          },
+          "afterSeq": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Up to which number the page has everything of it: the last \u0060upToSeq\u0060. Without it, the newest messages come.",
+            "format": "int64"
+          }
+        },
+        "description": "What the page holds already."
+      },
+      "QuestionDTO": {
+        "required": [
+          "id",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "description": "A question that members can answer."
+      },
+      "ReadDTO": {
+        "required": [
+          "conversationId",
+          "memberId",
+          "seq",
+          "readAt"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "description": "Who has read them.",
+            "format": "uuid"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A member has read all messages up to a number."
+      },
+      "ReadMarkDTO": {
+        "required": [
+          "readSeq",
+          "unread",
+          "totalUnread"
+        ],
+        "type": "object",
+        "properties": {
+          "readSeq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unread": {
+            "type": "integer",
+            "description": "In this conversation.",
+            "format": "int32"
+          },
+          "totalUnread": {
+            "type": "integer",
+            "description": "In all conversations.",
+            "format": "int32"
+          }
+        },
+        "description": "Where the mark for \u0022read\u0022 is now, and what is still unread."
+      },
+      "RejectPhotoDTO": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "The owner of the photo reads it."
+          }
+        },
+        "description": "Why a photo is rejected."
+      },
+      "ReportDTO": {
+        "required": [
+          "text",
+          "reporter",
+          "snapshot",
+          "photoId",
+          "hasPicture",
+          "resolution",
+          "closedAt",
+          "id",
+          "kind",
+          "reason",
+          "state",
+          "reportedMember",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What the reporter wrote, perhaps empty."
+          },
+          "reporter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who sent it. Null when the account was deleted.",
+                "$ref": "#/components/schemas/ModerationMemberCardDTO"
+              }
+            ]
+          },
+          "snapshot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How it was at the moment of the report. Null for a photo, and after the reported account was deleted.",
+                "$ref": "#/components/schemas/ReportSnapshotDTO"
+              }
+            ]
+          },
+          "photoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The photo of a report about one. Null when it is gone. The pictures are at \u0060/api/moderation/photos/{id}/{size}\u0060.",
+            "format": "uuid"
+          },
+          "hasPicture": {
+            "type": "boolean",
+            "description": "The reported message has a picture that is still there, at \u0060/api/moderation/reports/{id}/picture/{size}\u0060."
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/ReportResolution"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReportState"
+          },
+          "reportedMember": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The member whom it concerns. Null when the account was deleted.",
+                "$ref": "#/components/schemas/ModerationMemberCardDTO"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A report with everything that a moderator needs to decide."
+      },
+      "ReportedMessageDTO": {
+        "required": [
+          "senderId",
+          "text",
+          "hasPicture",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "senderId": {
+            "type": "string",
+            "description": "The reporter or the reported member.",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "hasPicture": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A message in the copy of a report."
+      },
+      "ReportedProfileDTO": {
+        "required": [
+          "knownAs",
+          "city",
+          "aboutMe",
+          "work",
+          "answers"
+        ],
+        "type": "object",
+        "properties": {
+          "knownAs": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "aboutMe": {
+            "type": "string"
+          },
+          "work": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberAnswerDTO"
+            }
+          }
+        },
+        "description": "What a member had written about themselves when somebody reported them."
+      },
+      "ReportIdDTO": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The answer to somebody who reported something. What becomes of it is for the moderators only."
+      },
+      "ReportKind": {
+        "enum": [
+          "Member",
+          "Photo",
+          "Message"
+        ],
+        "description": "What a report is about. The names are stored, so an old one keeps its name for good."
+      },
+      "ReportReason": {
+        "enum": [
+          "Spam",
+          "Harassment",
+          "FakeProfile",
+          "Inappropriate",
+          "Underage",
+          "Other"
+        ],
+        "description": "Why somebody reports something. The names are stored, so an old one keeps its name for good."
+      },
+      "ReportResolution": {
+        "enum": [
+          "None",
+          "Dismissed",
+          "PhotoRemoved",
+          "TextsCleared",
+          "MemberSuspended",
+          "AccountDeleted"
+        ],
+        "description": "How a report ended. The names are stored, so an old one keeps its name for good."
+      },
+      "ReportSnapshotDTO": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReportedMessageDTO"
+            },
+            "description": "The reported message as the last one, after up to five that came before it."
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The texts of the reported member.",
+                "$ref": "#/components/schemas/ReportedProfileDTO"
+              }
+            ]
+          }
+        },
+        "description": "The copy that a report keeps, because texts can change and messages can be deleted before a moderator looks. One of the two is there."
+      },
+      "ReportState": {
+        "enum": [
+          "Open",
+          "Closed"
+        ],
+        "description": "Whether a report waits for a moderator. The names are stored, so an old one keeps its name for good."
+      },
+      "ReportSummaryDTO": {
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "state",
+          "reportedMember",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReportState"
+          },
+          "reportedMember": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The member whom it concerns. Null when the account was deleted.",
+                "$ref": "#/components/schemas/ModerationMemberCardDTO"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A report as the list shows it."
+      },
+      "SaveInterestDTO": {
+        "required": [
+          "name",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 0,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether members can choose it."
+          }
+        },
+        "description": "A new or a changed interest. A new name shows on every profile that has the interest."
+      },
+      "SaveQuestionDTO": {
+        "required": [
+          "text",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "maxLength": 150,
+            "minLength": 0,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether members can choose it."
+          }
+        },
+        "description": "A new or a changed question. Answers that are there already keep the old text."
+      },
+      "SendMessageDTO": {
+        "required": [
+          "clientMessageId",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "clientMessageId": {
+            "type": "string",
+            "description": "A new id for each message, and the same one when it is sent again. So a message that arrived without the page hearing of it is not there twice.",
+            "format": "uuid"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "description": "A text to send."
+      },
+      "SetAnswersDTO": {
+        "required": [
+          "revision",
+          "answers"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "description": "The \u0060revision\u0060 of the profile that the page has. After a moderator cleared the texts, an older one answers \u0060ProfileChanged\u0060: the page would bring them back.",
+            "format": "int64"
+          },
+          "answers": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnswerDTO"
+            },
+            "description": "Up to 3, in the order in which the profile shows them. Each question once."
+          }
+        },
+        "description": "All answers of the member. They take the place of those before."
+      },
+      "SetInterestsDTO": {
+        "required": [
+          "interestIds"
+        ],
+        "type": "object",
+        "properties": {
+          "interestIds": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Up to 5 ids of interests that can be chosen, or that the member has already."
+          }
+        },
+        "description": "All interests of the member. They take the place of those before."
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
+      "SuspendMemberDTO": {
+        "required": [
+          "suspended"
+        ],
+        "type": "object",
+        "properties": {
+          "suspended": {
+            "type": "boolean"
+          },
+          "reason": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The member reads it. Needed to suspend."
+          }
+        },
+        "description": "Whether a member is suspended from now on."
+      },
+      "SyncDTO": {
+        "required": [
+          "memberId",
+          "totalUnread",
+          "conversations",
+          "open"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "Who is signed in. When it is not who it was before, the page drops what it holds and loads again.",
+            "format": "uuid"
+          },
+          "totalUnread": {
+            "type": "integer",
+            "description": "The unread messages of all conversations.",
+            "format": "int32"
+          },
+          "conversations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationDTO"
+            },
+            "description": "The 30 conversations with the newest messages."
+          },
+          "open": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What is new in the open conversation. Null when the page named none, or one that the reader does not have.",
+                "$ref": "#/components/schemas/MessagesPageDTO"
+              }
+            ]
+          }
+        },
+        "description": "The state of the chat. It takes the place of what the page counted itself."
+      },
+      "TypingDTO": {
+        "required": [
+          "conversationId"
+        ],
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "Where the member is typing."
+      },
+      "UpdateMemberDTO": {
+        "required": [
+          "revision",
+          "knownAs",
+          "city",
+          "country",
+          "aboutMe",
+          "facts"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "description": "The \u0060revision\u0060 of the profile that the page has. After a moderator cleared the texts, an older one answers \u0060ProfileChanged\u0060: the page would bring them back.",
+            "format": "int64"
+          },
+          "knownAs": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "description": "The name that others see."
+          },
+          "city": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "aboutMe": {
+            "maxLength": 300,
+            "minLength": 0,
+            "type": "string",
+            "description": "Plain text. Empty takes it away."
+          },
+          "facts": {
+            "$ref": "#/components/schemas/MemberFactsDTO"
+          }
+        },
+        "description": "What members change about themselves. The date of birth and the gender stay, and the email address belongs to the account."
+      },
+      "WatchPresenceDTO": {
+        "required": [
+          "memberIds"
+        ],
+        "type": "object",
+        "properties": {
+          "memberIds": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Up to 100. They take the place of those before."
+          }
+        },
+        "description": "Whom a page shows with the mark for \u0022online\u0022."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "App"
+    },
+    {
+      "name": "Chat"
+    },
+    {
+      "name": "Conversations"
+    },
+    {
+      "name": "Messages"
+    },
+    {
+      "name": "AdminProfileCatalog"
+    },
+    {
+      "name": "Blocks"
+    },
+    {
+      "name": "Discover"
+    },
+    {
+      "name": "Likes"
+    },
+    {
+      "name": "Members"
+    },
+    {
+      "name": "ModerationPhotos"
+    },
+    {
+      "name": "OwnData"
+    },
+    {
+      "name": "Photos"
+    },
+    {
+      "name": "ProfileCatalog"
+    },
+    {
+      "name": "Moderation"
+    },
+    {
+      "name": "ModerationMembers"
+    },
+    {
+      "name": "ModerationReports"
+    },
+    {
+      "name": "Reports"
+    }
+  ]
+}

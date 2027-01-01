@@ -1,0 +1,175 @@
+:host {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.skip {
+  position: fixed;
+  z-index: 10;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.625rem 1rem;
+  border-radius: 8px;
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  transform: translateY(-200%);
+
+  &:focus {
+    transform: none;
+  }
+}
+
+header {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  background: var(--mat-sys-surface);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: calc(var(--app-bar) - 1px);
+  max-width: var(--app-page);
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+.home {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  border-radius: 6px;
+}
+app-connection-status {
+  margin-left: auto;
+}
+.top,
+app-connection-status,
+app-user-menu {
+  flex: none;
+}
+
+.top {
+  display: none;
+}
+.bottom {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--mat-sys-surface);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+
+  a {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.125rem;
+    height: 60px;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-decoration: none;
+    color: var(--mat-sys-on-surface-variant);
+
+    &.active {
+      color: var(--mat-sys-primary);
+    }
+    &:focus-visible {
+      outline-offset: -4px;
+      border-radius: 8px;
+    }
+  }
+}
+.icon {
+  position: relative;
+  display: grid;
+}
+.notice {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-variant);
+
+  a {
+    color: inherit;
+  }
+}
+
+main {
+  width: 100%;
+  max-width: var(--app-page);
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+@media (max-width: 719.98px) {
+  :host.fill {
+    main {
+      padding: 0;
+    }
+    header,
+    .bottom {
+      display: none;
+    }
+  }
+}
+
+@media (min-width: 720px) {
+  .bar {
+    padding: 0 1.5rem;
+  }
+  main {
+    padding: 1.5rem 1.5rem 2.5rem;
+  }
+  .bottom {
+    display: none;
+  }
+  .top {
+    display: flex;
+    align-self: stretch;
+    gap: 0.25rem;
+
+    a {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 2px 0.5rem 0;
+      border-bottom: 2px solid transparent;
+      font-weight: 500;
+      font-size: 0.9375rem;
+      text-decoration: none;
+      color: var(--mat-sys-on-surface-variant);
+
+      &:hover {
+        color: var(--mat-sys-on-surface);
+      }
+      &.active {
+        color: var(--mat-sys-on-surface);
+        border-bottom-color: var(--app-brand);
+      }
+      &:focus-visible {
+        outline-offset: -4px;
+        border-radius: 8px;
+      }
+    }
+  }
+}
+
+// Narrower than this, the room is needed for the state of the connection.
+@media (min-width: 960px) {
+  .bar {
+    gap: 1.5rem;
+  }
+  .top a {
+    padding-inline: 0.75rem;
+  }
+}

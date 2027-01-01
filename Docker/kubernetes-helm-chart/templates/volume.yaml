@@ -1,0 +1,53 @@
+{{- $db := .Values.internalDatabase }}
+{{- if and (not $db.skipDeployment) $db.persistence.enabled (not $db.persistence.existingClaim) }}
+# The volume of the built-in PostgreSQL. The storage class of the cluster creates it, and it follows the pod to another node, unless the class
+# keeps its data on the disk of one node (hostPath).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data-claim
+  namespace: {{ .Values.nameSpace }}
+  annotations:
+    # helm uninstall and helm upgrade never delete this claim.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - {{ $db.persistence.accessMode }}
+  resources:
+    requests:
+      storage: {{ $db.persistence.size }}
+  {{- with $db.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+---
+{{- else }}
+{{- include "letsdate.guardClaim" (dict "root" . "claim" "postgres-data-claim"
+      "deployment" .Values.advanced.db.deploymentName "service" .Values.advanced.db.serviceName
+      "data" "the built-in database" "values" "internalDatabase.skipDeployment or internalDatabase.persistence") }}
+{{- end }}
+{{- with .Values.app.fileStorage.persistence }}
+{{- if and .enabled (not .existingClaim) }}
+# The volume of the application (/app/data), with the files of the members and the file of SQLite.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filestore-claim
+  namespace: {{ $.Values.nameSpace }}
+  annotations:
+    # helm uninstall and helm upgrade never delete this claim.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - {{ .accessMode }}
+  resources:
+    requests:
+      storage: {{ .size }}
+  {{- with .storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+{{- else }}
+{{- include "letsdate.guardClaim" (dict "root" $ "claim" "filestore-claim"
+      "deployment" $.Values.advanced.app.deploymentName "service" $.Values.advanced.app.serviceName
+      "data" "the uploaded files" "values" "app.fileStorage.persistence") }}
+{{- end }}
+{{- end }}

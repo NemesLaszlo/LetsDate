@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- What the application writes while it runs from this folder is not part of the project. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);database.db*;FileStorage/**;Logs/**;appsettings.json.backup.*</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Common/Common.csproj" />
+    <ProjectReference Include="../Database/Database.csproj" />
+    <ProjectReference Include="../Services.App/Services.App.csproj" />
+    <ProjectReference Include="../Services.Chat/Services.Chat.csproj" />
+    <ProjectReference Include="../Services.DemoData/Services.DemoData.csproj" />
+    <ProjectReference Include="../Services.Email/Services.Email.csproj" />
+    <ProjectReference Include="../Services.FileStorage/Services.FileStorage.csproj" />
+    <ProjectReference Include="../Services.Members/Services.Members.csproj" />
+    <ProjectReference Include="../Services.Safety/Services.Safety.csproj" />
+    <ProjectReference Include="../submodules/CommonLibraries/CommonLibraries.Caching/CommonLibraries.Caching.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same file is the template that brings new settings into the appsettings.json of an installation. It is only in the
+         published application, so running from this folder does not rewrite the file of the project. -->
+    <None Include="appsettings.json" Link="appsettings.template.json" CopyToPublishDirectory="Always" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+
+</Project>

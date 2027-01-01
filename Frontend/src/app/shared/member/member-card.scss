@@ -1,0 +1,55 @@
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+}
+.body {
+  display: grid;
+  padding: 0.75rem 0.75rem 0.25rem;
+}
+h2 {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+
+  a {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+
+    // The link reaches over the whole card, and the buttons lie above it.
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 11px;
+    }
+    &:hover {
+      text-decoration: underline;
+    }
+    &:focus-visible {
+      outline: none;
+
+      &::after {
+        outline: 2px solid var(--mat-sys-on-surface);
+        outline-offset: -2px;
+      }
+    }
+  }
+}
+.active.online {
+  color: var(--app-online);
+}
+.buttons {
+  position: relative;
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0 -0.5rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+.liked {
+  color: var(--mat-sys-primary);
+}

@@ -338,3 +338,9 @@ ASALocalRun/
 
 # BeatPulse healthcheck temp database
 healthchecksdb
+
+# Work of coding agents and tools that stays on the machine
+_Plans/
+.local/
+.playwright-mcp/
+.claude/settings.local.json

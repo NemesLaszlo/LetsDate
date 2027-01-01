@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../submodules/CommonLibraries/CommonLibraries.Core/CommonLibraries.Core.csproj" />
+  </ItemGroup>
+
+</Project>

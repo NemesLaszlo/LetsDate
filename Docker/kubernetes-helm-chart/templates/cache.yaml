@@ -1,0 +1,76 @@
+{{- if not .Values.cacheSystem.skipDeployment }}
+# The built-in Redis (see cacheSystem in values.yaml). Several servers need it, because it brings chat messages from one to the other.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.advanced.cache.deploymentName }}
+  namespace: {{ .Values.nameSpace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ .Values.advanced.cache.podName }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.advanced.cache.podName }}
+        # The label that the NetworkPolicy selects, so that it never matches pods of others in a shared namespace
+        letsdate-internal-service: cache
+    spec:
+      {{- /* Redis does not use the Kubernetes API, so its pod gets no token for it. */}}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with include "letsdate.imagePullSecrets" . }}
+      {{- . | trim | nindent 6 }}
+      {{- end }}
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: {{ .Values.advanced.cache.containerName }}
+        image: {{ .Values.cacheSystem.image }}
+        imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+        {{- /*
+          Nothing in Redis has to last, so it writes no copy of its memory to the disk. Another image keeps its own command, because its
+          entrypoint may not accept this one.
+        */}}
+        {{- if regexMatch "(^|/)redis:" .Values.cacheSystem.image }}
+        args: ["redis-server", "--port", "6379", "--save", ""]
+        {{- end }}
+        securityContext:
+          runAsUser: 999
+          {{- include "letsdate.containerSecurity" . | nindent 10 }}
+        ports:
+        - containerPort: 6379
+        readinessProbe:
+          tcpSocket:
+            port: 6379
+          periodSeconds: 5
+        resources:
+          {{- toYaml .Values.cacheSystem.resources | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      restartPolicy: Always
+      {{- with .Values.advanced.nodeConfiguration.cacheNodesConfiguration }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      volumes:
+      - name: data
+        emptyDir: {}
+
+---
+
+# The application reaches Redis by this name ("cache:6379").
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.advanced.cache.serviceName }}
+  namespace: {{ .Values.nameSpace }}
+spec:
+  ports:
+  - port: 6379
+    targetPort: 6379
+  selector:
+    app: {{ .Values.advanced.cache.podName }}
+{{- end }}

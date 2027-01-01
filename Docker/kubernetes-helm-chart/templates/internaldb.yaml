@@ -1,0 +1,186 @@
+{{- $db := .Values.internalDatabase }}
+{{- if not $db.skipDeployment }}
+{{- if not $db.settings.existingSecret }}
+{{- /*
+  The password: the one of values.yaml, or the one that the Secret has already, or a new random one. PostgreSQL keeps the password that it was
+  created with, so a new one for an existing volume would lock the application out.
+*/}}
+{{- $password := $db.settings.password }}
+{{- if not $password }}
+{{- $live := lookup "v1" "Secret" .Values.nameSpace .Values.advanced.db.secretName }}
+{{- with ($live.data | default dict).POSTGRES_PASSWORD }}
+{{- $password = b64dec . }}
+{{- end }}
+{{- end }}
+{{- if not $password }}
+{{- if $db.persistence.enabled }}
+{{- $claim := $db.persistence.existingClaim | default "postgres-data-claim" }}
+{{- if and (not $db.persistence.existingClaim) (lookup "v1" "PersistentVolumeClaim" .Values.nameSpace $claim) }}
+{{- fail (printf "The volume claim %s of the built-in database is there, but not the Secret %s with its password. PostgreSQL keeps the password that it was created with, so a new random one would not fit. Set internalDatabase.settings.password to the old one. If nobody needs the old database, delete the claim: kubectl delete pvc %s -n %s" $claim .Values.advanced.db.secretName $claim .Values.nameSpace) }}
+{{- end }}
+{{- end }}
+{{- $password = randAlphaNum 32 }}
+{{- end }}
+# The login of the built-in PostgreSQL: the password for the database, and the connection string for the application.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.advanced.db.secretName }}
+  namespace: {{ .Values.nameSpace }}
+  annotations:
+    # It stays as long as the volume of the database, which nobody could open without the password.
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: {{ $password | quote }}
+  {{- /* A value in double quotes may contain any character. A double quote itself is written twice. */}}
+  ConnectionStrings__InternalDb: {{ printf "Host=%s;Port=5432;Database=%s;Username=\"%s\";Password=\"%s\"" .Values.advanced.db.serviceName $db.settings.dbName (replace "\"" "\"\"" $db.settings.userName) (replace "\"" "\"\"" $password) | quote }}
+---
+{{- end }}
+# The built-in PostgreSQL, one server with a volume (see internalDatabase in values.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.advanced.db.deploymentName }}
+  namespace: {{ .Values.nameSpace }}
+spec:
+  replicas: 1
+  strategy:
+    # Two servers must never use the same data. Recreate stops the old pod before the new one starts.
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ .Values.advanced.db.podName }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.advanced.db.podName }}
+        # The label that the NetworkPolicy selects, so that it never matches pods of others in a shared namespace
+        letsdate-internal-service: db
+    spec:
+      {{- /* PostgreSQL does not use the Kubernetes API, so its pod gets no token for it. */}}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with include "letsdate.imagePullSecrets" . }}
+      {{- . | trim | nindent 6 }}
+      {{- end }}
+      securityContext:
+        # Gives the volume to the group of PostgreSQL (user 70), on storage classes that support it. For the others there is
+        # internalDatabase.fixDataPermissions.
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if $db.fixDataPermissions }}
+      initContainers:
+      # Gives the volume to PostgreSQL. Without it, the database stops with "Permission denied" on storage that ignores fsGroup. It runs as root,
+      # but its only right is CHOWN. So it cannot open the folder of an existing database, which belongs to user 70 already, and leaves it as
+      # it is.
+      - name: fix-db-permissions
+        image: {{ .Values.busyboxImage }}
+        imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+        command: ["sh", "-c"]
+        args:
+        - |
+          data=/var/lib/postgresql
+          hint="If PostgreSQL reports a permission error, run 'chown -R 70:70' on the volume as root."
+          # True for a folder that belongs to user 70 and that only user 70 can open.
+          private() { [ "$(stat -c %u "$1" 2>/dev/null)" = 70 ] && ! ls "$1" >/dev/null 2>&1; }
+
+          if private "$data" || private "$data/pgdata"; then
+            [ "$(stat -c %u "$data")" = 70 ] || chown 70:70 "$data"
+            echo "The database folder already belongs to PostgreSQL, its files stay as they are. $hint"
+          else
+            chown -R 70:70 "$data" || echo "Not everything on the data volume could be given to user 70. $hint"
+          fi
+          exit 0
+        securityContext:
+          runAsUser: 0
+          runAsNonRoot: false
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+            add:
+              - CHOWN
+        volumeMounts:
+        - name: postgres-data
+          mountPath: /var/lib/postgresql
+        resources:
+          requests:
+            memory: 16M
+            cpu: 10m
+          limits:
+            memory: 32M
+            cpu: 50m
+      {{- end }}
+      containers:
+      - name: {{ .Values.advanced.db.containerName }}
+        image: {{ $db.image }}
+        imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+        securityContext:
+          runAsUser: 70
+          {{- include "letsdate.containerSecurity" . | nindent 10 }}
+        env:
+        - name: POSTGRES_DB
+          value: {{ $db.settings.dbName | quote }}
+        - name: POSTGRES_USER
+          value: {{ $db.settings.userName | quote }}
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "letsdate.dbSecret" . }}
+              key: POSTGRES_PASSWORD
+        # A folder inside of the volume, because some volumes have a folder "lost+found" at the top, and PostgreSQL wants an empty one.
+        - name: PGDATA
+          value: /var/lib/postgresql/pgdata
+        ports:
+        - containerPort: 5432
+        # While PostgreSQL creates the database, it does not listen on the network yet.
+        readinessProbe:
+          tcpSocket:
+            port: 5432
+          periodSeconds: 5
+        resources:
+          {{- toYaml $db.resources | nindent 10 }}
+        volumeMounts:
+        - name: postgres-data
+          mountPath: /var/lib/postgresql
+        # The only other folders that PostgreSQL writes
+        - name: temp
+          mountPath: /tmp
+        - name: temp
+          mountPath: /var/run/postgresql
+          subPath: run
+      restartPolicy: Always
+      {{- with .Values.advanced.nodeConfiguration.dbNodesConfiguration }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      volumes:
+      - name: postgres-data
+        {{- if $db.persistence.enabled }}
+        persistentVolumeClaim:
+          claimName: {{ $db.persistence.existingClaim | default "postgres-data-claim" }}
+        {{- else }}
+        # The database is lost when the pod restarts. Only for trying things out.
+        emptyDir: {}
+        {{- end }}
+      - name: temp
+        emptyDir: {}
+
+---
+
+# The application reaches the database by this name ("db:5432").
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.advanced.db.serviceName }}
+  namespace: {{ .Values.nameSpace }}
+spec:
+  ports:
+  - port: 5432
+    targetPort: 5432
+  selector:
+    app: {{ .Values.advanced.db.podName }}
+{{- end }}

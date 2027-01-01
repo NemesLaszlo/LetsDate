@@ -1,0 +1,293 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  backend:
+    name: Backend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Backend
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: Backend/global.json
+      # On GitHub, Directory.Build.props makes every warning in the projects of the application an error.
+      - run: dotnet build LetsDate.slnx -c Release
+      - run: dotnet test LetsDate.slnx -c Release --no-build
+
+  format:
+    name: Backend format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: Backend/global.json
+      - run: dotnet format LetsDate.slnx --verify-no-changes --exclude submodules/
+
+  published:
+    name: Published application
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: Backend/global.json
+      - run: dotnet publish LetsDate -c Release -o "$RUNNER_TEMP/app"
+      - name: Start it twice from another folder
+        run: |
+          mkdir "$RUNNER_TEMP/elsewhere" && cd "$RUNNER_TEMP/elsewhere"
+          for start in 1 2; do
+            echo "Start $start"
+            dotnet "$RUNNER_TEMP/app/LetsDate.dll" & pid=$!
+            curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors http://localhost:5100/health/ready
+            kill "$pid" && wait "$pid"
+          done
+          test -f "$RUNNER_TEMP/app/database.db"
+          test -z "$(ls -A .)"
+          # A backup means that the shipped settings do not have the form that an update writes.
+          test -z "$(find "$RUNNER_TEMP/app" -name '*.backup.*')"
+
+  servers:
+    name: Live tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend
+    strategy:
+      fail-fast: false
+      # In groups, because all servers with all tests at once need a lot of memory.
+      matrix:
+        include:
+          - name: PostgreSQL and MySQL
+            servers: postgres mysql
+            tests: Name~Postgres|Name~MySql
+          - name: SQL Server
+            servers: sqlserver
+            tests: Name~MsSql
+          # All the other tests, so none is left out. A new one that needs a server of another group fails here, and then gets its place.
+          - name: Redis, file stores and mail
+            servers: redis minio azurite smtp4dev
+            tests: Name!~Postgres&Name!~MySql&Name!~MsSql
+    env:
+      LETSDATE_LIVE_TESTS: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: Backend/global.json
+      - name: Start the servers
+        run: docker compose -f LetsDate.Tests/Live/compose.yaml up -d --wait --wait-timeout 180 ${{ matrix.servers }}
+      - run: dotnet build LetsDate.slnx -c Release
+      - name: Test
+        run: >-
+          dotnet test LetsDate.slnx -c Release --no-build
+          --filter "TestCategory=Live&(${{ matrix.tests }})" -- RunConfiguration.TreatNoTestsAsError=true
+      - name: Server logs
+        if: failure()
+        run: docker compose -f LetsDate.Tests/Live/compose.yaml logs --tail 50
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      # Fails when Backend/openapi.json has changed and nobody has generated the client of the API again.
+      - run: npm run api:check
+      - run: npm run typecheck
+      - run: npm test
+      - name: Known vulnerabilities in what is shipped
+        run: npm audit --omit=dev
+
+  browser:
+    name: Frontend in a browser (part ${{ matrix.part }} of 3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # In parts, because every page at four sizes, light and dark, takes one runner about ten minutes.
+      matrix:
+        part: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm ci
+      # Also checks the types, those in the templates too.
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- --shard=${{ matrix.part }}/3
+      # Every step of a failed test, with pictures: npx playwright show-trace <trace.zip>. All people in it are invented.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-tests-${{ matrix.part }}
+          path: Frontend/test-results/
+          retention-days: 7
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      # The image stays on the runner. Nothing here pushes it to a registry.
+      - name: Build it and start one server
+        run: bash run.sh
+      - name: Start two servers behind a proxy
+        run: docker compose --file compose.cluster.yaml up --build --detach --wait --wait-timeout 300
+      - name: Check the two servers
+        run: bash smoke.sh
+      - name: Logs
+        if: failure()
+        run: |
+          docker compose logs --tail 50
+          docker compose --file compose.cluster.yaml logs --tail 50
+
+  chart:
+    name: Helm chart (Helm ${{ matrix.helm }}, Kubernetes ${{ matrix.kubernetes }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest versions that the chart is for, and the newest ones.
+          - helm: 3.22.2
+            kubernetes: 1.30.0
+          - helm: 4.3.3
+            kubernetes: 1.38.0
+    env:
+      # What kubeconform calls the kinds of objects in the chart. A kind that is missing here fails the last step, and then gets its place.
+      RULES: >-
+        configmap-v1 deployment-apps-v1 ingress-networking-v1 namespace-v1 networkpolicy-networking-v1 persistentvolumeclaim-v1 secret-v1
+        service-v1 serviceaccount-v1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get Helm ${{ matrix.helm }}
+        run: |
+          mkdir "$RUNNER_TEMP/helm"
+          container=$(docker create alpine/helm:${{ matrix.helm }})
+          docker cp "$container:/usr/bin/helm" "$RUNNER_TEMP/helm/helm"
+          docker rm "$container"
+          echo "$RUNNER_TEMP/helm" >> "$GITHUB_PATH"
+      - name: Compare the settings with those of the application
+        run: python3 Docker/tests/appsettings.py
+      - name: Check that the README explains every value
+        run: python3 Docker/tests/readme.py
+      # Also writes the objects of some installations into the folder that the last step reads.
+      - name: Test the chart
+        run: |
+          mkdir "$RUNNER_TEMP/objects"
+          bash Docker/tests/helm.sh --objects "$RUNNER_TEMP/objects"
+      - name: Test what an upgrade does to the data
+        run: bash Docker/tests/upgrade-guard.sh
+      # The rules of a version do not change. GitHub keeps them, because their server does not answer every time.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: rules
+        with:
+          path: ${{ runner.temp }}/rules
+          key: kubernetes-rules ${{ matrix.kubernetes }} ${{ env.RULES }}
+      - name: Download the rules of Kubernetes
+        if: steps.rules.outputs.cache-hit != 'true'
+        run: |
+          folder=v${{ matrix.kubernetes }}-standalone-strict
+          for rule in $RULES; do
+            curl --silent --show-error --fail --retry 7 --retry-all-errors --connect-timeout 10 --max-time 60 --create-dirs \
+              --output "$RUNNER_TEMP/rules/$folder/$rule.json" \
+              "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/$folder/$rule.json"
+          done
+      # Without a network, so it can only take the rules from the folder.
+      - name: Compare the objects with the rules of Kubernetes
+        run: >-
+          docker run --rm --network none --volume "$RUNNER_TEMP/objects:/objects:ro" --volume "$RUNNER_TEMP/rules:/rules:ro"
+          ghcr.io/yannh/kubeconform:v0.8.0
+          -strict -summary -schema-location /rules -kubernetes-version ${{ matrix.kubernetes }} /objects
+
+  dependencies:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate

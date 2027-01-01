@@ -1,0 +1,41 @@
+<div class="page-head">
+  <h1>Your profile</h1>
+  @if (profile.hasValue()) {
+    <a matButton="outlined" [routerLink]="['/members', profile.value().id]">
+      View as others see it
+    </a>
+  }
+</div>
+
+<app-load-state [of]="profile" />
+@if (profile.hasValue()) {
+  <app-tab-bar label="Your profile" [tabs]="tabs" [selected]="tab()">
+    @if (current() === 'about') {
+      <form class="panel stack" [formRoot]="form">
+        @if (textsCleared()) {
+          <p #notice class="notice small" tabindex="-1">
+            The moderators have cleared the texts of your profile since you opened this page, so
+            your changes were not saved. Enter a name and a city before you save again.
+          </p>
+        }
+        <app-form-error [form]="form" />
+        <app-text-field label="Name others see" autocomplete="given-name" [field]="form.knownAs" />
+        <app-text-field label="About you (optional)" [rows]="6" [field]="form.aboutMe" />
+        <div class="pair">
+          <app-text-field label="City" autocomplete="address-level2" [field]="form.city" />
+          <app-country-field label="Country" [formField]="form.country" />
+        </div>
+        <div class="actions">
+          <app-submit-button [busy]="form().submitting()" [disabled]="!changed()">
+            Save changes
+          </app-submit-button>
+          @if (changed()) {
+            <button matButton type="button" (click)="discard()">Discard</button>
+          }
+        </div>
+      </form>
+    } @else {
+      <app-profile-photos [profile]="profile.value()" (changed)="profile.reload()" />
+    }
+  </app-tab-bar>
+}
